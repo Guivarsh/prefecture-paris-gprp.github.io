@@ -11,7 +11,8 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:sql": "bash supabase/tests/run.sh",
-    "import:backup": "node scripts/import-backup.mjs"
+    "import:backup": "node scripts/import-backup.mjs",
+    "test:e2e": "node e2e/spa.e2e.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.46.1",
@@ -33,6 +34,7 @@
     "eslint-plugin-react-hooks": "^5.0.0",
     "globals": "^15.12.0",
     "jsdom": "^25.0.1",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.13.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",

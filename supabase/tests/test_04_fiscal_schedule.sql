@@ -1,0 +1,39 @@
+-- §15/§17 Ouverture automatique de la période, rappel, déclaration manquante
+insert into public.tax_rule_versions(version, params, reason, source) values (1,
+  '{"baremeIS":[{"taux":0,"jusqua":null,"libelle":""}],"baremeCot":[{"taux":0,"jusqua":null,"libelle":""}],"baremeCotBase":"individuel",
+    "majoration":10,"delaiJours":2,"exoActive":false,"exoIS":85,"exoCot":35,"exoPeriodes":3,"exoDegressif":true,"debutSuivi":"2026-S42",
+    "rappelEcheance":{"actif":true,"heure":18}}', 'test', 'import');
+create temp table u as select tests.create_user('Admin', '100000000000000001') as admin, tests.create_user('Patron', '500000000000000001') as pa;
+grant select on u to authenticated;
+select tests.approve((select admin from u), array['companies.manage', 'companies.sanctions']);
+create temp table c(id uuid, closed uuid); grant all on c to authenticated;
+select tests.login((select admin from u));
+insert into c(id) select public.company_create('Garage', null, '500000000000000001', 'Patron', 'aucune', '2026-S40', 't');
+update c set closed = public.company_create('Fermée', null, '500000000000000002', 'Autre', 'aucune', '2026-S40', 't');
+select public.sanction_create((select closed from c), 'fermeture', 'Fermeture', null, null, null, null, null);
+select tests.logout();
+delete from public.discord_outbox;
+
+set role service_role;
+-- Lundi 23/11/2026 08:00 Paris : la période S47 s'ouvre
+select tests.ok((public.fiscal_tick('2026-11-23 07:00:00+00') ->> 'opened')::int = 1, 'lundi : période S47 ouverte automatiquement');
+select tests.ok((public.fiscal_tick('2026-11-23 07:15:00+00') ->> 'opened')::int = 1, 'seconde exécution sans effet de bord…');
+reset role;
+select tests.ok((select count(*) from public.discord_outbox where event_type = 'periode_ouverte') = 1, '… un seul message Discord (idempotence)');
+select tests.ok((select message from public.discord_outbox where event_type = 'periode_ouverte') like '%2026-S47%24/11 à 23h59%',
+  'le message indique la période et l''échéance (mardi 23h59, heure de Paris)');
+select tests.ok((select count(*) from public.discord_outbox where company_id = (select closed from c)) = 0,
+  'une entreprise sous fermeture administrative ne reçoit pas de relance déclarative');
+set role service_role;
+-- Mardi 24/11 18:30 Paris : rappel
+select tests.ok((public.fiscal_tick('2026-11-24 17:30:00+00') ->> 'reminded')::int = 1, 'mardi 18h : rappel de l''échéance');
+select tests.ok((public.fiscal_tick('2026-11-24 16:30:00+00') ->> 'reminded')::int = 0, 'pas de rappel avant 18h');
+-- Mercredi 25/11 00:05 Paris : manquante
+select tests.ok((public.fiscal_tick('2026-11-24 23:05:00+00') ->> 'missing')::int = 1, 'mercredi : déclaration manquante signalée');
+reset role;
+select tests.ok((select count(*) from public.notifications n join public.profiles p on p.id = n.user_id where p.discord_id = '500000000000000001') = 3,
+  'le dirigeant actuel reçoit aussi les 3 notifications dans l''application');
+select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c)) = 3, 'trois événements distincts en file');
+select tests.login((select admin from u));
+select tests.throws($$select public.fiscal_tick()$$, 'la tâche planifiée n''est pas appelable par un utilisateur', '42501');
+select tests.logout();

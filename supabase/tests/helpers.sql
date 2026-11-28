@@ -1,6 +1,6 @@
 -- Outils de test : création de comptes et changement d'identité.
 create schema tests;
-grant usage on schema tests to authenticated, anon;
+grant usage on schema tests to authenticated, anon, service_role;
 
 -- Crée un utilisateur Discord (déclenche la création du profil « en attente »).
 create function tests.create_user(p_name text, p_discord text) returns uuid language plpgsql as $$
@@ -27,7 +27,7 @@ begin
   perform set_config('request.jwt.claim.role', 'authenticated', false);
   execute 'set role authenticated';
 end $$;
-grant execute on function tests.login(uuid) to authenticated, anon;
+grant execute on function tests.login(uuid) to authenticated, anon, service_role;
 
 create function tests.logout() returns void language plpgsql as $$
 begin
@@ -35,7 +35,7 @@ begin
   perform set_config('request.jwt.claim.sub', '', false);
   perform set_config('request.jwt.claim.role', '', false);
 end $$;
-grant execute on function tests.logout() to authenticated, anon;
+grant execute on function tests.logout() to authenticated, anon, service_role;
 
 -- Assertions
 create function tests.ok(p_cond boolean, p_msg text) returns void language plpgsql as $$
@@ -43,7 +43,7 @@ begin
   if p_cond is distinct from true then raise exception 'ÉCHEC : %', p_msg; end if;
   raise notice 'ok - %', p_msg;
 end $$;
-grant execute on function tests.ok(boolean, text) to authenticated, anon;
+grant execute on function tests.ok(boolean, text) to authenticated, anon, service_role;
 
 -- Vérifie qu'une instruction échoue (optionnellement avec un SQLSTATE précis).
 create function tests.throws(p_sql text, p_msg text, p_state text default null) returns void language plpgsql as $$
@@ -59,9 +59,9 @@ begin
   end;
   raise exception 'ÉCHEC : % (aucune erreur levée)', p_msg;
 end $$;
-grant execute on function tests.throws(text, text, text) to authenticated, anon;
+grant execute on function tests.throws(text, text, text) to authenticated, anon, service_role;
 
 create function tests.count(p_sql text) returns bigint language plpgsql as $$
 declare v bigint;
 begin execute 'select count(*) from (' || p_sql || ') q' into v; return v; end $$;
-grant execute on function tests.count(text) to authenticated, anon;
+grant execute on function tests.count(text) to authenticated, anon, service_role;

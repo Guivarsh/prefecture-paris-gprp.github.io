@@ -1,0 +1,57 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
+import { useQuery, unwrap } from '@/lib/useQuery';
+import { PageHeader, Card } from '@/components/ui/Card';
+import { AsyncView } from '@/components/ui/AsyncView';
+import { DataTable, type Column } from '@/components/ui/DataTable';
+import { Badge } from '@/components/ui/Feedback';
+import { formatDateTime } from '@/lib/format';
+import type { AccountStatus, Profile } from '@/types/db';
+import { useReferentials } from './useReferentials';
+
+export const STATUS_LABEL: Record<AccountStatus, { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger' }> = {
+  pending: { label: 'En attente', tone: 'warning' },
+  approved: { label: 'Approuvé', tone: 'success' },
+  suspended: { label: 'Suspendu', tone: 'danger' },
+  refused: { label: 'Refusé', tone: 'neutral' },
+  revoked: { label: 'Révoqué', tone: 'neutral' },
+};
+
+export function AccountsPage() {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<AccountStatus | ''>('pending');
+  const refs = useReferentials();
+  const q = useQuery(async () => {
+    let req = supabase.from('profiles').select('*').order('created_at', { ascending: false });
+    if (status) req = req.eq('status', status);
+    return unwrap(await req) as Profile[];
+  }, [status]);
+
+  const gradeName = (id: string | null) => refs.data?.grades.find((g) => g.id === id)?.name ?? '—';
+  const serviceName = (id: string | null) => refs.data?.services.find((s) => s.id === id)?.name ?? '—';
+  const columns: Column<Profile>[] = [
+    { key: 'name', header: 'Nom RP / Discord', value: (p) => `${p.rp_name ?? ''} ${p.discord_username ?? ''}`,
+      render: (p) => <div><div className="font-medium">{p.rp_name ?? <span className="text-muted">Non renseigné</span>}</div><div className="text-xs text-muted">{p.discord_username}</div></div> },
+    { key: 'discord', header: 'Identifiant Discord', value: (p) => p.discord_id, render: (p) => <span className="font-mono text-xs">{p.discord_id ?? '—'}</span> },
+    { key: 'status', header: 'Statut', value: (p) => p.status, render: (p) => <Badge tone={STATUS_LABEL[p.status].tone}>{STATUS_LABEL[p.status].label}</Badge> },
+    { key: 'grade', header: 'Grade', value: (p) => gradeName(p.grade_id), render: (p) => gradeName(p.grade_id) },
+    { key: 'service', header: 'Service', value: (p) => serviceName(p.service_id), render: (p) => serviceName(p.service_id) },
+    { key: 'created', header: 'Demande', value: (p) => p.created_at, render: (p) => formatDateTime(p.created_at) },
+  ];
+  return (
+    <>
+      <PageHeader title="Comptes" subtitle="Approbation, affectation et suspension des accès" />
+      <Card>
+        <AsyncView state={q}>{(rows) => (
+          <DataTable rows={rows} columns={columns} rowKey={(p) => p.id} onRowClick={(p) => navigate(`/admin/comptes/${p.id}`)}
+            empty="Aucun compte pour ce filtre"
+            toolbar={<select aria-label="Statut" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value as AccountStatus | '')}>
+              <option value="">Tous les statuts</option>
+              {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>} />
+        )}</AsyncView>
+      </Card>
+    </>
+  );
+}

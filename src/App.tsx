@@ -1,0 +1,77 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from '@/auth/AuthProvider';
+import { RequirePermission, RequireSession } from '@/auth/guards';
+import { ToastProvider } from '@/components/ui/Toast';
+import { AppShell } from '@/components/layout/AppShell';
+import { LoginPage } from '@/pages/LoginPage';
+import { BlockedPage, PendingPage } from '@/pages/StatusPages';
+import { NotFoundPage } from '@/pages/ForbiddenPage';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { AccountsPage } from '@/features/admin/AccountsPage';
+import { AccountDetailPage } from '@/features/admin/AccountDetailPage';
+import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
+import { ReferentialsPage } from '@/features/admin/ReferentialsPage';
+import { AuditPage } from '@/features/admin/AuditPage';
+import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
+import { CompaniesPage } from '@/features/companies/CompaniesPage';
+import { CompanyPage } from '@/features/companies/CompanyPage';
+import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
+import { TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/connexion" element={<LoginPage />} />
+      <Route path="/en-attente" element={<PendingPage />} />
+      <Route path="/acces-bloque" element={<BlockedPage />} />
+      <Route element={<RequireSession />}>
+        <Route element={<AppShell />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
+          <Route path="entreprise/:id" element={<CompanyPage />} />
+          <Route element={<RequirePermission check={{ any: ['finance.read', 'companies.manage'] }} />}>
+            <Route path="entreprises" element={<CompaniesPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.declarations'] }} />}>
+            <Route path="fiscalite/declarations" element={<DeclarationsPage />} />
+            <Route path="fiscalite/declarations/:id" element={<DeclarationsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.rules'] }} />}>
+            <Route path="fiscalite/regles" element={<TaxRulesPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['admin.users'] }} />}>
+            <Route path="admin/comptes" element={<AccountsPage />} />
+            <Route path="admin/comptes/:id" element={<AccountDetailPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['admin.permissions'] }} />}>
+            <Route path="admin/permissions" element={<PermissionMatrixPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['admin.settings'] }} />}>
+            <Route path="admin/referentiels" element={<ReferentialsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['discord.manage'] }} />}>
+            <Route path="admin/discord" element={<DiscordOutboxPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['audit.read'] }} />}>
+            <Route path="admin/audit" element={<AuditPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter basename={import.meta.env.BASE_URL} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ToastProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
+  );
+}

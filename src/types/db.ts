@@ -1,0 +1,81 @@
+/** Types alignés sur le schéma SQL (supabase/migrations). */
+export type AccountStatus = 'pending' | 'approved' | 'suspended' | 'refused' | 'revoked';
+
+export interface Profile {
+  id: string;
+  discord_id: string | null;
+  discord_username: string | null;
+  avatar_url: string | null;
+  rp_name: string | null;
+  status: AccountStatus;
+  grade_id: string | null;
+  service_id: string | null;
+  approved_at: string | null;
+  created_at: string;
+}
+
+export interface Service { id: string; code: string; name: string; description: string | null; active: boolean; sort_order: number }
+export interface Grade { id: string; name: string; service_id: string | null; rank: number; active: boolean }
+export interface PermissionRow { code: string; category: string; label: string; description: string | null; sensitive: boolean }
+
+export interface AccessEvent {
+  id: number; user_id: string; action: string; from_status: AccountStatus | null; to_status: AccountStatus | null;
+  details: Record<string, unknown>; reason: string | null; actor_id: string | null; created_at: string;
+}
+
+export interface AuditEntry {
+  id: number; at: string; actor_id: string | null; actor_discord_id: string | null; action: string; entity: string;
+  entity_id: string | null; before: unknown; after: unknown; module: string | null; reason: string | null; result: string;
+}
+
+export interface Notification {
+  id: string; user_id: string; category: string; priority: 'low' | 'normal' | 'high' | 'urgent'; title: string;
+  body: string | null; link: string | null; read_at: string | null; created_at: string;
+}
+
+export interface MyCompany { company_id: string; code: string; name: string; role: 'dirigeant' | 'acces_exceptionnel'; valid_until: string | null }
+
+export interface Company {
+  id: string; code: string; legacy_id: string | null; name: string; activity: string | null; aliases: string[];
+  exemption_mode: 'auto' | 'accordee' | 'aucune'; activity_start_period: string | null; active: boolean; created_at: string;
+}
+
+export interface CompanyLeader {
+  id: string; company_id: string; discord_id: string; rp_name: string; started_at: string; ended_at: string | null;
+  reason: string | null; end_reason: string | null; changed_by: string | null; changed_at: string;
+}
+
+export interface CompanyAccess {
+  id: string; company_id: string; discord_id: string; role: 'dirigeant' | 'acces_exceptionnel'; valid_from: string;
+  valid_until: string | null; suspended: boolean; reason: string | null; revoked_at: string | null; revoke_reason: string | null;
+}
+
+export interface CompanyEmployee {
+  id: string; company_id: string; full_name: string; discord_id: string | null; position: string | null;
+  hired_at: string | null; left_at: string | null; left_reason: string | null;
+}
+
+export interface Tranche { de: number; a: number | null; base: number; taux: number; libelle: string; montant: number }
+
+export interface Declaration {
+  id: string; ref: string; company_id: string; period: string; version: number; supersedes_id: string | null;
+  status: 'submitted' | 'validated' | 'rejected' | 'superseded'; rectificative: boolean; late: boolean; no_activity: boolean;
+  ca: number; charges: number; masse: number; nb_salaries: number; resultat: number; impot_brut: number; impot: number;
+  cotisations_brutes: number; cotisations: number; maj_pct: number; majoration: number; credit: number; total: number;
+  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string };
+  salaries: { nom: string; salaire: number }[];
+  exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; fin: string };
+  declarant_name: string; note: string | null; submitted_at: string; deadline: string; review_note: string | null;
+}
+
+export interface Assessment {
+  id: string; ref: string; company_id: string; declaration_id: string; version: number; status: 'a_payer' | 'payee' | 'annulee' | 'remplacee';
+  amount: number; issued_at: string; due_at: string; paid_at: string | null; pdf_status: 'pending' | 'generated' | 'failed'; pdf_path: string | null;
+}
+
+export interface DeclarationPreview {
+  ca: number; charges: number; masse: number; resultat: number; impotBrut: number; impot: number; cotisationsBrutes: number;
+  cotisations: number; majPct: number; majoration: number; total: number; late: boolean; deadline: string; period: string;
+  ruleVersion: number; exoneration: Declaration['exoneration'];
+  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; salaries: { nom: string; salaire: number; cotisation: number; taux: number }[] };
+}

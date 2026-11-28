@@ -19,6 +19,26 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   "${PSQL[@]}" -f "$f"
 done
 "${PSQL[@]}" -f "$ROOT/supabase/tests/helpers.sql"
+# Import réel de la sauvegarde (facultatif, fichier hors dépôt) : deux passes
+# pour vérifier l'idempotence, puis contrôles dédiés.
+if [ -n "${IMPORT_BACKUP:-}" ]; then
+  export DATABASE_URL="postgresql://postgres@/postgres?host=$WORK&port=$PORT"
+  echo "→ import de la sauvegarde (passe 1)"
+  node "$ROOT/scripts/import-backup.mjs" "$IMPORT_BACKUP" --report "$WORK/report1.json" >/dev/null
+  echo "→ import de la sauvegarde (passe 2 : idempotence)"
+  node "$ROOT/scripts/import-backup.mjs" "$IMPORT_BACKUP" --report "$WORK/report2.json" >/dev/null
+  node -e '
+    const r1 = require(process.argv[1]), r2 = require(process.argv[2]);
+    const ins = (r) => Object.values(r.counts).reduce((s, c) => s + c.inserted, 0);
+    console.log("   passe 1 :", JSON.stringify(Object.fromEntries(Object.entries(r1.counts).map(([k, v]) => [k, v.inserted]))));
+    if (ins(r2) !== 0) { console.error("ÉCHEC : la seconde passe a inséré " + ins(r2) + " éléments"); process.exit(1); }
+    console.log("   ok - seconde passe : 0 insertion (idempotent)");
+    console.log("   avertissements :", r1.warnings.map((w) => w.code).join(", "));
+    console.log("   non mappés :", r1.unmapped.length);
+  ' "$WORK/report1.json" "$WORK/report2.json"
+  [ -n "${IMPORT_REPORT_OUT:-}" ] && cp "$WORK/report1.json" "$IMPORT_REPORT_OUT"
+  "${PSQL[@]}" -f "$ROOT/supabase/tests/import_checks.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /   /'
+fi
 TESTS=("$@")
 if [ ${#TESTS[@]} -eq 0 ]; then TESTS=("$ROOT"/supabase/tests/test_*.sql); fi
 FAIL=0
