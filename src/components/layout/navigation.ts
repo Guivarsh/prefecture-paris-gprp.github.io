@@ -9,6 +9,10 @@ export const NAVIGATION: NavGroup[] = [
   { label: 'Général', items: [
     { to: '/', label: 'Tableau de bord' },
     { to: '/notifications', label: 'Notifications' },
+    { to: '/ma-fiche', label: 'Ma fiche' },
+  ] },
+  { label: 'Ressources humaines', items: [
+    { to: '/rh/agents', label: 'Personnel', check: { any: ['rh.read'] } },
   ] },
   { label: 'Finances publiques', items: [
     { to: '/entreprises', label: 'Entreprises', check: { any: ['finance.read', 'companies.manage'] } },

@@ -18,6 +18,9 @@ import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { CompanyPage } from '@/features/companies/CompanyPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
 import { TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
+import { AgentsPage } from '@/features/rh/AgentsPage';
+import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
+import { MyFilePage } from '@/features/rh/MyFilePage';
 
 export function AppRoutes() {
   return (
@@ -31,6 +34,13 @@ export function AppRoutes() {
           <Route path="notifications" element={<NotificationsPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
+          <Route element={<RequirePermission />}>
+            <Route path="ma-fiche" element={<MyFilePage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.read'] }} />}>
+            <Route path="rh/agents" element={<AgentsPage />} />
+            <Route path="rh/agents/:id" element={<AgentDetailPage />} />
+          </Route>
           <Route element={<RequirePermission check={{ any: ['finance.read', 'companies.manage'] }} />}>
             <Route path="entreprises" element={<CompaniesPage />} />
           </Route>
