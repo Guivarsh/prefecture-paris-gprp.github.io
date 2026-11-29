@@ -1,0 +1,118 @@
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { unwrap, useQuery } from '@/lib/useQuery';
+import { Button } from '@/components/ui/Button';
+import { TextArea, TextField } from '@/components/ui/Field';
+import { Alert } from '@/components/ui/Feedback';
+import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
+import { errorMessage } from '@/lib/errors';
+import { formatDateTime, formatPeriod } from '@/lib/format';
+import type { CompanyEmployee, Declaration, DeclarationPreview } from '@/types/db';
+import { CalculationBreakdown } from './DeclarationDetail';
+
+interface Line { nom: string; salaire: string; employee_id?: string }
+const toInt = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/\s/g, '')));
+
+/** Formulaire de déclaration hebdomadaire. Le calcul affiché provient du
+ *  serveur (declaration_preview) — exactement la fonction utilisée au dépôt. */
+export function DeclarationForm({ companyId, employees, rectifies, declarantDefault, onClose, onDone }: {
+  companyId: string; employees: CompanyEmployee[]; rectifies?: Declaration; declarantDefault: string;
+  onClose: () => void; onDone: () => Promise<void>;
+}) {
+  const toast = useToast();
+  const info = useQuery(async () => unwrap(await supabase.rpc('declaration_period_info')) as { period: string; deadline: string; open: boolean; firstPeriod: string }, []);
+  const [period, setPeriod] = useState(rectifies?.period ?? '');
+  const [ca, setCa] = useState(rectifies ? String(rectifies.ca) : '');
+  const [charges, setCharges] = useState(rectifies ? String(rectifies.charges) : '');
+  const [noActivity, setNoActivity] = useState(false);
+  const [declarant, setDeclarant] = useState(declarantDefault);
+  const [note, setNote] = useState('');
+  const [lines, setLines] = useState<Line[]>(() => rectifies
+    ? rectifies.salaries.map((s) => ({ nom: s.nom, salaire: String(s.salaire) }))
+    : employees.filter((e) => !e.left_at).map((e) => ({ nom: e.full_name, salaire: '', employee_id: e.id })));
+  const [preview, setPreview] = useState<DeclarationPreview | null>(null);
+  const [previewErr, setPreviewErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (!period && info.data) setPeriod(info.data.period); }, [info.data, period]);
+
+  const payload = useMemo(() => {
+    const salaries = noActivity ? [] : lines.filter((l) => l.nom.trim() || l.salaire.trim()).map((l) => ({ nom: l.nom.trim(), salaire: toInt(l.salaire), employee_id: l.employee_id ?? null }));
+    return { ca: noActivity ? 0 : toInt(ca), charges: noActivity ? 0 : toInt(charges), salaries };
+  }, [ca, charges, lines, noActivity]);
+
+  const errors = useMemo(() => {
+    const e: string[] = [];
+    if (!/^\d{4}-S\d{2}$/.test(period)) e.push('Période invalide (AAAA-Snn).');
+    if (!Number.isInteger(payload.ca) || payload.ca < 0) e.push('Chiffre d’affaires : entier positif requis.');
+    if (!Number.isInteger(payload.charges) || payload.charges < 0) e.push('Charges : entier positif requis.');
+    payload.salaries.forEach((s, i) => {
+      if (!s.nom) e.push(`Salarié ${i + 1} : nom requis.`);
+      if (!Number.isInteger(s.salaire) || s.salaire < 0) e.push(`Salarié ${i + 1} : salaire entier positif requis.`);
+    });
+    if (!declarant.trim()) e.push('Nom du déclarant requis.');
+    return e;
+  }, [payload, period, declarant]);
+
+  // Aperçu serveur (anti-rebond 400 ms)
+  useEffect(() => {
+    setPreview(null);
+    if (errors.length > 0) return;
+    const t = window.setTimeout(async () => {
+      const r = await supabase.rpc('declaration_preview', { p_company: companyId, p_period: period, p_ca: payload.ca, p_charges: payload.charges, p_salaries: payload.salaries });
+      if (r.error) { setPreviewErr(errorMessage(r.error)); setPreview(null); } else { setPreviewErr(null); setPreview(r.data as DeclarationPreview); }
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [companyId, period, payload, errors.length]);
+
+  return (
+    <Modal open title={rectifies ? `Déclaration rectificative — ${formatPeriod(rectifies.period)}` : 'Déclaration hebdomadaire'} onClose={() => !busy && onClose()}
+      footer={<>
+        <Button variant="secondary" onClick={onClose} disabled={busy}>Annuler</Button>
+        <Button loading={busy} disabled={errors.length > 0 || !preview} onClick={async () => {
+          setBusy(true);
+          try {
+            unwrap(await supabase.rpc('declaration_submit', { p_company: companyId, p_period: period, p_ca: payload.ca, p_charges: payload.charges,
+              p_salaries: payload.salaries, p_declarant: declarant.trim(), p_note: note.trim() || null, p_no_activity: noActivity,
+              p_rectifies: rectifies?.id ?? null }));
+            toast('success', 'Déclaration déposée'); await onDone(); onClose();
+          } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
+        }}>Déposer la déclaration</Button>
+      </>}>
+      {info.data && !rectifies && (
+        <Alert tone={info.data.open ? 'info' : 'warning'}>
+          Période ouverte : <strong>{formatPeriod(info.data.period)}</strong>, à déposer avant le {formatDateTime(info.data.deadline)} (heure de Paris).
+          {' '}Après l’échéance, la majoration de retard configurée s’applique automatiquement.
+        </Alert>)}
+      <TextField label="Période (AAAA-Snn)" required value={period} disabled={!!rectifies} onChange={(e) => setPeriod(e.target.value.trim())}
+        hint="Une période antérieure non déclarée peut être déposée en retard." />
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noActivity} onChange={(e) => setNoActivity(e.target.checked)} /> Aucune activité sur la période</label>
+      {!noActivity && (<>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="Chiffre d’affaires (€)" required inputMode="numeric" value={ca} onChange={(e) => setCa(e.target.value)} />
+          <TextField label="Charges (€)" required inputMode="numeric" value={charges} onChange={(e) => setCharges(e.target.value)} />
+        </div>
+        <fieldset className="space-y-2">
+          <legend className="field-label">Salariés et rémunérations de la semaine</legend>
+          {lines.map((l, i) => (
+            <div key={i} className="flex gap-2">
+              <input aria-label={`Nom du salarié ${i + 1}`} className="field-input" placeholder="Nom" value={l.nom} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, nom: e.target.value } : x)))} />
+              <input aria-label={`Salaire du salarié ${i + 1}`} className="field-input w-36" inputMode="numeric" placeholder="Salaire" value={l.salaire} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, salaire: e.target.value } : x)))} />
+              <Button variant="ghost" size="sm" aria-label="Retirer" onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</Button>
+            </div>))}
+          <Button variant="secondary" size="sm" onClick={() => setLines([...lines, { nom: '', salaire: '' }])}>Ajouter un salarié</Button>
+        </fieldset>
+      </>)}
+      <TextField label="Nom du déclarant" required value={declarant} onChange={(e) => setDeclarant(e.target.value)} />
+      <TextArea label="Note / justificatifs" value={note} onChange={(e) => setNote(e.target.value)} />
+      {errors.length > 0 && <Alert tone="warning"><ul className="list-disc pl-4">{errors.map((e) => <li key={e}>{e}</li>)}</ul></Alert>}
+      {previewErr && <Alert tone="danger">{previewErr}</Alert>}
+      {preview && (
+        <div className="rounded-md border border-border p-3">
+          <p className="mb-2 text-sm font-semibold">Détail du calcul (barème v{preview.ruleVersion}){preview.late && <span className="text-danger"> — dépôt tardif</span>}</p>
+          <CalculationBreakdown c={preview} />
+        </div>)}
+    </Modal>
+  );
+}

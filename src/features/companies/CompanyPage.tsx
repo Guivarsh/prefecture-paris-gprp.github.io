@@ -1,0 +1,428 @@
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { supabase } from '@/lib/supabase';
+import { useQuery, unwrap } from '@/lib/useQuery';
+import { useAuth } from '@/auth/AuthProvider';
+import { PageHeader, Card } from '@/components/ui/Card';
+import { AsyncView } from '@/components/ui/AsyncView';
+import { Alert, Badge, EmptyState } from '@/components/ui/Feedback';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
+import { SelectField, TextArea, TextField } from '@/components/ui/Field';
+import { DataTable } from '@/components/ui/DataTable';
+import { useToast } from '@/components/ui/Toast';
+import { errorMessage } from '@/lib/errors';
+import { formatDate, formatDateTime, formatEuro, formatPeriod, idempotencyKey } from '@/lib/format';
+import type { Assessment, CompanyEmployee, Declaration } from '@/types/db';
+import { ASSESS_STATUS, DECL_STATUS, loadCompany, type CompanyData, type Penalty, type Sanction } from './api';
+import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
+import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
+
+const TABS = ['synthese', 'declarations', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'acces'] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, string> = {
+  synthese: 'Synthèse', declarations: 'Déclarations', bulletins: 'Bulletins et paiements', salaries: 'Salariés',
+  dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', acces: 'Accès',
+};
+
+/** Espace entreprise unique, partagé par le dirigeant actuel et les agents
+ *  habilités. Toutes les données sont filtrées par la RLS selon company_id. */
+export function CompanyPage() {
+  const { id = '' } = useParams();
+  const { can } = useAuth();
+  const [tab, setTab] = useState<Tab>('synthese');
+  const q = useQuery(() => loadCompany(id), [id]);
+  const staff = can({ any: ['companies.manage'] });
+  const visibleTabs = TABS.filter((t) => t !== 'acces' || staff);
+
+  return (
+    <AsyncView state={q}>{(data) => !data.company ? (
+      <Alert tone="danger" title="Entreprise inaccessible">Cette entreprise n’existe pas ou vous n’y avez pas accès.</Alert>
+    ) : (
+      <>
+        <PageHeader title={data.company.name} subtitle={<>
+          <span className="font-mono">{data.company.code}</span> · {data.company.activity ?? 'Activité non renseignée'}
+          {!data.company.active && <> · <Badge>Inactive</Badge></>}
+        </>} />
+        <div role="tablist" aria-label="Rubriques" className="mb-4 flex flex-wrap gap-1 border-b border-border">
+          {visibleTabs.map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:text-ink'}`}>
+              {TAB_LABEL[t]}
+            </button>))}
+        </div>
+        {tab === 'synthese' && <Overview data={data} />}
+        {tab === 'declarations' && <DeclarationsTab data={data} reload={q.reload} />}
+        {tab === 'bulletins' && <AssessmentsTab data={data} reload={q.reload} />}
+        {tab === 'salaries' && <EmployeesTab data={data} reload={q.reload} />}
+        {tab === 'dirigeants' && <LeadersTab data={data} reload={q.reload} />}
+        {tab === 'sanctions' && <SanctionsTab data={data} reload={q.reload} />}
+        {tab === 'acces' && staff && <AccessTab data={data} reload={q.reload} />}
+      </>
+    )}</AsyncView>
+  );
+}
+
+type TabProps = { data: CompanyData; reload: () => Promise<void> };
+
+function Overview({ data }: { data: CompanyData }) {
+  const leader = data.leaders.find((l) => !l.ended_at);
+  const due = data.assessments.filter((a) => a.status === 'a_payer').reduce((s, a) => s + a.amount, 0)
+    + data.penalties.filter((p) => p.status === 'due').reduce((s, p) => s + p.amount, 0);
+  const activeSanctions = data.sanctions.filter((s) => s.status === 'active' || s.status === 'contestee');
+  return (
+    <div className="grid gap-4 md:grid-cols-3">
+      <Card title="Dirigeant actuel">{leader ? <p>{leader.rp_name}<br /><span className="font-mono text-xs text-muted">{leader.discord_id}</span><br />
+        <span className="text-xs text-muted">depuis le {formatDate(leader.started_at)}</span></p> : <p className="text-muted">Aucun dirigeant</p>}</Card>
+      <Card title="Montant restant dû"><p className="text-2xl font-bold">{formatEuro(due)}</p></Card>
+      <Card title="Effectif actuel"><p className="text-2xl font-bold">{data.employees.filter((e) => !e.left_at).length}</p>
+        <p className="text-xs text-muted">{data.employees.filter((e) => e.left_at).length} ancien(s) salarié(s)</p></Card>
+      {activeSanctions.length > 0 && (
+        <div className="md:col-span-3"><Alert tone="danger" title="Sanctions en cours">
+          <ul>{activeSanctions.map((s) => <li key={s.id}>{s.ref} — {s.kind} : {s.reason}</li>)}</ul></Alert></div>)}
+    </div>
+  );
+}
+
+function DeclarationsTab({ data, reload }: TabProps) {
+  const { profile, can, companies } = useAuth();
+  const [form, setForm] = useState<{ rectifies?: Declaration } | null>(null);
+  const [open, setOpen] = useState<Declaration | null>(null);
+  const canDeclare = can({ any: ['finance.declarations'] }) || companies.some((c) => c.company_id === data.company!.id);
+  return (
+    <Card title="Déclarations hebdomadaires" actions={canDeclare && <Button onClick={() => setForm({})}>Nouvelle déclaration</Button>}>
+      <DataTable rows={data.declarations} rowKey={(d) => d.id} onRowClick={setOpen} empty="Aucune déclaration" columns={[
+        { key: 'period', header: 'Période', value: (d) => d.period, render: (d) => formatPeriod(d.period) },
+        { key: 'ref', header: 'Référence', value: (d) => d.ref, render: (d) => <span className="font-mono text-xs">{d.ref}{d.version > 1 && ` v${d.version}`}</span> },
+        { key: 'status', header: 'Statut', value: (d) => d.status, render: (d) => <span className="flex flex-wrap gap-1"><Badge tone={DECL_STATUS[d.status].tone}>{DECL_STATUS[d.status].label}</Badge>{d.late && <Badge tone="danger">Retard</Badge>}</span> },
+        { key: 'ca', header: 'CA', value: (d) => d.ca, render: (d) => formatEuro(d.ca), className: 'text-right' },
+        { key: 'total', header: 'Total dû', value: (d) => d.total, render: (d) => formatEuro(d.total), className: 'text-right' },
+        { key: 'by', header: 'Déclarant', value: (d) => d.declarant_name, render: (d) => d.declarant_name },
+      ]} />
+      {open && (
+        <Modal open title={`Déclaration ${formatPeriod(open.period)}`} onClose={() => setOpen(null)} footer={<>
+          {canDeclare && (open.status === 'submitted' || open.status === 'validated') &&
+            <Button variant="secondary" onClick={() => { setForm({ rectifies: open }); setOpen(null); }}>Déposer une rectificative</Button>}
+          <Button onClick={() => setOpen(null)}>Fermer</Button></>}>
+          <DeclarationSummary d={open} />
+        </Modal>)}
+      {form && <DeclarationForm companyId={data.company!.id} employees={data.employees} rectifies={form.rectifies}
+        declarantDefault={profile?.rp_name ?? ''} onClose={() => setForm(null)} onDone={reload} />}
+    </Card>
+  );
+}
+
+function AssessmentsTab({ data, reload }: TabProps) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const [pay, setPay] = useState<{ assessment?: Assessment; penalty?: Penalty } | null>(null);
+  const [penalty, setPenalty] = useState(false);
+  const [cancel, setCancel] = useState<Penalty | null>(null);
+  const canPay = can({ all: ['finance.payments'] });
+  const periodOf = (a: Assessment) => data.declarations.find((d) => d.id === a.declaration_id)?.period ?? '';
+  return (
+    <div className="space-y-6">
+      <Card title="Bulletins d’imposition">
+        <DataTable rows={data.assessments} rowKey={(a) => a.id} empty="Aucun bulletin" columns={[
+          { key: 'ref', header: 'Référence', value: (a) => a.ref, render: (a) => <span className="font-mono text-xs">{a.ref}{a.version > 1 && ` v${a.version}`}</span> },
+          { key: 'period', header: 'Période', value: periodOf, render: (a) => formatPeriod(periodOf(a)) },
+          { key: 'amount', header: 'Montant', value: (a) => a.amount, render: (a) => formatEuro(a.amount), className: 'text-right' },
+          { key: 'issued', header: 'Émis le', value: (a) => a.issued_at, render: (a) => formatDateTime(a.issued_at) },
+          { key: 'due', header: 'Échéance', value: (a) => a.due_at, render: (a) => formatDateTime(a.due_at) },
+          { key: 'status', header: 'Statut', value: (a) => a.status, render: (a) => <Badge tone={ASSESS_STATUS[a.status].tone}>{ASSESS_STATUS[a.status].label}</Badge> },
+          { key: 'pdf', header: 'Document', render: (a) => <AssessmentPdfLink a={a} /> },
+          ...(canPay ? [{ key: 'act', header: '', render: (a: Assessment) => a.status === 'a_payer' && <Button size="sm" onClick={() => setPay({ assessment: a })}>Enregistrer un paiement</Button> }] : []),
+        ]} />
+      </Card>
+      <Card title="Pénalités" actions={canPay && <Button size="sm" variant="secondary" onClick={() => setPenalty(true)}>Nouvelle pénalité</Button>}>
+        {data.penalties.length === 0 ? <EmptyState title="Aucune pénalité" /> : (
+          <ul className="divide-y divide-border text-sm">{data.penalties.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>{p.reason} — <strong>{formatEuro(p.amount)}</strong> <Badge tone={p.status === 'due' ? 'warning' : p.status === 'payee' ? 'success' : 'neutral'}>{p.status === 'due' ? 'Due' : p.status === 'payee' ? 'Payée' : 'Annulée'}</Badge></span>
+              {canPay && p.status === 'due' && <span className="flex gap-2">
+                <Button size="sm" onClick={() => setPay({ penalty: p })}>Paiement</Button>
+                <Button size="sm" variant="secondary" onClick={() => setCancel(p)}>Annuler</Button></span>}
+            </li>))}</ul>)}
+      </Card>
+      <Card title="Paiements enregistrés">
+        {data.payments.length === 0 ? <EmptyState title="Aucun paiement" /> : (
+          <ul className="divide-y divide-border text-sm">{data.payments.map((p) => (
+            <li key={p.id} className="py-2">{formatDateTime(p.paid_at)} — <strong>{formatEuro(p.amount)}</strong> {p.method && `(${p.method})`}
+              {p.recorded_by_name && <span className="text-muted"> · saisi par {p.recorded_by_name}</span>}</li>))}</ul>)}
+      </Card>
+      {pay && <PaymentModal companyId={data.company!.id} target={pay} onClose={() => setPay(null)} onDone={reload} />}
+      {penalty && <PenaltyModal companyId={data.company!.id} declarations={data.declarations} onClose={() => setPenalty(false)} onDone={reload} />}
+      {cancel && <ConfirmDialog open title="Annuler la pénalité" tone="danger" reason="required" confirmLabel="Annuler la pénalité"
+        message={<>{cancel.reason} — {formatEuro(cancel.amount)}</>} onClose={() => setCancel(null)}
+        onConfirm={async (reason) => { unwrap(await supabase.rpc('penalty_cancel', { p_penalty: cancel.id, p_reason: reason })); toast('success', 'Pénalité annulée'); await reload(); }} />}
+    </div>
+  );
+}
+
+function AssessmentPdfLink({ a }: { a: Assessment }) {
+  const toast = useToast();
+  if (a.pdf_status === 'pending') return <span className="text-xs text-muted">Génération en cours</span>;
+  if (a.pdf_status === 'failed' || !a.pdf_path) return <span className="text-xs text-danger">Génération échouée</span>;
+  return <Button size="sm" variant="ghost" onClick={async () => {
+    const { data, error } = await supabase.storage.from('company-files').createSignedUrl(a.pdf_path!, 300);
+    if (error || !data) toast('danger', errorMessage(error)); else window.open(data.signedUrl, '_blank', 'noopener');
+  }}>Consulter le PDF</Button>;
+}
+
+function PaymentModal({ companyId, target, onClose, onDone }: { companyId: string; target: { assessment?: Assessment; penalty?: Penalty }; onClose: () => void; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const due = target.assessment?.amount ?? target.penalty?.amount ?? 0;
+  const [amount, setAmount] = useState(String(due));
+  const [method, setMethod] = useState('virement');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [key] = useState(idempotencyKey);
+  const n = Number(amount);
+  return (
+    <Modal open title="Enregistrer un paiement" onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!Number.isInteger(n) || n <= 0} onClick={async () => {
+        setBusy(true);
+        try {
+          unwrap(await supabase.rpc('payment_record', { p_company: companyId, p_assessment: target.assessment?.id ?? null, p_penalty: target.penalty?.id ?? null,
+            p_amount: n, p_method: method, p_note: note || null, p_idempotency: key }));
+          toast('success', 'Paiement enregistré'); await onDone(); onClose();
+        } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
+      }}>Enregistrer</Button></>}>
+      <p className="text-sm">Montant dû : <strong>{formatEuro(due)}</strong></p>
+      <TextField label="Montant payé (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <SelectField label="Moyen" value={method} onChange={(e) => setMethod(e.target.value)}>
+        <option value="virement">Virement</option><option value="especes">Espèces</option><option value="autre">Autre</option>
+      </SelectField>
+      <TextArea label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+    </Modal>
+  );
+}
+
+function PenaltyModal({ companyId, declarations, onClose, onDone }: { companyId: string; declarations: Declaration[]; onClose: () => void; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [v, setV] = useState({ kind: 'retard', amount: '', reason: '', declaration: '' });
+  const [busy, setBusy] = useState(false);
+  const n = Number(v.amount);
+  return (
+    <Modal open title="Nouvelle pénalité" onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!Number.isInteger(n) || n <= 0 || !v.reason.trim()} onClick={async () => {
+        setBusy(true);
+        try {
+          unwrap(await supabase.rpc('penalty_create', { p_company: companyId, p_declaration: v.declaration || null, p_kind: v.kind, p_amount: n, p_reason: v.reason.trim() }));
+          toast('success', 'Pénalité enregistrée'); await onDone(); onClose();
+        } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
+      }}>Enregistrer</Button></>}>
+      <Alert tone="info">La majoration de retard sur déclaration est appliquée automatiquement selon les règles fiscales. Cette saisie concerne les pénalités décidées manuellement.</Alert>
+      <SelectField label="Nature" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value })}>
+        <option value="retard">Retard</option><option value="convocation">Absence à convocation</option><option value="majoration">Majoration de paiement tardif</option>
+        <option value="amende">Amende</option><option value="autre">Autre</option>
+      </SelectField>
+      <SelectField label="Déclaration liée" value={v.declaration} onChange={(e) => setV({ ...v, declaration: e.target.value })}>
+        <option value="">— Aucune —</option>{declarations.map((d) => <option key={d.id} value={d.id}>{d.ref} — {formatPeriod(d.period)}</option>)}
+      </SelectField>
+      <TextField label="Montant (€)" required inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
+      <TextArea label="Motif" required value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+    </Modal>
+  );
+}
+
+function EmployeesTab({ data, reload }: TabProps) {
+  const toast = useToast();
+  const { can, companies } = useAuth();
+  const editable = can({ any: ['companies.manage'] }) || companies.some((c) => c.company_id === data.company!.id);
+  const [edit, setEdit] = useState<Partial<CompanyEmployee> | null>(null);
+  const [leaving, setLeaving] = useState<CompanyEmployee | null>(null);
+  const active = data.employees.filter((e) => !e.left_at);
+  const former = data.employees.filter((e) => e.left_at);
+  return (
+    <div className="space-y-6">
+      <Card title={`Effectif actuel (${active.length})`} actions={editable && <Button size="sm" onClick={() => setEdit({})}>Ajouter un salarié</Button>}>
+        <DataTable rows={active} rowKey={(e) => e.id} empty="Aucun salarié actif" columns={[
+          { key: 'n', header: 'Nom', value: (e) => e.full_name, render: (e) => e.full_name },
+          { key: 'p', header: 'Poste', value: (e) => e.position, render: (e) => e.position ?? '—' },
+          { key: 'h', header: 'Entrée', value: (e) => e.hired_at, render: (e) => formatDate(e.hired_at) },
+          ...(editable ? [{ key: 'a', header: '', render: (e: CompanyEmployee) => <span className="flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setEdit(e)}>Modifier</Button>
+            <Button size="sm" variant="secondary" onClick={() => setLeaving(e)}>Sortie</Button></span> }] : []),
+        ]} />
+      </Card>
+      <Card title={`Anciens salariés (${former.length})`}>
+        <DataTable rows={former} rowKey={(e) => e.id} empty="Aucun ancien salarié" columns={[
+          { key: 'n', header: 'Nom', value: (e) => e.full_name, render: (e) => e.full_name },
+          { key: 'p', header: 'Poste', value: (e) => e.position, render: (e) => e.position ?? '—' },
+          { key: 'h', header: 'Entrée', value: (e) => e.hired_at, render: (e) => formatDate(e.hired_at) },
+          { key: 'l', header: 'Sortie', value: (e) => e.left_at, render: (e) => formatDate(e.left_at) },
+          { key: 'r', header: 'Motif', value: (e) => e.left_reason, render: (e) => e.left_reason ?? '—' },
+        ]} />
+      </Card>
+      {edit && <EmployeeModal companyId={data.company!.id} value={edit} onClose={() => setEdit(null)} onDone={reload} />}
+      {leaving && <ConfirmDialog open title="Sortie du salarié" reason="required" confirmLabel="Enregistrer la sortie"
+        message={<>{leaving.full_name} passera dans les anciens salariés. Son historique est conservé.</>} onClose={() => setLeaving(null)}
+        onConfirm={async (reason) => { unwrap(await supabase.rpc('company_employee_leave', { p_employee: leaving.id, p_left: null, p_reason: reason })); toast('success', 'Sortie enregistrée'); await reload(); }} />}
+    </div>
+  );
+}
+
+function EmployeeModal({ companyId, value, onClose, onDone }: { companyId: string; value: Partial<CompanyEmployee>; onClose: () => void; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [v, setV] = useState(value);
+  const [busy, setBusy] = useState(false);
+  const discordOk = !v.discord_id || /^[0-9]{5,25}$/.test(v.discord_id);
+  return (
+    <Modal open title={v.id ? 'Modifier le salarié' : 'Ajouter un salarié'} onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!(v.full_name ?? '').trim() || !discordOk} onClick={async () => {
+        setBusy(true);
+        try {
+          unwrap(await supabase.rpc('company_employee_upsert', { p_company: companyId, p_id: v.id ?? null, p_name: v.full_name, p_discord: v.discord_id ?? null,
+            p_position: v.position ?? null, p_hired: v.hired_at || null }));
+          toast('success', 'Salarié enregistré'); await onDone(); onClose();
+        } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
+      }}>Enregistrer</Button></>}>
+      <TextField label="Nom et prénom" required value={v.full_name ?? ''} onChange={(e) => setV({ ...v, full_name: e.target.value })} />
+      <TextField label="Identifiant Discord (facultatif)" value={v.discord_id ?? ''} onChange={(e) => setV({ ...v, discord_id: e.target.value.trim() || null })} error={discordOk ? null : 'Identifiant numérique attendu'} />
+      <TextField label="Poste" value={v.position ?? ''} onChange={(e) => setV({ ...v, position: e.target.value })} />
+      <TextField label="Date d’entrée" type="date" value={v.hired_at ?? ''} onChange={(e) => setV({ ...v, hired_at: e.target.value })} />
+    </Modal>
+  );
+}
+
+function LeadersTab({ data, reload }: TabProps) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const [change, setChange] = useState(false);
+  const [v, setV] = useState({ discord: '', name: '', reason: '' });
+  const [busy, setBusy] = useState(false);
+  const ok = /^[0-9]{5,25}$/.test(v.discord) && v.name.trim().length >= 2 && v.reason.trim().length > 0;
+  return (
+    <Card title="Historique des dirigeants" actions={can({ all: ['companies.manage'] }) && <Button size="sm" onClick={() => setChange(true)}>Changer de dirigeant</Button>}>
+      <DataTable rows={data.leaders} rowKey={(l) => l.id} empty="Aucun dirigeant enregistré" columns={[
+        { key: 'n', header: 'Nom RP', value: (l) => l.rp_name, render: (l) => <>{l.rp_name} {!l.ended_at && <Badge tone="success">Actuel</Badge>}</> },
+        { key: 'd', header: 'Identifiant Discord', value: (l) => l.discord_id, render: (l) => <span className="font-mono text-xs">{l.discord_id}</span> },
+        { key: 's', header: 'Début', value: (l) => l.started_at, render: (l) => formatDateTime(l.started_at) },
+        { key: 'e', header: 'Fin', value: (l) => l.ended_at, render: (l) => formatDateTime(l.ended_at) },
+        { key: 'r', header: 'Motif', value: (l) => `${l.reason ?? ''} ${l.end_reason ?? ''}`, render: (l) => <>{l.reason}{l.end_reason && <><br /><span className="text-muted">Fin : {l.end_reason}</span></>}</> },
+        { key: 'm', header: 'Modifié le', value: (l) => l.changed_at, render: (l) => formatDateTime(l.changed_at) },
+      ]} />
+      {change && (
+        <Modal open title="Changer de dirigeant" onClose={() => setChange(false)} footer={<>
+          <Button variant="secondary" onClick={() => setChange(false)}>Annuler</Button>
+          <Button loading={busy} disabled={!ok} onClick={async () => {
+            setBusy(true);
+            try {
+              unwrap(await supabase.rpc('company_set_leader', { p_company: data.company!.id, p_discord: v.discord, p_rp_name: v.name.trim(), p_reason: v.reason.trim(), p_start: null }));
+              toast('success', 'Dirigeant mis à jour'); setChange(false); await reload();
+            } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+          }}>Confirmer le changement</Button></>}>
+          <Alert tone="info">Le mandat et l’accès de l’ancien dirigeant sont clos. Toutes les données de l’entreprise (déclarations, bulletins, salariés, sanctions) sont conservées et accessibles au nouveau dirigeant.</Alert>
+          <TextField label="Identifiant Discord du nouveau dirigeant" required inputMode="numeric" value={v.discord} onChange={(e) => setV({ ...v, discord: e.target.value.trim() })} />
+          <TextField label="Nom RP" required value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+          <TextArea label="Motif" required value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+        </Modal>)}
+    </Card>
+  );
+}
+
+const SANCTION_KIND: Record<string, string> = { amende: 'Amende', fermeture: 'Fermeture administrative', avertissement: 'Avertissement', controle: 'Contrôle', litige: 'Litige', autre: 'Autre' };
+const SANCTION_STATUS: Record<string, string> = { active: 'Active', contestee: 'Contestée', levee: 'Levée', modifiee: 'Modifiée', cloturee: 'Clôturée' };
+
+function SanctionsTab({ data, reload }: TabProps) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const canEdit = can({ all: ['companies.sanctions'] });
+  const [create, setCreate] = useState(false);
+  const [transition, setTransition] = useState<{ s: Sanction; action: string; to: string; label: string } | null>(null);
+  const [v, setV] = useState({ kind: 'amende', reason: '', authority: '', amount: '', decided: '' });
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card title="Sanctions, contrôles et litiges" actions={canEdit && <Button size="sm" onClick={() => setCreate(true)}>Nouvelle sanction</Button>}>
+      {data.sanctions.length === 0 ? <EmptyState title="Aucune sanction" /> : (
+        <ul className="space-y-3">{data.sanctions.map((s) => (
+          <li key={s.id} className="rounded-md border border-border p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span><span className="font-mono text-xs">{s.ref}</span> — <strong>{SANCTION_KIND[s.kind]}</strong> <Badge tone={s.status === 'active' ? 'danger' : 'neutral'}>{SANCTION_STATUS[s.status]}</Badge></span>
+              {canEdit && s.status !== 'levee' && s.status !== 'cloturee' && <span className="flex flex-wrap gap-1">
+                <Button size="sm" variant="secondary" onClick={() => setTransition({ s, action: 'contestation', to: 'contestee', label: 'Enregistrer une contestation' })}>Contestation</Button>
+                <Button size="sm" variant="secondary" onClick={() => setTransition({ s, action: 'decision', to: 'modifiee', label: 'Enregistrer une décision' })}>Décision</Button>
+                <Button size="sm" variant="secondary" onClick={() => setTransition({ s, action: 'levee', to: 'levee', label: 'Lever la sanction' })}>Lever</Button></span>}
+            </div>
+            <p className="mt-1">{s.reason}</p>
+            <p className="text-xs text-muted">Décidée le {formatDate(s.decided_on)}{s.authority && ` par ${s.authority}`}{s.amount != null && ` — ${formatEuro(s.amount)}`}</p>
+            <ul className="mt-2 border-l-2 border-border pl-3 text-xs text-muted">
+              {data.sanctionEvents.filter((e) => e.sanction_id === s.id).map((e) => <li key={e.id}>{formatDateTime(e.at)} — {e.action}{e.to_status && ` → ${SANCTION_STATUS[e.to_status] ?? e.to_status}`}{e.note && ` : ${e.note}`}</li>)}
+            </ul>
+          </li>))}</ul>)}
+      {create && (
+        <Modal open title="Nouvelle sanction" onClose={() => setCreate(false)} footer={<>
+          <Button variant="secondary" onClick={() => setCreate(false)}>Annuler</Button>
+          <Button loading={busy} disabled={!v.reason.trim() || (v.amount !== '' && !Number.isInteger(Number(v.amount)))} onClick={async () => {
+            setBusy(true);
+            try {
+              unwrap(await supabase.rpc('sanction_create', { p_company: data.company!.id, p_kind: v.kind, p_reason: v.reason.trim(), p_decided: v.decided || null,
+                p_authority: v.authority || null, p_amount: v.amount === '' ? null : Number(v.amount), p_starts: null, p_ends: null }));
+              toast('success', 'Sanction enregistrée'); setCreate(false); await reload();
+            } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+          }}>Enregistrer</Button></>}>
+          <SelectField label="Nature" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value })}>
+            {Object.entries(SANCTION_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </SelectField>
+          <TextArea label="Motif" required value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+          <TextField label="Autorité" value={v.authority} onChange={(e) => setV({ ...v, authority: e.target.value })} />
+          <TextField label="Date de décision" type="date" value={v.decided} onChange={(e) => setV({ ...v, decided: e.target.value })} />
+          <TextField label="Montant de l’amende (€)" inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
+        </Modal>)}
+      {transition && <ConfirmDialog open title={transition.label} reason="required" message={<>{transition.s.ref} — {transition.s.reason}</>}
+        onClose={() => setTransition(null)} onConfirm={async (note) => {
+          unwrap(await supabase.rpc('sanction_transition', { p_sanction: transition.s.id, p_action: transition.action, p_to_status: transition.to, p_note: note }));
+          toast('success', 'Sanction mise à jour'); await reload();
+        }} />}
+    </Card>
+  );
+}
+
+function AccessTab({ data, reload }: TabProps) {
+  const toast = useToast();
+  const [grant, setGrant] = useState(false);
+  const [revoke, setRevoke] = useState<{ id: string; suspend: boolean } | null>(null);
+  const [v, setV] = useState({ discord: '', until: '', reason: '' });
+  const [busy, setBusy] = useState(false);
+  const now = Date.now();
+  const state = (a: CompanyData['access'][number]) => a.revoked_at ? 'Révoqué' : a.suspended ? 'Suspendu'
+    : a.valid_until && new Date(a.valid_until).getTime() <= now ? 'Expiré' : 'Actif';
+  return (
+    <Card title="Accès à l’espace entreprise" actions={<Button size="sm" onClick={() => setGrant(true)}>Accorder un accès exceptionnel</Button>}>
+      <DataTable rows={data.access} rowKey={(a) => a.id} empty="Aucun accès" columns={[
+        { key: 'd', header: 'Identifiant Discord', value: (a) => a.discord_id, render: (a) => <span className="font-mono text-xs">{a.discord_id}</span> },
+        { key: 'r', header: 'Rôle', value: (a) => a.role, render: (a) => (a.role === 'dirigeant' ? 'Dirigeant' : 'Accès exceptionnel') },
+        { key: 'p', header: 'Validité', value: (a) => a.valid_from, render: (a) => <>{formatDateTime(a.valid_from)} → {a.valid_until ? formatDateTime(a.valid_until) : 'sans limite'}</> },
+        { key: 's', header: 'État', value: state, render: (a) => <Badge tone={state(a) === 'Actif' ? 'success' : 'neutral'}>{state(a)}</Badge> },
+        { key: 'm', header: 'Motif', value: (a) => a.reason, render: (a) => <>{a.reason}{a.revoke_reason && <><br /><span className="text-muted">{a.revoke_reason}</span></>}</> },
+        { key: 'a', header: '', render: (a) => state(a) === 'Actif' ? <span className="flex gap-1">
+          <Button size="sm" variant="secondary" onClick={() => setRevoke({ id: a.id, suspend: true })}>Suspendre</Button>
+          <Button size="sm" variant="danger" onClick={() => setRevoke({ id: a.id, suspend: false })}>Retirer</Button></span>
+          : state(a) === 'Suspendu' ? <Button size="sm" variant="secondary" onClick={async () => {
+            try { unwrap(await supabase.rpc('company_restore_access', { p_access: a.id, p_reason: 'Rétablissement' })); await reload(); } catch (e) { toast('danger', errorMessage(e)); }
+          }}>Rétablir</Button> : null },
+      ]} />
+      {grant && (
+        <Modal open title="Accès exceptionnel" onClose={() => setGrant(false)} footer={<>
+          <Button variant="secondary" onClick={() => setGrant(false)}>Annuler</Button>
+          <Button loading={busy} disabled={!/^[0-9]{5,25}$/.test(v.discord) || !v.reason.trim()} onClick={async () => {
+            setBusy(true);
+            try {
+              unwrap(await supabase.rpc('company_grant_access', { p_company: data.company!.id, p_discord: v.discord, p_valid_until: v.until ? new Date(v.until).toISOString() : null, p_reason: v.reason.trim() }));
+              toast('success', 'Accès accordé'); setGrant(false); await reload();
+            } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+          }}>Accorder</Button></>}>
+          <TextField label="Identifiant Discord" required inputMode="numeric" value={v.discord} onChange={(e) => setV({ ...v, discord: e.target.value.trim() })} />
+          <TextField label="Valide jusqu’au" type="datetime-local" value={v.until} onChange={(e) => setV({ ...v, until: e.target.value })} />
+          <TextArea label="Motif" required value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+        </Modal>)}
+      {revoke && <ConfirmDialog open title={revoke.suspend ? 'Suspendre l’accès' : 'Retirer l’accès'} tone="danger" reason="required"
+        message="L’utilisateur perd immédiatement l’accès à l’espace de cette entreprise." onClose={() => setRevoke(null)}
+        onConfirm={async (reason) => { unwrap(await supabase.rpc('company_revoke_access', { p_access: revoke.id, p_reason: reason, p_suspend_only: revoke.suspend })); toast('success', 'Accès mis à jour'); await reload(); }} />}
+    </Card>
+  );
+}

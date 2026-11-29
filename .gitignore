@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+*.local
+supabase/.temp
+supabase/.branches
+# Ne jamais versionner les sauvegardes contenant des données personnelles
+*sauvegarde*.json
+import-report*.json
