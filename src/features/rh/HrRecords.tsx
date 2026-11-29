@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarX2, Gavel } from 'lucide-react';
+import { CalendarX2, Gavel, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -12,10 +12,10 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
 
-interface Absence { id: string; starts_on: string; ends_on: string; reason: string; origin: string; status: 'declaree' | 'validee' | 'refusee' | 'annulee'; decision_note: string | null; created_by_name: string | null; created_at: string }
+interface Absence { id: string; starts_on: string; ends_on: string; reason: string; origin: string; status: 'declaree' | 'validee' | 'refusee' | 'annulee' | 'supprimee'; decision_note: string | null; created_by_name: string | null; created_at: string }
 interface Sanction { id: string; ref: string; kind: string; facts_on: string | null; reason: string; starts_on: string | null; ends_on: string | null; amount: number | null;
   status: string; agent_observations: string | null; decided_by_name: string | null; created_at: string }
-const ABS: Record<Absence['status'], { l: string; t: 'warning' | 'success' | 'danger' | 'neutral' }> = { declaree: { l: 'À valider', t: 'warning' }, validee: { l: 'Validée', t: 'success' }, refusee: { l: 'Refusée', t: 'danger' }, annulee: { l: 'Annulée', t: 'neutral' } };
+const ABS: Record<Absence['status'], { l: string; t: 'warning' | 'success' | 'danger' | 'neutral' }> = { declaree: { l: 'À valider', t: 'warning' }, validee: { l: 'Validée', t: 'success' }, refusee: { l: 'Refusée', t: 'danger' }, annulee: { l: 'Annulée', t: 'neutral' }, supprimee: { l: 'Supprimée', t: 'neutral' } };
 const KINDS: Record<string, string> = { avertissement: 'Avertissement', blame: 'Blâme', exclusion: 'Exclusion temporaire', retrogradation: 'Rétrogradation', licenciement: 'Licenciement', autre: 'Autre décision' };
 const SST: Record<string, string> = { notifiee: 'Notifiée', contestee: 'Observations reçues', confirmee: 'Confirmée', annulee: 'Annulée', terminee: 'Terminée' };
 
@@ -24,12 +24,13 @@ export function HrRecords({ agentId, mode }: { agentId: string; mode: 'rh' | 'se
   const { can } = useAuth();
   const toast = useToast();
   const [absForm, setAbsForm] = useState(false);
+  const [remove, setRemove] = useState<Absence | null>(null);
   const [sanForm, setSanForm] = useState(false);
   const [decide, setDecide] = useState<{ id: string; status: string; kind: 'abs' | 'san' } | null>(null);
   const [observe, setObserve] = useState<Sanction | null>(null);
   const q = useQuery(async () => {
     const [a, s] = await Promise.all([
-      supabase.from('hr_absences').select('*').eq('agent_id', agentId).order('starts_on', { ascending: false }),
+      supabase.from('hr_absences').select('*').eq('agent_id', agentId).neq('status', 'supprimee').order('starts_on', { ascending: false }),
       supabase.from('hr_sanctions').select('*').eq('agent_id', agentId).order('created_at', { ascending: false }),
     ]);
     return { abs: (a.error ? [] : a.data) as Absence[], san: (s.error ? [] : s.data) as Sanction[] };
@@ -47,7 +48,8 @@ export function HrRecords({ agentId, mode }: { agentId: string; mode: 'rh' | 'se
               <Badge tone={ABS[a.status].t}>{ABS[a.status].l}</Badge>
               {rhAbs && a.status === 'declaree' && <><Button size="sm" onClick={() => setDecide({ id: a.id, status: 'validee', kind: 'abs' })}>Valider</Button>
                 <Button size="sm" variant="secondary" onClick={() => setDecide({ id: a.id, status: 'refusee', kind: 'abs' })}>Refuser</Button></>}
-              {rhAbs && a.status === 'validee' && a.origin !== 'sanction' && <Button size="sm" variant="ghost" onClick={() => setDecide({ id: a.id, status: 'annulee', kind: 'abs' })}>Annuler</Button>}
+              {(rhAbs || (mode === 'self' && a.origin !== 'sanction')) && (a.status === 'declaree' || a.status === 'validee') &&
+                <Button size="sm" variant="ghost" onClick={() => setRemove(a)}><Trash2 /> Supprimer</Button>}
             </li>))}</ul>)}
       </Card>
       {(mode === 'self' ? (q.data?.san ?? []).length > 0 : can({ any: ['rh.sanctions', 'rh.read'] })) && (
@@ -70,6 +72,10 @@ export function HrRecords({ agentId, mode }: { agentId: string; mode: 'rh' | 'se
               </li>))}</ul>)}
         </Card>)}
       {absForm && <AbsenceForm agentId={agentId} onClose={() => setAbsForm(false)} onDone={q.reload} />}
+      {remove && <ConfirmDialog open title="Supprimer l’absence" tone="danger" confirmLabel="Supprimer" reason="optional"
+        message={<>Absence du {formatDate(remove.starts_on)} au {formatDate(remove.ends_on)} : elle sera retirée du calendrier et des listes. {mode === 'self' ? 'La direction en sera informée.' : 'L’agent en sera informé.'}</>}
+        onClose={() => setRemove(null)}
+        onConfirm={async (r) => { unwrap(await supabase.rpc('hr_absence_delete', { p_id: remove.id, p_reason: r || null })); toast('success', 'Absence supprimée'); await q.reload(); }} />}
       {sanForm && <SanctionForm agentId={agentId} onClose={() => setSanForm(false)} onDone={q.reload} />}
       {decide && <ConfirmDialog open title="Décision" reason={decide.status === 'validee' ? 'optional' : 'required'} tone={decide.status === 'annulee' || decide.status === 'refusee' ? 'danger' : 'primary'}
         message="La décision est historisée et l’agent est notifié." onClose={() => setDecide(null)} onConfirm={async (r) => {

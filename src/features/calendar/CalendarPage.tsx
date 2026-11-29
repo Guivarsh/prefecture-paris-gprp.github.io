@@ -12,6 +12,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import type { Appointment, Service } from '@/types/db';
 import { addDays, dayKey, dayLabel, minutesOfDay, mondayOf, parisInstant, timeLabel } from './dates';
 import { APPT_STATUS, AppointmentDetail, AppointmentForm, type DirectoryAgent } from './AppointmentModals';
+import { AbsenceChip, AbsenceDetail, covers, loadAbsences, type CalendarAbsence } from './Absences';
 
 type View = 'jour' | 'semaine' | 'mois' | 'liste';
 const HOUR = 48;
@@ -46,6 +47,9 @@ export function CalendarPage() {
   const q = useQuery(async () => unwrap(await supabase.from('appointments').select('*')
     .gte('starts_at', parisInstant(from, '00:00').toISOString()).lt('starts_at', parisInstant(to, '00:00').toISOString())
     .order('starts_at')) as Appointment[], [from, to]);
+  const absQ = useQuery(() => loadAbsences(from, to), [from, to]);
+  const [absence, setAbsence] = useState<CalendarAbsence | null>(null);
+  const [showAbsences, setShowAbsences] = useState(true);
 
   // Mises à jour en temps réel (RLS appliquée), avec rechargement de secours.
   useEffect(() => {
@@ -58,6 +62,7 @@ export function CalendarPage() {
   const opened = params.get('rdv');
   const list = (q.data ?? []).filter((a) => (showCancelled || a.status !== 'annule') && (!host || a.host_agent_id === host));
   const selected = (q.data ?? []).find((a) => a.id === opened) ?? null;
+  const absences = showAbsences ? (absQ.data ?? []).filter((a) => !host || a.agent_id === host) : [];
   const move = (n: number) => setDay(view === 'jour' ? addDays(day, n) : view === 'semaine' ? addDays(day, 7 * n) : view === 'mois'
     ? `${new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 10)}` : addDays(day, 31 * n));
   const title = view === 'mois' ? dayLabel(`${day.slice(0, 7)}-15`, { month: 'long', year: 'numeric' })
@@ -85,6 +90,7 @@ export function CalendarPage() {
               <option value="">Tous les agents</option>{agents.filter((a) => a.active).map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}
             </select>
             <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> Annulés</label>
+            <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={showAbsences} onChange={(e) => setShowAbsences(e.target.checked)} /> Absences</label>
             <div role="tablist" aria-label="Vue" className="flex rounded-lg border border-border p-0.5">
               {(['jour', 'semaine', 'mois', 'liste'] as View[]).map((v) => (
                 <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
@@ -93,8 +99,20 @@ export function CalendarPage() {
           </div>
         </div>
         <AsyncView state={q}>{() => (
-          view === 'mois' ? <MonthGrid from={from} month={day.slice(0, 7)} items={list} today={today} onOpen={(id) => setParams({ rdv: id })} onDay={(d) => { setDay(d); setView('jour'); }} />
-          : view === 'liste' ? <div className="p-4"><DataTable rows={list} rowKey={(a) => a.id} onRowClick={(a) => setParams({ rdv: a.id })} empty="Aucun rendez-vous sur la période"
+          view === 'mois' ? <MonthGrid from={from} month={day.slice(0, 7)} items={list} absences={absences} onAbsence={setAbsence} today={today} onOpen={(id) => setParams({ rdv: id })} onDay={(d) => { setDay(d); setView('jour'); }} />
+          : view === 'liste' ? <div className="space-y-4 p-4">
+            {absences.length > 0 && <div>
+              <h3 className="mb-2 text-sm font-semibold">Absences sur la période</h3>
+              <ul className="divide-y divide-border rounded-lg border border-border text-sm">{absences.map((a) => (
+                <li key={a.id}><button type="button" onClick={() => setAbsence(a)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-surface-2">
+                  <span className="font-medium">{a.agent_name}</span>
+                  <span className="text-muted">{a.starts_on === a.ends_on ? dayLabel(a.starts_on, { weekday: 'short', day: 'numeric', month: 'short' })
+                    : `${dayLabel(a.starts_on, { day: 'numeric', month: 'short' })} → ${dayLabel(a.ends_on, { day: 'numeric', month: 'short' })}`}</span>
+                  {a.reason && <span className="truncate text-muted">· {a.reason}</span>}
+                  <Badge tone={a.status === 'validee' ? 'warning' : 'neutral'}>{a.status === 'validee' ? 'Absent' : 'Absence demandée'}</Badge>
+                </button></li>))}</ul>
+            </div>}
+            <DataTable rows={list} rowKey={(a) => a.id} onRowClick={(a) => setParams({ rdv: a.id })} empty="Aucun rendez-vous sur la période"
               columns={[
                 { key: 'd', header: 'Date', value: (a) => a.starts_at, render: (a) => <span className="whitespace-nowrap">{dayLabel(dayKey(new Date(a.starts_at)), { weekday: 'short', day: 'numeric', month: 'short' })} · {timeLabel(a.starts_at)}</span> },
                 { key: 'v', header: 'Visiteur', value: (a) => `${a.visitor_last_name} ${a.visitor_first_name ?? ''}`, render: (a) => <span className="font-medium">{a.visitor_first_name} {a.visitor_last_name}</span> },
@@ -102,20 +120,22 @@ export function CalendarPage() {
                 { key: 'h', header: 'Agent', value: (a) => agentName(a.host_agent_id), render: (a) => agentName(a.host_agent_id) || '—' },
                 { key: 's', header: 'Statut', value: (a) => a.status, render: (a) => <span className="flex gap-1"><Badge tone={APPT_STATUS[a.status].tone}>{APPT_STATUS[a.status].label}</Badge>{a.expected_visitor && <Badge tone="info">Sécurité</Badge>}</span> },
               ]} /></div>
-          : <TimeGrid days={view === 'jour' ? [day] : Array.from({ length: 7 }, (_, i) => addDays(from, i))} items={list} today={today}
+          : <TimeGrid days={view === 'jour' ? [day] : Array.from({ length: 7 }, (_, i) => addDays(from, i))} items={list} absences={absences} onAbsence={setAbsence} today={today}
               onOpen={(id) => setParams({ rdv: id })} onSlot={can({ all: ['calendar.write'] }) ? (d) => setCreating(d) : undefined} agentName={agentName} />
         )}</AsyncView>
       </Card>
       {creating && <AppointmentForm defaultDay={creating} agents={agents} services={services} onClose={() => setCreating(null)} onSaved={q.reload} />}
       {editing && <AppointmentForm appointment={editing} defaultDay={day} agents={agents} services={services} onClose={() => setEditing(null)} onSaved={q.reload} />}
+      {absence && <AbsenceDetail a={absence} onClose={() => setAbsence(null)} onDeleted={absQ.reload} />}
       {selected && !editing && <AppointmentDetail appointment={selected} agents={agents} services={services} onClose={() => setParams({})}
         onEdit={() => { setEditing(selected); setParams({}); }} onChanged={q.reload} />}
     </>
   );
 }
 
-function TimeGrid({ days, items, today, onOpen, onSlot, agentName }: {
-  days: string[]; items: Appointment[]; today: string; onOpen: (id: string) => void; onSlot?: (day: string) => void; agentName: (id: string | null) => string;
+function TimeGrid({ days, items, absences, onAbsence, today, onOpen, onSlot, agentName }: {
+  days: string[]; items: Appointment[]; absences: CalendarAbsence[]; onAbsence: (a: CalendarAbsence) => void; today: string;
+  onOpen: (id: string) => void; onSlot?: (day: string) => void; agentName: (id: string | null) => string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { scroller.current?.scrollTo({ top: HOUR * 17 }); }, [days.length]);
@@ -128,6 +148,7 @@ function TimeGrid({ days, items, today, onOpen, onSlot, agentName }: {
           <div key={d} className={`sticky top-0 z-10 border-b border-l border-border bg-surface px-2 py-2 text-center text-xs ${d === today ? 'text-primary' : 'text-muted'}`}>
             <span className="block font-medium capitalize">{dayLabel(d, { weekday: 'short' })}</span>
             <span className={`mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${d === today ? 'bg-primary text-primary-ink' : 'text-ink'}`}>{Number(d.slice(8))}</span>
+            {absences.some((a) => covers(a, d)) && <div className="mt-1 space-y-0.5">{absences.filter((a) => covers(a, d)).map((a) => <AbsenceChip key={a.id} a={a} onOpen={onAbsence} compact={days.length > 1} />)}</div>}
           </div>))}
         <div>{Array.from({ length: 24 }, (_, h) => <div key={h} className="tabular pr-2 text-right text-[11px] text-muted" style={{ height: HOUR }}>{String(h).padStart(2, '0')}:00</div>)}</div>
         {days.map((d) => (
@@ -151,8 +172,9 @@ function TimeGrid({ days, items, today, onOpen, onSlot, agentName }: {
   );
 }
 
-function MonthGrid({ from, month, items, today, onOpen, onDay }: {
-  from: string; month: string; items: Appointment[]; today: string; onOpen: (id: string) => void; onDay: (d: string) => void;
+function MonthGrid({ from, month, items, absences, onAbsence, today, onOpen, onDay }: {
+  from: string; month: string; items: Appointment[]; absences: CalendarAbsence[]; onAbsence: (a: CalendarAbsence) => void; today: string;
+  onOpen: (id: string) => void; onDay: (d: string) => void;
 }) {
   const days = useMemo(() => Array.from({ length: 42 }, (_, i) => addDays(from, i)), [from]);
   return (
@@ -163,7 +185,8 @@ function MonthGrid({ from, month, items, today, onOpen, onDay }: {
         return (
           <div key={d} className={`min-h-[104px] border-b border-l border-border p-1.5 first:border-l-0 ${d.slice(0, 7) !== month ? 'bg-surface-2/60' : ''}`}>
             <button type="button" onClick={() => onDay(d)} className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${d === today ? 'bg-primary text-primary-ink' : d.slice(0, 7) !== month ? 'text-muted' : 'hover:bg-surface-2'}`}>{Number(d.slice(8))}</button>
-            <div className="space-y-0.5">{evs.slice(0, 3).map((a) => (
+            <div className="space-y-0.5">{absences.filter((a) => covers(a, d)).map((a) => <AbsenceChip key={a.id} a={a} onOpen={onAbsence} compact />)}
+              {evs.slice(0, 3).map((a) => (
               <button key={a.id} type="button" onClick={() => onOpen(a.id)} className={`block w-full truncate rounded border px-1 text-left text-[11px] ${toneBg[a.status]}`}>
                 {timeLabel(a.starts_at)} {a.visitor_last_name}</button>))}
               {evs.length > 3 && <button type="button" onClick={() => onDay(d)} className="text-[11px] font-medium text-primary">+{evs.length - 3} autres</button>}
