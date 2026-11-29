@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { addWeeks } from '@/lib/period';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
@@ -101,15 +102,25 @@ function DeclarationsTab({ data, reload }: TabProps) {
   // La semaine se déclare à partir du lundi suivant : une fois la semaine ouverte
   // déclarée, le bouton reste bloqué jusqu'au lundi d'après.
   const info = useQuery(async () => unwrap(await supabase.rpc('declaration_period_info')) as { period: string; start: string }, []);
-  const openDeclared = !!info.data && data.declarations.some((d) => d.period === info.data!.period && (d.status === 'submitted' || d.status === 'validated'));
+  const activeWaivers = data.waivers.filter((w) => !w.revoked_at);
+  const waived = activeWaivers.map((w) => w.period);
+  const openDeclared = !!info.data && (waived.includes(info.data.period)
+    || data.declarations.some((d) => d.period === info.data!.period && (d.status === 'submitted' || d.status === 'validated')));
+  const canWaive = can({ any: ['finance.declarations', 'companies.manage'] });
+  const [waive, setWaive] = useState(false);
+  const [revokeWaiver, setRevokeWaiver] = useState<string | null>(null);
+  const toast = useToast();
   const nextMonday = info.data ? new Date(new Date(`${info.data.start}T12:00:00Z`).getTime() + 14 * 86400000) : null;
   const blocked = openDeclared && !staffDeclare;
   return (
     <Card title="Déclarations hebdomadaires" actions={canDeclare && (
       <div className="flex flex-col items-end gap-1">
-        <Button disabled={blocked || info.loading} onClick={() => setForm({})}>Nouvelle déclaration</Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {canWaive && <Button variant="secondary" onClick={() => setWaive(true)}>Dispenser une semaine</Button>}
+          <Button disabled={blocked || info.loading} onClick={() => setForm({})}>Nouvelle déclaration</Button>
+        </div>
         {openDeclared && nextMonday && <span className="text-xs text-muted">
-          {formatPeriod(info.data!.period)} déjà déclarée · semaine en cours déclarable à partir du lundi {nextMonday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>}
+          {formatPeriod(info.data!.period)} {waived.includes(info.data!.period) ? 'dispensée' : 'déjà déclarée'} · semaine en cours déclarable à partir du lundi {nextMonday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>}
       </div>)}>
       <DataTable rows={data.declarations} rowKey={(d) => d.id} onRowClick={setOpen} empty="Aucune déclaration" columns={[
         { key: 'period', header: 'Période', value: (d) => d.period, render: (d) => formatPeriod(d.period) },
@@ -126,7 +137,23 @@ function DeclarationsTab({ data, reload }: TabProps) {
           <Button onClick={() => setOpen(null)}>Fermer</Button></>}>
           <DeclarationSummary d={open} />
         </Modal>)}
-      {form && <DeclarationForm companyId={data.company!.id} employees={data.employees} rectifies={form.rectifies}
+      {data.waivers.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-sm font-semibold">Semaines dispensées</h3>
+          <ul className="divide-y divide-border rounded-lg border border-border text-sm">{data.waivers.map((w) => (
+            <li key={w.id} className={`flex flex-wrap items-center gap-2 px-3 py-2 ${w.revoked_at ? 'opacity-60' : ''}`}>
+              <span className="font-medium">{formatPeriod(w.period)}</span>
+              <span className="flex-1 text-muted">{w.reason}{w.created_by_name ? ` · ${w.created_by_name}` : ''}</span>
+              {w.revoked_at ? <Badge>Dispense retirée</Badge> : <Badge tone="success">Dispensée</Badge>}
+              {canWaive && !w.revoked_at && <Button size="sm" variant="ghost" onClick={() => setRevokeWaiver(w.id)}>Retirer</Button>}
+            </li>))}</ul>
+        </div>)}
+      {waive && <WaiveForm companyId={data.company!.id} blocked={[...waived, ...data.declarations.filter((d) => d.status === 'submitted' || d.status === 'validated').map((d) => d.period)]}
+        onClose={() => setWaive(false)} onDone={async () => { setWaive(false); await reload(); }} />}
+      {revokeWaiver && <ConfirmDialog open title="Retirer la dispense" reason="required" confirmLabel="Retirer"
+        message="La semaine redevient à déclarer (relances et majoration de retard possibles)." onClose={() => setRevokeWaiver(null)}
+        onConfirm={async (r) => { unwrap(await supabase.rpc('company_waiver_revoke', { p_waiver: revokeWaiver, p_reason: r })); toast('success', 'Dispense retirée'); await reload(); }} />}
+      {form && <DeclarationForm companyId={data.company!.id} employees={data.employees} rectifies={form.rectifies} waivedPeriods={waived}
         declaredPeriods={data.declarations.filter((d) => d.status === 'submitted' || d.status === 'validated').map((d) => d.period)}
         declarantDefault={profile?.rp_name ?? ''} onClose={() => setForm(null)} onDone={reload} />}
     </Card>
@@ -490,5 +517,30 @@ function AccessTab({ data, reload, staff }: TabProps & { staff: boolean }) {
           <TextField label="Accès jusqu’au (facultatif)" type="datetime-local" value={d.until} onChange={(e) => setD({ ...d, until: e.target.value })} />
         </Modal>)}
     </Card>
+  );
+}
+
+function WaiveForm({ companyId, blocked, onClose, onDone }: { companyId: string; blocked: string[]; onClose: () => void; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const info = useQuery(async () => unwrap(await supabase.rpc('declaration_period_info')) as { period: string }, []);
+  const [period, setPeriod] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const options = info.data ? Array.from({ length: 10 }, (_, i) => addWeeks(info.data!.period, 1 - i)) : [];
+  useEffect(() => { if (!period && info.data) setPeriod(options.find((p) => !blocked.includes(p)) ?? ''); }, [info.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Modal open title="Dispenser une semaine" onClose={() => !busy && onClose()} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!period || reason.trim().length < 2} onClick={async () => {
+        setBusy(true);
+        try { unwrap(await supabase.rpc('company_waive_period', { p_company: companyId, p_period: period, p_reason: reason.trim() })); toast('success', 'Semaine dispensée'); await onDone(); }
+        catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
+      }}>Dispenser</Button></>}>
+      <Alert tone="info">La semaine dispensée n’a pas à être déclarée : aucune relance, aucune « déclaration manquante », aucune majoration. La déclaration passe à la semaine suivante.</Alert>
+      <SelectField label="Semaine" required value={period} onChange={(e) => setPeriod(e.target.value)}>
+        {options.map((p, i) => <option key={p} value={p} disabled={blocked.includes(p)}>{formatPeriod(p)}{i === 0 ? ' — semaine en cours' : ''}{blocked.includes(p) ? ' — déjà déclarée ou dispensée' : ''}</option>)}
+      </SelectField>
+      <TextField label="Motif" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Déclaration faite ailleurs, pas de dirigeant cette semaine…" maxLength={500} />
+    </Modal>
   );
 }

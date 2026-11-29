@@ -14,7 +14,7 @@ import { CalculationBreakdown } from '@/features/fiscal/DeclarationDetail';
 import { deadlineLabel, type Tranche } from '@/features/fiscal/rules';
 
 interface Overview {
-  period: string; deadline: string; declared: boolean; amountDue: number; activeEmployees: number; weeklyPayroll: number;
+  period: string; deadline: string; declared: boolean; waived?: boolean; amountDue: number; activeEmployees: number; weeklyPayroll: number;
   exemption: null | { rang: number; sur: number; exoIS: number; exoCot: number; degressif: boolean; fin: string };
   rules: { version: number; baremeIS: Tranche[]; baremeCot: Tranche[]; baremeCotBase: string; majoration: number; delaiJours: number; delaiPaiementJours: number };
 }
@@ -30,7 +30,7 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Période à déclarer" value={<span className="text-xl">{formatPeriod(o.period)}</span>} icon={<CalendarClock />}
-            hint={o.declared ? 'Déclaration déposée' : `Avant le ${formatDateTime(o.deadline)}`} />
+            hint={o.waived ? 'Semaine dispensée' : o.declared ? 'Déclaration déposée' : `Avant le ${formatDateTime(o.deadline)}`} />
           <StatCard label="Montant restant dû" value={formatEuro(o.amountDue)} icon={<Landmark />} hint={`Paiement sous ${o.rules.delaiPaiementJours} jours après émission`} />
           <StatCard label="Salariés actifs" value={o.activeEmployees} icon={<Users />} />
           <StatCard label="Masse salariale habituelle" value={formatEuro(o.weeklyPayroll)} icon={<Percent />} hint="par semaine" />
