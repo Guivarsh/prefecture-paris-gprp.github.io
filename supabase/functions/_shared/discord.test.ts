@@ -79,3 +79,22 @@ describe('événements configurés', () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe('budget : rôle du service et image jointe', () => {
+  const item: OutboxItem = { id: '3', event_type: 'budget_decision', company_id: null, message: 'x', link: '/budget', attempts: 1, recipient_discord_id: null,
+    company_name: null, payload: { ref: 'DM-ABC', attachment: { bucket: 'b', path: 'p' } as unknown as string }, template: '{mention} {ref}', mention_mode: 'destinataire', mention_role_id: '1205629589515276359' };
+  it('mention du rôle du service', () => {
+    const p = buildPayload(item, cfg);
+    expect(p.content).toBe('<@&1205629589515276359> DM-ABC');
+    expect(p.allowed_mentions.roles).toEqual(['1205629589515276359']);
+  });
+  it('envoi multipart avec le bulletin', async () => {
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: '7' }), { status: 200 }));
+    const hook = 'https://discord.com/api/webhooks/123456789012/AbCdEfGhIjKlMnOpQrStUvWxYz';
+    const r = await sendToDiscord(buildPayload(item, cfg), {}, undefined, f, hook, { name: 'DM-ABC.png', bytes: new Uint8Array([1, 2]), type: 'image/png' });
+    expect(r).toEqual({ ok: true, messageId: '7' });
+    const body = (f.mock.calls[0]![1] as RequestInit).body as FormData;
+    expect(body.get('payload_json')).toContain('DM-ABC.png');
+    expect(body.get('files[0]')).toBeInstanceOf(Blob);
+  });
+});

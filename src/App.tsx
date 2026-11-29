@@ -15,6 +15,9 @@ import { AccountDetailPage } from '@/features/admin/AccountDetailPage';
 import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
 import { ReferentialsPage } from '@/features/admin/ReferentialsPage';
 import { ImportBackupPage } from '@/features/admin/ImportBackupPage';
+import { BudgetPage } from '@/features/budget/BudgetPage';
+import { AccountPage } from '@/features/budget/AccountPage';
+import { RequestPage } from '@/features/budget/RequestPage';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
@@ -54,6 +57,9 @@ export function AppRoutes() {
           <Route path="notifications/reglages" element={<NotificationPreferencesPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
+          {/* Espace d'un service public (membre) ou des finances ; la RLS tranche. */}
+          <Route path="budget/compte/:id" element={<AccountPage />} />
+          <Route path="budget/demande/:id" element={<RequestPage />} />
           {/* Mon espace : tout compte connecté non bloqué (photo de profil comprise). */}
           <Route path="mon-espace" element={<MySpacePage />} />
           <Route path="ma-fiche" element={<Navigate to="/mon-espace" replace />} />
@@ -126,6 +132,9 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['admin.settings'] }} />}>
             <Route path="admin/referentiels" element={<ReferentialsPage />} />
             <Route path="admin/import" element={<ImportBackupPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['budget.read', 'budget.manage', 'budget.decide'] }} />}>
+            <Route path="budget" element={<BudgetPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['discord.manage'] }} />}>
             <Route path="admin/discord" element={<DiscordOutboxPage />} />

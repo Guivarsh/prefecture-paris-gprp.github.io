@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import type { MyCompany, Profile } from '@/types/db';
+
+export interface MyBudgetAccount { account_id: string; code: string; name: string; role: 'responsable' | 'membre' }
 import { satisfies, type PermissionCheck } from './permissions';
 
 interface AuthState {
@@ -10,6 +12,8 @@ interface AuthState {
   profile: Profile | null;
   permissions: ReadonlySet<string>;
   companies: MyCompany[];
+  /** Comptes budgétaires (services publics) accessibles en tant que membre. */
+  budgetAccounts: MyBudgetAccount[];
   /** Libellés du grade et du service du compte (affichage). */
   gradeName: string | null;
   serviceName: string | null;
@@ -27,25 +31,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissions, setPermissions] = useState<ReadonlySet<string>>(new Set());
   const [companies, setCompanies] = useState<MyCompany[]>([]);
+  const [budgetAccounts, setBudgetAccounts] = useState<MyBudgetAccount[]>([]);
   const [labels, setLabels] = useState<{ grade: string | null; service: string | null }>({ grade: null, service: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (s: Session | null) => {
     if (!s) {
-      setProfile(null); setPermissions(new Set()); setCompanies([]); setLoading(false);
+      setProfile(null); setPermissions(new Set()); setCompanies([]); setBudgetAccounts([]); setLoading(false);
       return;
     }
-    const [p, perms, comps] = await Promise.all([
+    const [p, perms, comps, budgets] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle(),
       supabase.rpc('my_permissions'),
       supabase.rpc('my_companies'),
+      supabase.rpc('my_budget_accounts'),
     ]);
     if (p.error) setError(p.error.message);
     else setError(null);
     setProfile((p.data as Profile | null) ?? null);
     setPermissions(new Set(((perms.data as string[] | null) ?? []).map(String)));
     setCompanies((comps.data as MyCompany[] | null) ?? []);
+    // Migration du budget absente : aucune erreur, simplement aucun compte.
+    setBudgetAccounts((budgets.error ? null : (budgets.data as MyBudgetAccount[] | null)) ?? []);
     const prof = p.data as Profile | null;
     if (prof?.status === 'approved' && (prof.grade_id || prof.service_id)) {
       const [g, sv] = await Promise.all([
@@ -82,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, load]);
 
   const value = useMemo<AuthState>(() => ({
-    loading, session, profile, permissions, companies, error, gradeName: labels.grade, serviceName: labels.service,
+    loading, session, profile, permissions, companies, budgetAccounts, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async () => {
@@ -91,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (e) setError(e.message);
     },
     signOut: async () => { await supabase.auth.signOut(); },
-  }), [loading, session, profile, permissions, companies, error, labels, load]);
+  }), [loading, session, profile, permissions, companies, budgetAccounts, error, labels, load]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

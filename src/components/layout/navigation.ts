@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Banknote, Database, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  AlertOctagon, Banknote, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -42,6 +42,9 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/entreprises', label: 'Entreprises', icon: Building2, check: { any: ['finance.read', 'companies.manage'] } },
     { to: '/fiscalite/declarations', label: 'Déclarations', icon: FileSpreadsheet, check: { any: ['finance.read', 'finance.declarations'] } },
     { to: '/fiscalite/regles', label: 'Règles fiscales', icon: Scale, check: { any: ['finance.read', 'finance.rules'] } },
+  ] },
+  { label: 'Budget', items: [
+    { to: '/budget', label: 'Budget des services publics', icon: Landmark, check: { any: ['budget.read', 'budget.manage', 'budget.decide'] } },
   ] },
   { label: 'Administration', items: [
     { to: '/admin/comptes', label: 'Comptes', icon: ShieldCheck, check: { any: ['admin.users'] } },

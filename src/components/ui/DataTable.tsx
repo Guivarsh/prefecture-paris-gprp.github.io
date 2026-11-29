@@ -14,9 +14,9 @@ export interface Column<T> {
 }
 
 /** Tableau filtrable (recherche), triable et paginé côté client. */
-export function DataTable<T>({ rows, columns, rowKey, pageSize = 20, searchPlaceholder = 'Rechercher…', empty = 'Aucun élément', toolbar, onRowClick }: {
+export function DataTable<T>({ rows, columns, rowKey, pageSize = 20, searchPlaceholder = 'Rechercher…', empty = 'Aucun élément', toolbar, onRowClick, rowClassName }: {
   rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; pageSize?: number; searchPlaceholder?: string;
-  empty?: string; toolbar?: ReactNode; onRowClick?: (row: T) => void;
+  empty?: string; toolbar?: ReactNode; onRowClick?: (row: T) => void; rowClassName?: (row: T) => string;
 }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
@@ -80,7 +80,7 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 20, searchPlace
             <tbody>
               {visible.map((r) => (
                 <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined}
-                  className={`border-t border-border bg-surface transition-colors first:border-t-0 ${onRowClick ? 'cursor-pointer hover:bg-primary-soft/40' : ''}`}>
+                  className={`border-t border-border bg-surface transition-colors first:border-t-0 ${onRowClick ? 'cursor-pointer hover:bg-primary-soft/40' : ''} ${rowClassName?.(r) ?? ''}`}>
                   {columns.map((c) => <td key={c.key} className={`px-4 py-3 align-middle ${c.className ?? ''}`}>{c.render(r)}</td>)}
                 </tr>
               ))}

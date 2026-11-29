@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   'security.visitors', 'security.items', 'security.notes', 'security.watchlist', 'security.watchlist_write',
   'documents.read', 'documents.write', 'documents.archive',
   'messages.services',
+  'budget.read', 'budget.manage', 'budget.decide',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

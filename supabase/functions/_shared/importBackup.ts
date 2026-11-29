@@ -448,6 +448,73 @@ export async function importBackup(backup: any, opts: { fileName: string; sha256
     count('documents', r.rowCount === 1);
   }
 
+  // 12 bis. Budget des services publics ---------------------------------------
+  // Comptes (un par service de config.services), rôle Discord à mentionner,
+  // solde du Trésor (compte Préfecture), enveloppe du dernier mois par service
+  // (non répartie), demandes de moyens et décisions (arbitrages).
+  const hasBudget = (await q("select to_regclass('public.budget_accounts') is not null as ok")).rows[0]?.ok;
+  if (hasBudget) {
+    const roleOf = (name: string) => (/^<@&(\d{5,25})>$/.exec(cfg.servicesMentions?.[name] ?? '') ?? [])[1] ?? null;
+    const accountId = new Map<string, string>();
+    const pref = (await q("select id, name from public.budget_accounts where kind = 'prefecture'")).rows[0];
+    for (const [i, name] of (cfg.services ?? []).entries()) {
+      if (name === 'Préfecture' || name === pref?.name) {
+        accountId.set(name, pref.id);
+        await q('update public.budget_accounts set discord_role_id = coalesce(discord_role_id, $2) where id = $1', [pref.id, roleOf(name)]);
+        continue;
+      }
+      const r = await q(`insert into public.budget_accounts(code, name, kind, discord_role_id, sort_order) values ($1, $2, 'service', $3, $4)
+        on conflict do nothing returning id`, [slug(name) || `service-${i}`, name, roleOf(name), 10 + i]);
+      count('budget_accounts', r.rowCount === 1);
+      accountId.set(name, r.rowCount === 1 ? r.rows[0].id : (await q('select id from public.budget_accounts where name = $1', [name])).rows[0]?.id);
+    }
+    const once = async (account: string, ref: string, amount: number, label: string, on: string | null) => {
+      if (!account || !amount) return;
+      const exists = await q('select 1 from public.budget_movements where account_id = $1 and ref = $2', [account, ref]);
+      if (exists.rowCount) { count('budget_movements', false); return; }
+      await q(`insert into public.budget_movements(account_id, amount, kind, label, ref, effective_on, created_by_name)
+        values ($1, $2, 'import', $3, $4, coalesce($5::date, current_date), 'Import de la sauvegarde')`, [account, amount, label, ref, on]);
+      count('budget_movements', true);
+    };
+    const solde = Object.values(C.soldesTresor ?? {}).sort((a: any, b: any) => String(b.at).localeCompare(String(a.at)))[0] as any;
+    if (solde && pref) await once(pref.id, 'IMPORT-TRESOR', solde.montant, `Solde du Trésor au ${String(solde.at).slice(0, 10)} (sauvegarde)`, String(solde.at).slice(0, 10));
+    const months = Object.keys(cfg.enveloppesMois ?? {}).sort();
+    const lastMonth = months[months.length - 1];
+    if (lastMonth) {
+      for (const [name, amount] of Object.entries(cfg.enveloppesMois[lastMonth] as Record<string, number>)) {
+        const acc = accountId.get(name);
+        if (!acc || acc === pref?.id) continue;
+        await once(acc, `IMPORT-ENV-${lastMonth}`, amount, `Enveloppe ${lastMonth} (sauvegarde)`, `${lastMonth}-01`);
+      }
+      warn('budget_enveloppes', { mois: lastMonth, action: 'Enveloppes du dernier mois reprises en « non réparti », diminuées des demandes accordées ce mois-ci : à répartir (Salaires / Moyens) et à vérifier' });
+    }
+    const nature = (n: string) => (['equipement', 'vehicule', 'salaires', 'autre'].includes(n) ? n : 'autre');
+    const urgency = (u: string) => (u === 'urgente' ? 'urgente' : u === 'prioritaire' ? 'prioritaire' : 'normale');
+    for (const [rid, d] of Object.entries(C.demandes ?? {}) as [string, any][]) {
+      const acc = accountId.get(d.service);
+      if (!acc) { report.unmapped.push({ collection: 'demandes', id: rid, raison: `Service inconnu : ${d.service}`, conserve: 'legacy_records' }); continue; }
+      const a = (C.arbitrages ?? {})[rid];
+      const lines = (d.lignes ?? []).map((l: any) => ({ designation: String(l.designation ?? 'Article').slice(0, 120), quantite: Math.max(1, Math.round(Number(l.quantite) || 1)), prixUnitaire: Math.max(0, Math.round(Number(l.prixUnitaire) || 0)) }));
+      if (lines.length === 0) lines.push({ designation: d.objet || 'Demande', quantite: 1, prixUnitaire: Math.max(0, Math.round(Number(d.montant) || 0)) });
+      const amount = lines.reduce((s: number, l: any) => s + l.quantite * l.prixUnitaire, 0);
+      const status = a ? (['accordee', 'partielle', 'refusee'].includes(a.statut) ? a.statut : 'recue') : 'recue';
+      const decision = a ? (a.lignes ?? []).map((l: any) => ({ designation: l.designation, quantiteDemandee: Math.round(Number(l.quantiteDemandee ?? l.quantite) || 0), prixDemande: Math.round(Number(l.prixDemande ?? l.prixUnitaire) || 0),
+        quantite: Math.round(Number(l.quantite) || 0), prixUnitaire: Math.round(Number(l.prixUnitaire) || 0), motif: l.motif || null })) : null;
+      const objet = d.objet || (lines.length > 1 ? `${lines[0].designation} et ${lines.length - 1} autre(s) article(s)` : lines[0].designation);
+      const r = await q(`insert into public.budget_requests(ref, legacy_id, account_id, requester_name, object, nature, urgency, justification, lines, amount, period, status,
+          decision_lines, amount_granted, decision_comment, decided_at, created_at)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) on conflict do nothing returning id`,
+        [`DM-${ref6(rid)}`, rid, acc, d.demandeur || d.service, objet, nature(d.nature), urgency(d.urgence), d.justification || null, json(lines), amount,
+          /^\d{4}-\d{2}$/.test(d.periode ?? '') ? d.periode : String(d.recueAt ?? d.createdAt).slice(0, 7), status, json(decision),
+          a ? Math.round(Number(a.montantAccorde) || 0) : null, a?.commentaire || null, a?.at ?? null, d.recueAt ?? d.createdAt]);
+      count('budget_requests', r.rowCount === 1);
+      // Demandes accordées du dernier mois : imputées sur l'enveloppe reprise.
+      if (r.rowCount === 1 && a && lastMonth && d.periode === lastMonth && acc !== pref?.id && Number(a.montantAccorde) > 0) {
+        await once(acc, `DM-${ref6(rid)}`, -Math.round(Number(a.montantAccorde)), `Demande DM-${ref6(rid)} — ${objet} (sauvegarde)`, String(a.at ?? '').slice(0, 10) || null);
+      }
+    }
+  }
+
   // 13. Éléments signalés (non mappés vers un module métier) ------------------
   const photos = Object.entries(C).flatMap(([col, docs]) => Object.values(docs).flatMap((d) => (d?.photos ?? []).map(() => col)));
   if (photos.length) warn('photos_absentes', { nombre: photos.length, action: 'Fichiers non inclus dans la sauvegarde ; seules les métadonnées sont conservées' });
@@ -465,7 +532,7 @@ export async function importBackup(backup: any, opts: { fileName: string; sha256
     transmissions: 'Transmissions au parquet', alertes: 'Alertes fiscales', depots: 'Accusés de dépôt', echeanciers: 'Échéanciers',
     attestations: 'Attestations', clotures: 'Clôtures',
   };
-  const outOfScope = ['releves', 'prets', 'vehicules', 'contrats', 'conventions', 'catalogue', 'demandes', 'arbitrages', 'soldesTresor', 'caisses'];
+  const outOfScope = ['releves', 'prets', 'vehicules', 'contrats', 'conventions', 'catalogue', 'caisses'];
   for (const [col, why] of Object.entries(notImported)) if (Object.keys(C[col] ?? {}).length)
     report.unmapped.push({ collection: col, nombre: Object.keys(C[col]).length, raison: why, conserve: 'legacy_records (consultable, permission admin.legacy)' });
   for (const col of outOfScope) if (Object.keys(C[col] ?? {}).length)

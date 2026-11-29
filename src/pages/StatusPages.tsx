@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Building2, Clock3, LogOut, Pencil, RefreshCw, Send, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Building2, Clock3, Landmark, LogOut, Pencil, RefreshCw, Send, ShieldCheck, ShieldOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
 import { errorMessage } from '@/lib/errors';
@@ -39,11 +39,11 @@ function Shell({ title, icon, tone, children }: { title: string; icon: React.Rea
 }
 
 export function PendingPage() {
-  const { loading, session, profile, companies, refresh } = useAuth();
+  const { loading, session, profile, companies, budgetAccounts, refresh } = useAuth();
   const [editing, setEditing] = useState(false);
   if (loading) return <FullPageSpinner />;
   if (!session) return <Navigate to="/connexion" replace />;
-  if (profile && (profile.status !== 'pending' || companies.length > 0)) return <Navigate to="/" replace />;
+  if (profile && (profile.status !== 'pending' || companies.length > 0 || budgetAccounts.length > 0)) return <Navigate to="/" replace />;
   if (profile && (!profile.requested_at || editing)) {
     return (
       <Shell title="Demande d’accès" icon={<Send />} tone="info">
@@ -52,15 +52,18 @@ export function PendingPage() {
     );
   }
   const company = profile?.access_kind === 'entreprise';
+  const service = profile?.access_kind === 'service';
   return (
     <Shell title="Demande d’accès en attente" icon={<Clock3 />} tone="info">
       <div className="rounded-lg border border-border p-3 text-sm">
         <p className="font-medium">{profile?.first_name} {profile?.last_name?.toUpperCase()}</p>
-        <p className="text-muted">{company ? <>Accès dirigeant d’entreprise — {profile?.company_name}</> : 'Accès Préfecture'}</p>
+        <p className="text-muted">{company ? <>Accès dirigeant d’entreprise — {profile?.company_name}</> : service ? <>Accès service public — {profile?.company_name}</> : 'Accès Préfecture'}</p>
         <button type="button" className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline" onClick={() => setEditing(true)}><Pencil className="h-3 w-3" /> Modifier ma demande</button>
       </div>
       <p className="text-sm text-muted">
-        {company
+        {service
+          ? 'Les Finances publiques vont rattacher votre compte à votre service. Vous verrez alors son budget et pourrez faire des demandes de moyens.'
+          : company
           ? 'Les Finances publiques vont rattacher votre compte à votre entreprise. Vous accéderez alors à ses informations, à vos déclarations et à votre imposition.'
           : 'Un administrateur doit approuver votre demande ; votre fiche sera alors créée et un grade et un service vous seront attribués.'}
         {' '}Cette page se met à jour dès l’approbation (bouton « Actualiser »).
@@ -76,13 +79,13 @@ function RequestForm({ initial, onDone, onCancel }: { initial: Profile; onDone: 
   const [v, setV] = useState({ first: initial.first_name ?? '', last: initial.last_name ?? '', kind: initial.access_kind ?? '', company: initial.company_name ?? '', note: initial.request_note ?? '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const valid = v.first.trim() && v.last.trim() && v.kind && (v.kind !== 'entreprise' || v.company.trim().length >= 2);
+  const valid = v.first.trim() && v.last.trim() && v.kind && (v.kind === 'prefecture' || v.company.trim().length >= 2);
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault(); setBusy(true); setErr(null);
       try {
         unwrap(await supabase.rpc('request_access', { p_first_name: v.first, p_last_name: v.last, p_kind: v.kind,
-          p_company: v.kind === 'entreprise' ? v.company : null, p_note: v.note || null }));
+          p_company: v.kind !== 'prefecture' ? v.company : null, p_note: v.note || null }));
         await onDone();
       } catch (ex) { setErr(errorMessage(ex)); } finally { setBusy(false); }
     }}>
@@ -93,8 +96,9 @@ function RequestForm({ initial, onDone, onCancel }: { initial: Profile; onDone: 
       </div>
       <fieldset>
         <legend className="field-label">Accès demandé <span className="text-danger">*</span></legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {([['prefecture', 'Préfecture', 'Agent ou personnel de la Préfecture', <ShieldCheck key="p" />], ['entreprise', 'Entreprise', 'Dirigeant d’une entreprise', <Building2 key="e" />]] as const).map(([k, label, hint, icon]) => (
+        <div className="grid gap-2 sm:grid-cols-3">
+          {([['prefecture', 'Préfecture', 'Agent ou personnel de la Préfecture', <ShieldCheck key="p" />], ['entreprise', 'Entreprise', 'Dirigeant d’une entreprise', <Building2 key="e" />],
+            ['service', 'Service public', 'Police, gendarmerie, SAMU, pompiers…', <Landmark key="s" />]] as const).map(([k, label, hint, icon]) => (
             <label key={k} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm [&_svg]:h-5 [&_svg]:w-5 ${v.kind === k ? 'border-primary bg-primary-soft' : 'border-border'}`}>
               <input type="radio" name="kind" className="sr-only" checked={v.kind === k} onChange={() => setV({ ...v, kind: k })} />
               <span className="text-primary">{icon}</span>
@@ -103,6 +107,7 @@ function RequestForm({ initial, onDone, onCancel }: { initial: Profile; onDone: 
         </div>
       </fieldset>
       {v.kind === 'entreprise' && <TextField label="Nom de l’entreprise" required value={v.company} onChange={(e) => setV({ ...v, company: e.target.value })} maxLength={120} />}
+      {v.kind === 'service' && <TextField label="Service public" required value={v.company} onChange={(e) => setV({ ...v, company: e.target.value })} maxLength={120} placeholder="Police nationale, SAMU…" />}
       <TextArea label="Message (facultatif)" rows={2} maxLength={500} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })}
         placeholder={v.kind === 'entreprise' ? 'Activité, numéro d’entreprise…' : 'Service souhaité, recruteur…'} />
       {err && <Alert tone="danger">{err}</Alert>}

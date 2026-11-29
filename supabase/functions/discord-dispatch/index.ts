@@ -24,7 +24,14 @@ Deno.serve(async (req) => {
   const items = (data ?? []) as OutboxItem[];
   let sent = 0, failed = 0;
   for (const item of items) {
-    const result = await sendToDiscord(buildPayload(item, config), config, token, fetch, item.webhook_url);
+    // Bulletin joint (image archivée dans le stockage).
+    let attachment: { name: string; bytes: Uint8Array; type: string } | null = null;
+    const att = (item.payload as { attachment?: { bucket: string; path: string; name: string } } | null)?.attachment;
+    if (att?.bucket && att.path) {
+      const dl = await db.storage.from(att.bucket).download(att.path);
+      if (dl.data) attachment = { name: att.name ?? 'bulletin.png', bytes: new Uint8Array(await dl.data.arrayBuffer()), type: dl.data.type || 'image/png' };
+    }
+    const result = await sendToDiscord(buildPayload(item, config), config, token, fetch, item.webhook_url, attachment);
     if (result.ok) {
       await db.rpc('discord_outbox_complete', { p_id: item.id, p_message_id: result.messageId });
       sent++;

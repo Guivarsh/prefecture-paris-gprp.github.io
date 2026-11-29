@@ -123,6 +123,11 @@ select cron.schedule('push-dispatch', '* * * * *', $$
     headers := jsonb_build_object('Authorization', 'Bearer ' ||
       (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')))
 $$);
+select cron.schedule('budget-docs', '* * * * *', $$
+  select net.http_post(url := 'https://<ref>.supabase.co/functions/v1/budget-docs',
+    headers := jsonb_build_object('Authorization', 'Bearer ' ||
+      (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')))
+$$);
 select cron.schedule('fiscal-tick', '*/15 * * * *', $$ select public.fiscal_tick() $$);
 select cron.schedule('watchlist-expire', '7 * * * *', $$ select public.watchlist_expire() $$);
 ```
