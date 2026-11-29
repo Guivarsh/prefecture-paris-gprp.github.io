@@ -33,6 +33,8 @@ import { RegistryPage } from '@/features/security/RegistryPage';
 import { WatchlistPage } from '@/features/security/WatchlistPage';
 import { IncidentsPage } from '@/features/security/IncidentsPage';
 import { VisitorPage } from '@/features/security/VisitorPage';
+import { MessagingPage } from '@/features/messaging/MessagingPage';
+import { DocumentsPage } from '@/features/documents/DocumentsPage';
 
 export function AppRoutes() {
   return (
@@ -54,6 +56,11 @@ export function AppRoutes() {
             <Route path="mes-contrats/:id" element={<ContractDetailPage mine />} />
             <Route path="mes-bulletins" element={<MyPayslipsPage />} />
             <Route path="disponibilites" element={<AvailabilityPage />} />
+            <Route path="messagerie" element={<MessagingPage />} />
+            <Route path="messagerie/:id" element={<MessagingPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['documents.read', 'documents.write'] }} />}>
+            <Route path="documents" element={<DocumentsPage />} />
           </Route>
           {/* Calendrier : vue complète avec calendar.read/write ; sinon la base ne renvoie que les rendez-vous de l'agent. */}
           <Route element={<RequirePermission />}>
