@@ -34,3 +34,20 @@ select tests.login(tests.create_user('Dirigeant importé', (select discord_id fr
 select tests.ok((select count(*) from public.companies) >= 1 and (select count(*) from public.companies) < 20, 'le dirigeant importé accède à son seul espace');
 select tests.ok((select count(*) from public.legacy_records) = 0, 'les données brutes ne sont pas visibles sans admin.legacy');
 select tests.logout();
+-- RH, paie, sécurité
+select tests.ok((select count(*) from public.agents where legacy_id is not null) = (select count(*) from public.legacy_records
+  where collection = 'fonctionnaires' and coalesce(data ->> 'discordId', '') <> ''), 'tous les fonctionnaires avec identifiant Discord sont devenus des fiches agents');
+select tests.ok((select count(*) from public.agents where departure_date is not null) = (select count(*) from public.legacy_records
+  where collection = 'fonctionnaires' and (data ->> 'actif')::boolean = false and coalesce(data ->> 'discordId', '') <> ''), 'les agents retirés figurent parmi les anciens agents');
+select tests.ok((select count(*) from public.contracts where legacy_id is not null) = 39 and (select count(*) from public.contracts where ref ~ '^CT-') = 39, '39 contrats avec leur référence CT- d''origine');
+select tests.ok((select count(*) from public.contracts c where c.status = 'signe' and exists (select 1 from public.contract_signatures s where s.contract_id = c.id and s.role = 'agent')) = 38,
+  'signatures des agents conservées (38 contrats signés)');
+select tests.ok((select bool_and(v.template -> 'fields' ? 'renouvellement') from public.contract_versions v), 'chaque contrat garde l''instantané de son modèle');
+select tests.ok((select sum(amount) from public.payslips where legacy_id is not null) = (select sum(coalesce((l ->> 'verse')::bigint, (l ->> 'brut')::bigint))
+  from public.legacy_records r, jsonb_array_elements(r.data -> 'lignes') l where r.collection = 'payes'), 'montants versés des paies identiques à la sauvegarde');
+select tests.ok((select count(*) from public.availability_slots) = (select count(*) from public.legacy_records r, jsonb_array_elements(r.data -> 'hebdo') h
+  where r.collection = 'rh' and r.doc_id like 'dispo-%' and coalesce(h ->> 'de', '') <> '' and coalesce(h ->> 'a', '') <> '' and h ->> 'de' <> h ->> 'a'),
+  'toutes les plages de disponibilité valides reprises');
+select tests.ok((select count(*) from public.visits where legacy_id is not null) = 53 and (select count(*) from public.visit_items) = 2, 'registre des entrées et objets consignés repris');
+select tests.ok((select count(*) from public.watchlist_entries where legacy_id is not null) = 3, 'signalements repris (expirés selon leur date de fin)');
+select tests.ok((select count(*) from public.hr_sanctions) = 5 and (select count(*) from public.hr_absences) = 8, 'sanctions et absences RH reprises');

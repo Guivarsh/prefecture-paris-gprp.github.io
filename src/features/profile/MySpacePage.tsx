@@ -15,6 +15,7 @@ import type { Agent, PermissionRow } from '@/types/db';
 import { fullName } from '@/features/rh/AgentsPage';
 import { STATUS_LABEL } from '@/features/admin/AccountsPage';
 import { checkImageFile, squareThumbnail } from './image';
+import { HrRecords } from '@/features/rh/HrRecords';
 
 function PhotoCard() {
   const { session, profile, refresh } = useAuth();
@@ -129,6 +130,7 @@ export function MySpacePage() {
                 </dl>)}
               {agent && <p className="mt-4 text-xs text-muted">Une information est inexacte ? Les modifications sont effectuées par les Ressources humaines.</p>}
             </Card>
+            {agent && <HrRecords agentId={agent.id} mode="self" />}
             <Card title="Mes permissions" description="Attribuées individuellement par l’administration." icon={<KeyRound />}>
               {permissions.size === 0 ? <Alert tone="info">Aucune permission ne vous est encore attribuée.</Alert> : (
                 <ul className="flex flex-wrap gap-1.5">{perms.filter((p) => permissions.has(p.code)).map((p) => <li key={p.code}><Badge tone="info">{p.label}</Badge></li>)}</ul>)}

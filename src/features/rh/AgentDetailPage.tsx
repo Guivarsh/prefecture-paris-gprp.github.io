@@ -14,6 +14,7 @@ import type { Agent, AgentHistory, Contract } from '@/types/db';
 import { FilePlus2 } from 'lucide-react';
 import { CONTRACT_STATUS, KIND_LABEL, prefillFromAgent } from '@/features/contracts/api';
 import { ContractForm } from '@/features/contracts/ContractForm';
+import { HrRecords } from './HrRecords';
 import { useNavigate } from 'react-router-dom';
 import { AgentForm } from './AgentForm';
 import { fullName, loadHrRefs } from './AgentsPage';
@@ -102,6 +103,7 @@ export function AgentDetailPage() {
                       <Badge tone={CONTRACT_STATUS[c.status].tone}>{CONTRACT_STATUS[c.status].label}</Badge>
                     </li>))}</ul>)}
               </Card>)}
+            <HrRecords agentId={agent.id} mode="rh" />
             <Card title="Historique de la fiche" className="lg:col-span-2">
               <ol className="space-y-3 text-sm">{history.map((h) => (
                 <li key={h.id} className="border-l-2 border-border pl-3">
