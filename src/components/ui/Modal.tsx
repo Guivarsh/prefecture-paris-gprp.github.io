@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import { Button } from './Button';
 import { TextArea } from './Field';
 import { Alert } from './Feedback';
 import { errorMessage } from '@/lib/errors';
 
-export function Modal({ open, title, onClose, children, footer }: {
-  open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode;
+export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
+  open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'md' | 'lg';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -17,10 +18,15 @@ export function Modal({ open, title, onClose, children, footer }: {
   if (!open) return null;
   return (
     <dialog ref={ref} onClose={onClose} onCancel={onClose} aria-labelledby="modal-title"
-      className="w-[min(92vw,560px)] rounded-lg border border-border bg-surface p-0 text-ink backdrop:bg-black/50">
-      <header className="border-b border-border px-5 py-3"><h2 id="modal-title" className="text-lg font-semibold">{title}</h2></header>
-      <div className="space-y-4 px-5 py-4">{children}</div>
-      {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-3">{footer}</footer>}
+      className={`${size === 'lg' ? 'w-[min(94vw,820px)]' : 'w-[min(94vw,560px)]'} max-h-[90vh] overflow-hidden rounded-xl border border-border bg-surface p-0 text-ink shadow-pop backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm`}>
+      <div className="flex max-h-[90vh] flex-col">
+        <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <h2 id="modal-title" className="text-base font-semibold">{title}</h2>
+          <button type="button" aria-label="Fermer" onClick={onClose} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-ink"><X className="h-4 w-4" /></button>
+        </header>
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">{children}</div>
+        {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-border bg-surface-2/60 px-5 py-3">{footer}</footer>}
+      </div>
     </dialog>
   );
 }
@@ -44,7 +50,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirmer'
         try { await onConfirm(text.trim()); onClose(); } catch (e) { setError(errorMessage(e)); setBusy(false); }
       }}>{confirmLabel}</Button>
     </>}>
-      <div className="text-sm">{message}</div>
+      <div className="text-sm text-ink/90">{message}</div>
       {reason && <TextArea label="Motif" required={reason === 'required'} value={text} onChange={(e) => setText(e.target.value)} />}
       {error && <Alert tone="danger">{error}</Alert>}
     </Modal>

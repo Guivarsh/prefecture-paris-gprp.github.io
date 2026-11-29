@@ -16,7 +16,7 @@ vi.mock('./AuthProvider', () => ({
 const { RequirePermission, RequireSession } = await import('./guards');
 
 const profile = (status: Profile['status']): Profile => ({
-  id: 'u', discord_id: '123456789', discord_username: 'x', avatar_url: null, rp_name: 'X', status,
+  id: 'u', discord_id: '123456789', discord_username: 'x', avatar_url: null, photo_path: null, rp_name: 'X', status,
   grade_id: null, service_id: null, approved_at: null, created_at: '2026-01-01',
 });
 

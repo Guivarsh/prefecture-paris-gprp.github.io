@@ -6,9 +6,9 @@ Mis à jour le 29/11/2026. « Terminé » signifie implémenté **et** couvert p
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (migrations, RLS multi-comptes, fiscalité, Discord, Storage, tâche planifiée, RH) | 143 assertions ✔ |
+| Tests SQL (migrations, RLS multi-comptes, fiscalité, Discord, Storage, tâche planifiée, RH, règles fiscales, photos) | 162 assertions ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 18 contrôles ✔ |
-| Vitest (permissions, gardes de routes, erreurs, barèmes, Discord, PDF, formulaire agent) | 35 tests ✔ |
+| Vitest (permissions, gardes de routes, erreurs, règles fiscales, Discord, PDF, formulaire agent, photo) | 41 tests ✔ |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | 7 contrôles ✔ |
 | ESLint, TypeScript strict, build | ✔ |
 
@@ -32,6 +32,12 @@ Mis à jour le 29/11/2026. « Terminé » signifie implémenté **et** couvert p
   liaison automatique au compte Discord ; accès autorisé directement à l'enregistrement (avec `admin.users`) ;
   modifications motivées et historisées (avant/après) ; départ/retour sans suppression ; « Ma fiche » ;
   annuaire sans coordonnées ; grades (16, sauvegarde) et services préchargés.
+- **Règles fiscales administrables dans le site** — version initiale = valeurs de la sauvegarde (sans import de
+  fichier), éditeur pleine page (barèmes tranche par tranche, pénalités, délais, exonération, rappel), validation
+  serveur, simulateur comparant règles actuelles et nouvelles, publication motivée et versionnée, historique.
+- **Interface** — refonte (barre latérale à icônes, thème clair/sombre, police Inter embarquée), pastille de profil
+  (photo, prénom NOM, grade) avec menu, « Mon espace » avec photo de profil modifiable (recadrée côté navigateur,
+  stockée dans le dossier personnel, 2 Mo max).
 - **Import de la sauvegarde** — partie fiscale/entreprises + conservation brute intégrale.
 
 ## Non vérifiable depuis l'environnement de développement

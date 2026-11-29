@@ -1,4 +1,5 @@
 -- §15/§17 Ouverture automatique de la période, rappel, déclaration manquante
+delete from public.tax_rule_versions; -- règles propres au test
 insert into public.tax_rule_versions(version, params, reason, source) values (1,
   '{"baremeIS":[{"taux":0,"jusqua":null,"libelle":""}],"baremeCot":[{"taux":0,"jusqua":null,"libelle":""}],"baremeCotBase":"individuel",
     "majoration":10,"delaiJours":2,"exoActive":false,"exoIS":85,"exoCot":35,"exoPeriodes":3,"exoDegressif":true,"debutSuivi":"2026-S42",

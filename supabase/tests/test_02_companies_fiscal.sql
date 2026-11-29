@@ -26,6 +26,7 @@ select tests.ok((select count(*) from fiscal_results where not same_bareme) = 1
   'la déclaration calculée avec l''ancien barème diffère : d''où l''import en instantané');
 
 -- 2. Mise en place ------------------------------------------------------------
+delete from public.tax_rule_versions; -- règles propres au test
 insert into public.tax_rule_versions(version, params, reason, source)
 select 1, params || '{"debutSuivi": "2020-S01", "delaiPaiementJours": 2, "majorationOffice": 40}'::jsonb,
   'Import de la sauvegarde', 'import' from fiscal_params;
