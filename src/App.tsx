@@ -13,6 +13,7 @@ import { AccountsPage } from '@/features/admin/AccountsPage';
 import { AccountDetailPage } from '@/features/admin/AccountDetailPage';
 import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
 import { ReferentialsPage } from '@/features/admin/ReferentialsPage';
+import { ImportBackupPage } from '@/features/admin/ImportBackupPage';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
@@ -123,6 +124,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.settings'] }} />}>
             <Route path="admin/referentiels" element={<ReferentialsPage />} />
+            <Route path="admin/import" element={<ImportBackupPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['discord.manage'] }} />}>
             <Route path="admin/discord" element={<DiscordOutboxPage />} />

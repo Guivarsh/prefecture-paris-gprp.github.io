@@ -3,6 +3,11 @@
 Script : `scripts/import-backup.mjs`. La sauvegarde contient des données personnelles RP : elle n'est **jamais**
 commitée (`.gitignore`).
 
+
+> **Sans ordinateur** : *Administration → Import de la sauvegarde* (permission `admin.settings`). Choisir le fichier
+> `.json`, lancer une **simulation** (rien n'est enregistré), puis **Importer**. Le traitement est fait côté serveur par
+> l'Edge Function `import-backup` (même logique que le script : transaction unique, idempotente, sans doublon).
+
 ## Procédure
 
 1. **Sur une copie d'abord** : créer un projet Supabase de test (ou une branche), y appliquer les migrations.
