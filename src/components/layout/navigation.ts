@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Banknote, Bell, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  Banknote, Bell, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -16,6 +16,10 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/mon-espace', label: 'Mon espace', icon: UserRound },
     { to: '/mes-contrats', label: 'Mes contrats', icon: FileSignature, approvedOnly: true },
     { to: '/mes-bulletins', label: 'Mes bulletins de paie', icon: Receipt, approvedOnly: true },
+  ] },
+  { label: 'Préfecture', items: [
+    { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true },
+    { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true },
   ] },
   { label: 'Ressources humaines', items: [
     { to: '/rh/agents', label: 'Personnel', icon: Users, check: { any: ['rh.read'] } },

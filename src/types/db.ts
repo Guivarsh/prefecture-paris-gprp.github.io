@@ -123,3 +123,14 @@ export interface Payslip {
   rule_version: number; correction_reason: string | null; validated_by_name: string | null; validated_at: string; paid_by_name: string | null; paid_at: string | null;
   pdf_path: string | null; pdf_status: string; created_at: string;
 }
+
+export type AppointmentStatus = 'prevu' | 'confirme' | 'annule' | 'termine' | 'absent';
+export interface Appointment {
+  id: string; ref: string; visitor_last_name: string; visitor_first_name: string | null; visitor_birth_date: string | null; visitor_discord_id: string | null;
+  organization: string | null; reason: string; starts_at: string; duration_minutes: number; ends_at: string; host_agent_id: string | null;
+  service_id: string | null; notes: string | null; status: AppointmentStatus; expected_visitor: boolean; override_reason: string | null; created_at: string;
+}
+export interface AppointmentHistory { id: number; appointment_id: string; action: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; reason: string | null; actor_name: string | null; at: string }
+export interface AvailabilitySlot { id: string; agent_id: string; weekday: number; start_time: string; end_time: string }
+export interface AvailabilitySettings { agent_id: string; accepting: boolean; slot_minutes: number; note: string | null }
+export interface AvailabilityException { id: string; agent_id: string | null; kind: 'indisponible' | 'conge' | 'fermeture'; starts_at: string; ends_at: string; reason: string | null; cancelled_at: string | null }
