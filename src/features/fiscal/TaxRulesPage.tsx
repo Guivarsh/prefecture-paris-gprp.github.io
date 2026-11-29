@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatDateTime, formatEuro } from '@/lib/format';
 import type { DeclarationPreview } from '@/types/db';
 import { CalculationBreakdown } from './DeclarationDetail';
+import { FiscalResetButton } from './FiscalReset';
 import { deadlineLabel, diffParams, exemptionSchedule, paramLabel, validateParams, type RuleVersion, type TaxParams, type Tranche } from './rules';
 
 const loadVersions = async () => unwrap(await supabase.from('tax_rule_versions').select('*').order('version', { ascending: false })) as RuleVersion[];
@@ -52,7 +53,7 @@ export function TaxRulesPage() {
     <>
       <PageHeader eyebrow="Finances publiques" title="Règles fiscales"
         subtitle="Barèmes et paramètres appliqués aux déclarations hebdomadaires. Chaque modification crée une nouvelle version ; les déclarations et bulletins déjà établis ne sont jamais recalculés."
-        actions={can({ all: ['finance.rules'] }) && <Link to="/fiscalite/regles/modifier"><Button><Sparkles /> Modifier les règles</Button></Link>} />
+        actions={can({ all: ['finance.rules'] }) && <div className="flex flex-wrap gap-2"><FiscalResetButton onDone={() => void q.reload()} /><Link to="/fiscalite/regles/modifier"><Button><Sparkles /> Modifier les règles</Button></Link></div>} />
       <AsyncView state={q}>{(versions) => {
         const cur = versions[0];
         if (!cur) return <EmptyState title="Aucune règle fiscale">Exécutez la migration 0007 pour charger les règles de la sauvegarde.</EmptyState>;
