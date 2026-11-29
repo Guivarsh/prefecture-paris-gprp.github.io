@@ -17,11 +17,12 @@ import type { Assessment, CompanyEmployee, Declaration } from '@/types/db';
 import { ASSESS_STATUS, DECL_STATUS, loadCompany, type CompanyData, type Penalty, type Sanction } from './api';
 import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
 import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
+import { TaxOverview } from './TaxOverview';
 
-const TABS = ['synthese', 'declarations', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'acces'] as const;
+const TABS = ['synthese', 'imposition', 'declarations', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'acces'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
-  synthese: 'Synthèse', declarations: 'Déclarations', bulletins: 'Bulletins et paiements', salaries: 'Salariés',
+  synthese: 'Synthèse', imposition: 'Imposition', declarations: 'Déclarations', bulletins: 'Bulletins et paiements', salaries: 'Salariés',
   dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', acces: 'Accès',
 };
 
@@ -29,8 +30,9 @@ const TAB_LABEL: Record<Tab, string> = {
  *  habilités. Toutes les données sont filtrées par la RLS selon company_id. */
 export function CompanyPage() {
   const { id = '' } = useParams();
-  const { can } = useAuth();
-  const [tab, setTab] = useState<Tab>('synthese');
+  const { can, companies } = useAuth();
+  const isLeader = companies.some((c) => c.company_id === id);
+  const [tab, setTab] = useState<Tab>(isLeader ? 'imposition' : 'synthese');
   const q = useQuery(() => loadCompany(id), [id]);
   const staff = can({ any: ['companies.manage'] });
   const visibleTabs = TABS.filter((t) => t !== 'acces' || staff);
@@ -52,6 +54,7 @@ export function CompanyPage() {
             </button>))}
         </div>
         {tab === 'synthese' && <Overview data={data} />}
+        {tab === 'imposition' && <TaxOverview companyId={data.company.id} employees={data.employees} />}
         {tab === 'declarations' && <DeclarationsTab data={data} reload={q.reload} />}
         {tab === 'bulletins' && <AssessmentsTab data={data} reload={q.reload} />}
         {tab === 'salaries' && <EmployeesTab data={data} reload={q.reload} />}
@@ -242,6 +245,8 @@ function EmployeesTab({ data, reload }: TabProps) {
         <DataTable rows={active} rowKey={(e) => e.id} empty="Aucun salarié actif" columns={[
           { key: 'n', header: 'Nom', value: (e) => e.full_name, render: (e) => e.full_name },
           { key: 'p', header: 'Poste', value: (e) => e.position, render: (e) => e.position ?? '—' },
+          { key: 'sal', header: 'Salaire / semaine', value: (e) => e.weekly_salary, className: 'text-right', render: (e) => editable
+            ? <SalaryInput employee={e} onSaved={reload} /> : formatEuro(e.weekly_salary) },
           { key: 'h', header: 'Entrée', value: (e) => e.hired_at, render: (e) => formatDate(e.hired_at) },
           ...(editable ? [{ key: 'a', header: '', render: (e: CompanyEmployee) => <span className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEdit(e)}>Modifier</Button>
@@ -263,6 +268,20 @@ function EmployeesTab({ data, reload }: TabProps) {
         onConfirm={async (reason) => { unwrap(await supabase.rpc('company_employee_leave', { p_employee: leaving.id, p_left: null, p_reason: reason })); toast('success', 'Sortie enregistrée'); await reload(); }} />}
     </div>
   );
+}
+
+function SalaryInput({ employee, onSaved }: { employee: CompanyEmployee; onSaved: () => Promise<void> }) {
+  const toast = useToast();
+  const [v, setV] = useState(employee.weekly_salary == null ? '' : String(employee.weekly_salary));
+  const save = async () => {
+    const n = v === '' ? null : Number(v);
+    if (n === employee.weekly_salary) return;
+    if (n != null && (!Number.isInteger(n) || n < 0)) { toast('danger', 'Montant entier positif attendu'); return; }
+    try { unwrap(await supabase.rpc('company_employee_set_salary', { p_employee: employee.id, p_salary: n })); toast('success', 'Salaire enregistré'); await onSaved(); }
+    catch (e) { toast('danger', errorMessage(e)); }
+  };
+  return <input aria-label={`Salaire de ${employee.full_name}`} inputMode="numeric" className="field-input tabular ml-auto w-32 text-right" value={v} placeholder="—"
+    onChange={(e) => setV(e.target.value)} onBlur={() => void save()} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />;
 }
 
 function EmployeeModal({ companyId, value, onClose, onDone }: { companyId: string; value: Partial<CompanyEmployee>; onClose: () => void; onDone: () => Promise<void> }) {

@@ -14,6 +14,7 @@ import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
 import { ReferentialsPage } from '@/features/admin/ReferentialsPage';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
+import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { CompanyPage } from '@/features/companies/CompanyPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
@@ -24,6 +25,7 @@ import { MySpacePage } from '@/features/profile/MySpacePage';
 import { ContractsPage } from '@/features/contracts/ContractsPage';
 import { ContractDetailPage } from '@/features/contracts/ContractDetailPage';
 import { ContractTemplatePage } from '@/features/contracts/ContractTemplatePage';
+import { ContractFileTemplatesPage } from '@/features/contracts/ContractFileTemplatesPage';
 import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { PayRulesPage } from '@/features/payroll/PayRulesPage';
 import { MyPayslipsPage } from '@/features/payroll/MyPayslipsPage';
@@ -91,6 +93,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['rh.contracts'] }} />}>
             <Route path="rh/modele-contrat" element={<ContractTemplatePage />} />
+            <Route path="rh/modeles-fichiers" element={<ContractFileTemplatesPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['rh.read'] }} />}>
             <Route path="rh/agents" element={<AgentsPage />} />
@@ -121,6 +124,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['discord.manage'] }} />}>
             <Route path="admin/discord" element={<DiscordOutboxPage />} />
+            <Route path="admin/notifications" element={<NotificationSettingsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['audit.read'] }} />}>
             <Route path="admin/audit" element={<AuditPage />} />

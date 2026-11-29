@@ -9,7 +9,7 @@ describe('buildPayload', () => {
   it('mentionne uniquement le dirigeant actuel et interdit les mentions globales', () => {
     const p = buildPayload(item, cfg);
     expect(p.content.startsWith('<@500000000000000001> ')).toBe(true);
-    expect(p.allowed_mentions).toEqual({ parse: [], users: ['500000000000000001'] });
+    expect(p.allowed_mentions).toEqual({ parse: [], users: ['500000000000000001'], roles: [] });
     expect(p.content).not.toMatch(/@everyone/);
     expect(p.content).not.toMatch(/<@&/);
     expect(p.content).toContain('https://exemple.github.io/entreprise/c');
@@ -46,3 +46,36 @@ describe('sendToDiscord', () => {
 });
 
 it('safeEqual', () => { expect(safeEqual('Bearer a', 'Bearer a')).toBe(true); expect(safeEqual('Bearer a', 'Bearer b')).toBe(false); });
+
+describe('événements configurés', () => {
+  const base: OutboxItem = { id: '2', event_type: 'visiteur_arrive', company_id: null, message: 'x', link: '/calendrier', attempts: 1,
+    recipient_discord_id: '400000000000000005', company_name: null, payload: { visiteur: 'Jean <@&999999> @here', heure: '21h05' },
+    template: '{mention} Votre visiteur {visiteur} est arrivé à {heure}.\\n{lien}', mention_mode: 'destinataire' };
+  it('applique le modèle et ses variables, neutralise les mentions injectées', () => {
+    const p = buildPayload(base, cfg);
+    expect(p.content).toBe('<@400000000000000005> Votre visiteur Jean  @​here est arrivé à 21h05.\nhttps://exemple.github.io/calendrier');
+    expect(p.allowed_mentions).toEqual({ parse: [], users: ['400000000000000005'], roles: [] });
+  });
+  it('sans mention : personne n’est notifié', () => {
+    const p = buildPayload({ ...base, mention_mode: 'aucune' }, cfg);
+    expect(p.content.startsWith('Votre visiteur')).toBe(true);
+    expect(p.allowed_mentions.users).toEqual([]);
+  });
+  it('mention de rôle', () => {
+    const p = buildPayload({ ...base, mention_mode: 'role', role_id: '777777777' }, cfg);
+    expect(p.content.startsWith('<@&777777777>')).toBe(true);
+    expect(p.allowed_mentions).toEqual({ parse: [], users: [], roles: ['777777777'] });
+  });
+  it('envoi par webhook, sans jeton de bot', async () => {
+    const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: '5' }), { status: 200 }));
+    const hook = 'https://discord.com/api/webhooks/123456789012/AbCdEfGhIjKlMnOpQrStUvWxYz';
+    expect(await sendToDiscord(buildPayload(base, cfg), {}, undefined, f, hook)).toEqual({ ok: true, messageId: '5' });
+    expect(f.mock.calls[0]![0]).toBe(`${hook}?wait=true`);
+    expect((f.mock.calls[0]![1] as RequestInit).headers).not.toHaveProperty('Authorization');
+  });
+  it('webhook invalide refusé sans appel', async () => {
+    const f = vi.fn();
+    expect(await sendToDiscord(buildPayload(base, cfg), {}, undefined, f, 'https://evil.example/hook')).toMatchObject({ ok: false, permanent: true });
+    expect(f).not.toHaveBeenCalled();
+  });
+});

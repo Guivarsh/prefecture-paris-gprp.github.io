@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Banknote, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  AlertOctagon, Banknote, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -32,6 +32,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/rh/agents', label: 'Personnel', icon: Users, check: { any: ['rh.read'] } },
     { to: '/rh/contrats', label: 'Contrats', icon: FileSignature, check: { any: ['rh.read', 'rh.contracts', 'rh.countersign'] } },
     { to: '/rh/modele-contrat', label: 'Modèle de contrat', icon: FileText, check: { any: ['rh.contracts'] } },
+    { to: '/rh/modeles-fichiers', label: 'Modèles fichiers', icon: FileUp, check: { any: ['rh.contracts'] } },
   ] },
   { label: 'Paie', items: [
     { to: '/paie', label: 'Heures et paie', icon: Banknote, check: { any: ['paie.hours', 'paie.read', 'paie.validate', 'paie.pay'] } },
@@ -46,6 +47,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/admin/comptes', label: 'Comptes', icon: ShieldCheck, check: { any: ['admin.users'] } },
     { to: '/admin/permissions', label: 'Matrice des permissions', icon: ListChecks, check: { any: ['admin.permissions'] } },
     { to: '/admin/referentiels', label: 'Grades et services', icon: Network, check: { any: ['admin.settings'] } },
+    { to: '/admin/notifications', label: 'Notifications Discord', icon: Bell, check: { any: ['discord.manage'] } },
     { to: '/admin/discord', label: 'File Discord', icon: Send, check: { any: ['discord.manage'] } },
     { to: '/admin/audit', label: 'Journal d’audit', icon: ScrollText, check: { any: ['audit.read'] } },
   ] },

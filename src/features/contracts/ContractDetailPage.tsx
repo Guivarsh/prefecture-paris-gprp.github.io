@@ -61,7 +61,7 @@ export function ContractDetailPage({ mine = false }: { mine?: boolean }) {
           {canSign && (
             <div className="mb-4"><Alert tone="warning" title="Document à lire et à signer">Lisez l’intégralité de la version {current.version} ci-dessous, puis signez. La signature ne vaut que pour cette version exacte.</Alert></div>)}
 
-          <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
             <Card title={`Lire le document — version ${version.version}`} icon={<FileSignature />} padded>
               {version.id !== current.id && <div className="mb-3"><Alert tone="info">Version archivée : la version en vigueur est la v{current.version}.</Alert></div>}
               <ContractDocument contract={contract} version={version} signatures={signatures} />
@@ -120,7 +120,7 @@ export function ContractDetailPage({ mine = false }: { mine?: boolean }) {
           {dialog === 'cancel' && <ConfirmDialog open title="Annuler le document" tone="danger" reason="required" confirmLabel="Annuler le document"
             message="Le document et ses versions sont conservés avec le statut « annulé »." onClose={() => setDialog(null)}
             onConfirm={async (reason) => { unwrap(await supabase.rpc('contract_cancel', { p_contract: contract.id, p_reason: reason })); toast('success', 'Document annulé'); await q.reload(); }} />}
-          {form && agent && <ContractForm
+          {form && agent && <ContractForm fileMapping={current.template.file?.mapping}
             mode={form === 'draft' ? { kind: 'draft', contractId: contract.id } : form === 'revise' ? { kind: 'revise', contractId: contract.id }
               : { kind: 'create', agentId: agent.id, contractKind: form, parentId: contract.id }}
             initial={form === 'avenant' || form === 'renouvellement' ? { ...current.data, objet: '' } : current.data}

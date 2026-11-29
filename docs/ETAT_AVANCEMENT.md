@@ -6,9 +6,9 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (13 migrations, RLS multi-comptes sur chaque module) | 325 assertions ✔ |
+| Tests SQL (16 migrations, RLS multi-comptes sur chaque module) | 369 assertions ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 28 contrôles ✔ |
-| Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 56 tests ✔ |
+| Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 68 tests ✔ (dont remplissage réel de modèles Word / odt / PDF) |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | ✔ |
 | ESLint, TypeScript strict, build | ✔ |
 
@@ -19,10 +19,11 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 | 4-5 | Comptes Discord, statuts, permissions granulaires, matrice | ✔ |
 | 6-7 | Tableau de bord selon les droits, espace personnel (fiche, contrats, bulletins, absences, décisions, photo) | ✔ |
 | 8 | RH : fiches historisées, absences et justificatifs, sanctions avec observations | ✔ |
-| 9 | Contrats : modèle versionné (15 champs), PDF, lecteur intégré, signature RP, contre-signature, avenants | ✔ |
+| 9 | Contrats : modèle versionné (15 champs), PDF, lecteur intégré, signature RP, contre-signature, avenants ; création depuis la liste du personnel (poste, paie, horaires 21H – 23H pré-remplis) ; **modèles fichiers Word / odt / PDF** avec correspondance des balises et valeurs par défaut | ✔ |
 | 10 | Heures, règles de paie versionnées, bulletins instantanés, corrections | ✔ |
-| 11-16 | Entreprises, dirigeants, salariés, déclarations, bulletins d'imposition, règles fiscales | ✔ |
-| 17 | Notifications Discord (file durable, dirigeant résolu à l'envoi) | ✔ (à activer : bot + cron) |
+| 11-16 | Entreprises, dirigeants, salariés (salaires habituels), déclarations, bulletins d'imposition, règles fiscales ; espace dirigeant avec son imposition détaillée | ✔ |
+| 8 | Suppression des fiches, grades et services (réelle sans historique, retrait sinon) | ✔ |
+| 17 | Notifications Discord configurables par événement (activation, webhook, message, mention) : déclarations, messages, rendez-vous, visiteurs, contrats, paie, absences… | ✔ (à activer : webhooks ou bot + cron) |
 | 18 | Sanctions et contentieux d'entreprise | ✔ |
 | 19-21 | Calendrier, disponibilités, visiteurs attendus transmis à la Sécurité | ✔ |
 | 22-28 | Registre, correspondances, alerte rouge, objets, restitution, fiche visiteur, notes | ✔ |

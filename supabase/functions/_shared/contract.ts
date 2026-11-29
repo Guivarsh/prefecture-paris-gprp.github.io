@@ -4,7 +4,17 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { pdfSafe } from './assessmentPdf.ts';
 
-export interface ContractTemplate { fields: Record<string, string>; articles: { titre: string; texte: string }[] }
+export interface ContractTemplate { fields: Record<string, string>; articles: { titre: string; texte: string }[]; file?: FileTemplateRef | null }
+/** Instantané d'un modèle fichier (Word, odt, PDF) figé dans la version du contrat. */
+export interface FileTemplateRef {
+  version_id: string; name: string; format: 'docx' | 'odt' | 'pdf'; path: string; sha256: string;
+  mapping: Record<string, MappingEntry>;
+}
+export type MappingEntry =
+  | { source: 'champ'; key: string }
+  | { source: 'saisie'; key: string; label: string }
+  | { source: 'fixe'; value: string }
+  | { source: 'ignorer' };
 export type ContractData = Record<string, string | number | null | undefined>;
 export interface ContractSignature { role: 'agent' | 'prefecture'; rp_name: string; discord_id: string; signer_quality: string | null; signed_at: string; content_hash: string }
 export interface ContractDoc {
@@ -13,7 +23,7 @@ export interface ContractDoc {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-function fmt(v: unknown): string {
+export function fmt(v: unknown): string {
   if (v == null || v === '') return '…';
   if (typeof v === 'number') return new Intl.NumberFormat('fr-FR').format(v);
   const s = String(v);
@@ -112,5 +122,5 @@ export async function buildContractPdf(doc: ContractDoc): Promise<Uint8Array> {
   return pdf.save();
 }
 
-export const contractPath = (agentId: string, ref: string, version: number, final: boolean) =>
-  `${agentId}/contrats/${ref}-v${version}${final ? '-signe' : ''}.pdf`;
+export const contractPath = (agentId: string, ref: string, version: number, final: boolean, ext: 'pdf' | 'docx' | 'odt' = 'pdf') =>
+  `${agentId}/contrats/${ref}-v${version}${final ? '-signe' : ''}.${ext}`;

@@ -9,44 +9,81 @@ export interface OutboxItem {
   attempts: number;
   recipient_discord_id: string | null;
   company_name: string | null;
+  /** Variables de l'événement, modèle de message, webhook et mention configurés. */
+  payload?: Record<string, unknown> | null;
+  template?: string | null;
+  webhook_url?: string | null;
+  mention_mode?: 'aucune' | 'destinataire' | 'role' | null;
+  role_id?: string | null;
 }
 
-export interface DiscordConfig { guild_id: string; channel_id: string; enabled?: boolean; site_url?: string }
+export interface DiscordConfig { guild_id?: string; channel_id?: string; enabled?: boolean; site_url?: string }
 
 export interface DiscordPayload {
   content: string;
-  allowed_mentions: { parse: never[]; users: string[] };
+  allowed_mentions: { parse: never[]; users: string[]; roles: string[] };
 }
 
 const SNOWFLAKE = /^[0-9]{5,25}$/;
+export const WEBHOOK_RE = /^https:\/\/(ptb\.|canary\.)?(discord|discordapp)\.com\/api\/webhooks\/[0-9]{5,25}\/[A-Za-z0-9_-]{20,200}$/;
 
-/** Construit le message : mention ciblée du dirigeant ACTUEL, aucune mention
- *  globale possible (allowed_mentions.parse vide, @everyone/@here neutralisés). */
+/** Neutralise les mentions et le balisage injectés par les données. */
+function clean(v: unknown): string {
+  return String(v ?? '').replace(/@(everyone|here)/gi, '@\u200b$1').replace(/<@[!&]?\d+>/g, '').replace(/<#\d+>/g, '');
+}
+
+/** Remplace {variable} dans un modèle ; {mention} et {lien} sont fournis par l'envoi. */
+export function renderTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{([a-z_]+)\}/g, (all, k: string) => (k in vars ? vars[k]! : all));
+}
+
+/** Construit le message. Seule la mention choisie est autorisée (allowed_mentions),
+ *  aucune mention globale possible même si un modèle ou une donnée en contient. */
 export function buildPayload(item: OutboxItem, cfg: DiscordConfig): DiscordPayload {
-  const users = item.recipient_discord_id && SNOWFLAKE.test(item.recipient_discord_id) ? [item.recipient_discord_id] : [];
-  const mention = users.length ? `<@${users[0]}> ` : '';
-  const safe = item.message.replace(/@(everyone|here)/gi, '@​$1').replace(/<@[!&]?\d+>/g, '');
-  const link = item.link && cfg.site_url ? `\n${cfg.site_url.replace(/\/$/, '')}${item.link}` : '';
-  const header = item.company_name ? `**${item.company_name.replace(/[*_`~|]/g, '')}** — ` : '';
-  return { content: `${mention}${header}${safe}${link}`.slice(0, 1900), allowed_mentions: { parse: [], users } };
+  const mode = item.mention_mode ?? 'destinataire';
+  const users = mode === 'destinataire' && item.recipient_discord_id && SNOWFLAKE.test(item.recipient_discord_id) ? [item.recipient_discord_id] : [];
+  const roles = mode === 'role' && item.role_id && SNOWFLAKE.test(item.role_id) ? [item.role_id] : [];
+  const mention = users.length ? `<@${users[0]}>` : roles.length ? `<@&${roles[0]}>` : '';
+  const link = item.link && cfg.site_url ? `${cfg.site_url.replace(/\/$/, '')}${item.link}` : '';
+  let content: string;
+  if (item.template) {
+    const vars: Record<string, string> = {};
+    for (const [k, v] of Object.entries(item.payload ?? {})) vars[k] = clean(v);
+    vars.message ??= clean(item.message);
+    if (item.company_name) vars.entreprise = clean(item.company_name).replace(/[*_`~|]/g, '');
+    // Le modèle (saisi par un administrateur) est lui aussi nettoyé des mentions globales.
+    content = renderTemplate(clean(item.template).replace(/\\n/g, '\n'), { ...vars, mention, lien: link });
+    content = content.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  } else {
+    const header = item.company_name ? `**${item.company_name.replace(/[*_`~|]/g, '')}** — ` : '';
+    content = `${mention ? mention + ' ' : ''}${header}${clean(item.message)}${link ? '\n' + link : ''}`;
+  }
+  return { content: content.slice(0, 1900), allowed_mentions: { parse: [], users, roles } };
 }
 
 export type SendResult =
   | { ok: true; messageId: string }
   | { ok: false; error: string; retryAfterSeconds?: number; permanent?: boolean };
 
-/** Envoie au salon configuré. `fetchImpl` est injecté pour les tests. */
+/** Envoie via le webhook de l'événement s'il existe, sinon au salon du bot.
+ *  `fetchImpl` est injecté pour les tests. */
 export async function sendToDiscord(
-  payload: DiscordPayload, cfg: DiscordConfig, botToken: string, fetchImpl: typeof fetch = fetch,
+  payload: DiscordPayload, cfg: DiscordConfig, botToken: string | undefined, fetchImpl: typeof fetch = fetch, webhookUrl?: string | null,
 ): Promise<SendResult> {
-  if (!SNOWFLAKE.test(cfg.channel_id)) return { ok: false, error: 'Salon Discord non configuré', permanent: true };
+  let url: string;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (webhookUrl) {
+    if (!WEBHOOK_RE.test(webhookUrl)) return { ok: false, error: 'Webhook invalide', permanent: true };
+    url = `${webhookUrl}?wait=true`;
+  } else {
+    if (!cfg.channel_id || !SNOWFLAKE.test(cfg.channel_id)) return { ok: false, error: 'Ni webhook ni salon Discord configuré', permanent: true };
+    if (!botToken) return { ok: false, error: 'Jeton du bot absent', permanent: true };
+    url = `https://discord.com/api/v10/channels/${cfg.channel_id}/messages`;
+    headers.Authorization = `Bot ${botToken}`;
+  }
   let res: Response;
   try {
-    res = await fetchImpl(`https://discord.com/api/v10/channels/${cfg.channel_id}/messages`, {
-      method: 'POST',
-      headers: { Authorization: `Bot ${botToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(payload) });
   } catch (e) {
     return { ok: false, error: `Réseau : ${(e as Error).message}` };
   }
@@ -54,7 +91,7 @@ export async function sendToDiscord(
     const body = (await res.json().catch(() => ({}))) as { id?: string };
     return { ok: true, messageId: body.id ?? '' };
   }
-  // Ne jamais journaliser le token ni l'en-tête d'autorisation.
+  // Ne jamais journaliser le token, l'URL du webhook ni l'en-tête d'autorisation.
   const text = (await res.text().catch(() => '')).slice(0, 300);
   if (res.status === 429) {
     const retry = Number(res.headers.get('retry-after') ?? '5');

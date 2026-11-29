@@ -1,3 +1,4 @@
+import type { ContractTemplate, MappingEntry } from '@shared/contract.ts';
 /** Types alignés sur le schéma SQL (supabase/migrations). */
 export type AccountStatus = 'pending' | 'approved' | 'suspended' | 'refused' | 'revoked';
 
@@ -15,8 +16,8 @@ export interface Profile {
   created_at: string;
 }
 
-export interface Service { id: string; code: string; name: string; description: string | null; active: boolean; sort_order: number }
-export interface Grade { id: string; name: string; service_id: string | null; rank: number; active: boolean }
+export interface Service { id: string; code: string; name: string; description: string | null; active: boolean; sort_order: number; removed_at?: string | null }
+export interface Grade { id: string; name: string; service_id: string | null; rank: number; active: boolean; removed_at?: string | null }
 export interface PermissionRow { code: string; category: string; label: string; description: string | null; sensitive: boolean }
 
 export interface AccessEvent {
@@ -53,7 +54,7 @@ export interface CompanyAccess {
 
 export interface CompanyEmployee {
   id: string; company_id: string; full_name: string; discord_id: string | null; position: string | null;
-  hired_at: string | null; left_at: string | null; left_reason: string | null;
+  hired_at: string | null; left_at: string | null; left_reason: string | null; weekly_salary: number | null;
 }
 
 export interface Tranche { de: number; a: number | null; base: number; taux: number; libelle: string; montant: number }
@@ -86,7 +87,7 @@ export interface Agent {
   birth_date: string | null; phone: string | null; address: string | null; email: string | null; grade_id: string | null;
   service_id: string | null; position: string | null; superior_id: string | null; arrival_date: string | null;
   start_date: string | null; departure_date: string | null; departure_reason: string | null; access_granted: boolean;
-  notes: string | null; created_at: string; updated_at: string;
+  notes: string | null; created_at: string; updated_at: string; removed_at: string | null; removed_reason: string | null;
 }
 
 export interface AgentHistory {
@@ -102,12 +103,17 @@ export interface Contract {
 }
 export interface ContractVersion {
   id: string; contract_id: string; version: number; data: Record<string, string | number | null>;
-  template: { fields: Record<string, string>; articles: { titre: string; texte: string }[] }; template_version: number;
+  template: ContractTemplate; template_version: number;
   content_hash: string; sent_at: string | null; revision_reason: string | null; pdf_path: string | null; pdf_status: string; created_at: string;
 }
 export interface ContractSignatureRow {
   id: string; contract_id: string; version_id: string; role: 'agent' | 'prefecture'; discord_id: string; rp_name: string;
   signer_quality: string | null; content_hash: string; signed_at: string; legacy: boolean;
+}
+export interface ContractFileTemplate { id: string; name: string; archived_at: string | null; created_at: string }
+export interface ContractFileTemplateVersion {
+  id: string; template_id: string; version: number; format: 'docx' | 'odt' | 'pdf'; path: string; file_name: string; sha256: string;
+  tags: string[]; mapping: Record<string, MappingEntry>; defaults: Record<string, string | number>; reason: string; created_at: string;
 }
 export interface ContractTemplateVersion { id: string; version: number; fields: Record<string, string>; articles: { titre: string; texte: string }[]; reason: string; source: string; created_at: string }
 

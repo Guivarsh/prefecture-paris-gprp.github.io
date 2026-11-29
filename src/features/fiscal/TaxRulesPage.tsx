@@ -20,7 +20,7 @@ import { deadlineLabel, diffParams, exemptionSchedule, paramLabel, validateParam
 const loadVersions = async () => unwrap(await supabase.from('tax_rule_versions').select('*').order('version', { ascending: false })) as RuleVersion[];
 
 /** Représentation visuelle d'un barème : une barre par tranche, hauteur = taux. */
-function BaremeChart({ rows }: { rows: Tranche[] }) {
+export function BaremeChart({ rows }: { rows: Tranche[] }) {
   let prev = 0;
   const max = Math.max(...rows.map((r) => r.taux), 1);
   return (

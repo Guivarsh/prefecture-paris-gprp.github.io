@@ -15,7 +15,7 @@ export function startPagesServer(root, port = 0) {
       const body = await readFile(path);
       res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
     } catch {
-      try { res.writeHead(404, { 'content-type': TYPES['.html'] }).end(await readFile(join(root, '404.html'))); }
+      try { const page = await readFile(join(root, '404.html')); res.writeHead(404, { 'content-type': TYPES['.html'] }).end(page); }
       catch { res.writeHead(404).end('Not found'); }
     }
   });

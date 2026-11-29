@@ -30,7 +30,7 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<Line[]>(() => rectifies
     ? rectifies.salaries.map((s) => ({ nom: s.nom, salaire: String(s.salaire) }))
-    : employees.filter((e) => !e.left_at).map((e) => ({ nom: e.full_name, salaire: '', employee_id: e.id })));
+    : employees.filter((e) => !e.left_at).map((e) => ({ nom: e.full_name, salaire: e.weekly_salary == null ? '' : String(e.weekly_salary), employee_id: e.id })));
   const [preview, setPreview] = useState<DeclarationPreview | null>(null);
   const [previewErr, setPreviewErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
