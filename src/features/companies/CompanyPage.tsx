@@ -109,7 +109,7 @@ function DeclarationsTab({ data, reload }: TabProps) {
       <div className="flex flex-col items-end gap-1">
         <Button disabled={blocked || info.loading} onClick={() => setForm({})}>Nouvelle déclaration</Button>
         {openDeclared && nextMonday && <span className="text-xs text-muted">
-          {formatPeriod(info.data!.period)} déjà déclarée · prochaine déclaration à partir du lundi {nextMonday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>}
+          {formatPeriod(info.data!.period)} déjà déclarée · semaine en cours déclarable à partir du lundi {nextMonday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>}
       </div>)}>
       <DataTable rows={data.declarations} rowKey={(d) => d.id} onRowClick={setOpen} empty="Aucune déclaration" columns={[
         { key: 'period', header: 'Période', value: (d) => d.period, render: (d) => formatPeriod(d.period) },
@@ -127,6 +127,7 @@ function DeclarationsTab({ data, reload }: TabProps) {
           <DeclarationSummary d={open} />
         </Modal>)}
       {form && <DeclarationForm companyId={data.company!.id} employees={data.employees} rectifies={form.rectifies}
+        declaredPeriods={data.declarations.filter((d) => d.status === 'submitted' || d.status === 'validated').map((d) => d.period)}
         declarantDefault={profile?.rp_name ?? ''} onClose={() => setForm(null)} onDone={reload} />}
     </Card>
   );
