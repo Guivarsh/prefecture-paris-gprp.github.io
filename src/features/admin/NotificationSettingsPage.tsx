@@ -10,11 +10,15 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { renderTemplate, WEBHOOK_RE } from '@shared/discord.ts';
+import type { DocTemplate } from '@shared/budgetDocs.ts';
+import { kickDocuments } from '@/features/budget/api';
+import { DocumentTemplateEditor } from './DocumentTemplateEditor';
 
 export interface NotificationEvent {
   code: string; category: string; label: string; description: string; variables: string[]; default_template: string;
   enabled: boolean; has_webhook: boolean; webhook_hint: string | null; message_template: string | null;
   mention_mode: 'aucune' | 'destinataire' | 'role'; role_id: string | null; updated_at: string;
+  has_document?: boolean; attach_document?: boolean; document_template?: Partial<DocTemplate> | null;
 }
 
 const MENTION: Record<NotificationEvent['mention_mode'], string> = { aucune: 'Aucune mention', destinataire: 'Personne concernée', role: 'Rôle Discord' };
@@ -66,6 +70,7 @@ export function NotificationSettingsPage() {
                       <Badge tone={e.enabled ? 'success' : 'neutral'}>{e.enabled ? 'Activé' : 'Désactivé'}</Badge>
                       <Badge tone={e.has_webhook ? 'info' : 'neutral'}>{e.has_webhook ? `Webhook ${e.webhook_hint}` : 'Salon du bot'}</Badge>
                       <Badge>{MENTION[e.mention_mode]}</Badge>
+                      {e.has_document && <Badge tone={e.attach_document ? 'info' : 'neutral'}>{e.attach_document ? 'Bulletin PNG joint' : 'Sans bulletin'}{e.document_template ? ' · personnalisé' : ''}</Badge>}
                       <Button size="sm" variant="secondary" onClick={() => setEdit(e)}>Configurer</Button>
                     </li>
                   ))}
@@ -89,6 +94,8 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
   const [mention, setMention] = useState(event.mention_mode);
   const [role, setRole] = useState(event.role_id ?? '');
   const [busy, setBusy] = useState(false);
+  const [attach, setAttach] = useState(event.attach_document ?? true);
+  const [docTemplate, setDocTemplate] = useState<Partial<DocTemplate>>(event.document_template ?? {});
 
   const errors = useMemo(() => ({
     webhook: webhook && !WEBHOOK_RE.test(webhook.trim()) ? 'Adresse attendue : https://discord.com/api/webhooks/…' : null,
@@ -105,7 +112,12 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
         p_code: event.code, p_enabled: enabled, p_webhook: removeHook ? '' : webhook.trim() || null,
         p_template: stored === event.default_template ? null : stored, p_mention: mention, p_role: mention === 'role' ? role : null,
       }));
-      if (test) { unwrap(await supabase.rpc('notification_event_test', { p_code: event.code })); toast('success', 'Configuration enregistrée, message de test mis en file'); }
+      if (event.has_document) unwrap(await supabase.rpc('notification_event_document_save', { p_code: event.code, p_attach: attach, p_template: docTemplate }));
+      if (test && event.has_document) {
+        unwrap(await supabase.rpc('notification_event_test', { p_code: event.code }));
+        void kickDocuments();
+        toast('success', 'Configuration enregistrée : un bulletin d’exemple est en cours de création et part dans le salon d’ici une minute');
+      } else if (test) { unwrap(await supabase.rpc('notification_event_test', { p_code: event.code })); toast('success', 'Configuration enregistrée, message de test mis en file'); }
       else toast('success', 'Configuration enregistrée');
       await onSaved();
     } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
@@ -140,6 +152,7 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
           <p className="field-label">Aperçu</p>
           <pre className="whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-sm">{previewMessage(stored, event.variables, mention)}</pre>
         </div>
+        {event.has_document && <DocumentTemplateEditor code={event.code} attach={attach} onAttach={setAttach} template={docTemplate} onTemplate={setDocTemplate} />}
         {mention === 'destinataire' && <Alert tone="info">Seule la personne concernée est mentionnée (dirigeant actuel, agent destinataire…). Les mentions @everyone et @here sont toujours bloquées.</Alert>}
       </div>
     </Modal>

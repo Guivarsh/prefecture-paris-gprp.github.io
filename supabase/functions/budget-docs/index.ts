@@ -3,11 +3,12 @@
 // Discord ; met aussi à jour les prévisions (sans jamais les appliquer).
 // - Appel planifié : Authorization: Bearer <CRON_SECRET> (chaque minute).
 // - Appel depuis le site par un utilisateur connecté : traitement immédiat.
+// Textes des bulletins : modèles d'Administration → Notifications Discord.
 // Polices et moteur de rendu (resvg, WebAssembly) servis par le site : public/fonts, public/vendor.
 import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import { safeEqual } from '../_shared/discord.ts';
-import { docPath, docSvg, FONT_FILES, type BudgetDocKind } from '../_shared/budgetDocs.ts';
+import { docPath, docSvg, FONT_FILES, type BudgetDocKind, type DocTemplate } from '../_shared/budgetDocs.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
@@ -41,6 +42,7 @@ Deno.serve(async (req) => {
   const cfg = (await db.rpc('discord_config')).data as { site_url?: string } | null;
   const siteUrl = (cfg?.site_url && /^https:\/\//.test(cfg.site_url) ? cfg.site_url : 'https://prefecture-paris-gprp.github.io').replace(/\/$/, '');
   const { data: docs, error } = await db.rpc('budget_documents_pending', { p_limit: 3 });
+  const templates = ((await db.rpc('budget_document_templates')).data ?? {}) as Record<BudgetDocKind, Partial<DocTemplate>>;
   if (error) return json({ error: error.message }, 500);
   let generated = 0, failed = 0;
   if ((docs ?? []).length) {
@@ -49,10 +51,10 @@ Deno.serve(async (req) => {
       for (const d of docs as { id: string }[]) await db.rpc('budget_document_result', { p_id: d.id, p_path: null, p_error: (e as Error).message });
       return json({ error: (e as Error).message }, 500);
     }
-    for (const d of docs as { id: string; kind: BudgetDocKind; account_id: string; ref: string; data: unknown }[]) {
+    for (const d of docs as { id: string; kind: BudgetDocKind; account_id: string | null; ref: string; data: unknown }[]) {
       try {
-        const png = new Resvg(docSvg(d.kind, d.data), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 2 } }).render().asPng();
-        const path = docPath(d.account_id, d.ref, d.id);
+        const png = new Resvg(docSvg(d.kind, d.data, templates[d.kind]), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 2 } }).render().asPng();
+        const path = docPath(d.account_id ?? 'tests', d.ref, d.id);
         const up = await db.storage.from('budget-docs').upload(path, png, { contentType: 'image/png', upsert: true });
         if (up.error) throw up.error;
         await db.rpc('budget_document_result', { p_id: d.id, p_path: path, p_error: null });
