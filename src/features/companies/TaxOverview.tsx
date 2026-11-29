@@ -41,8 +41,8 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
           cette semaine{o.exemption.degressif ? ' (dégressive)' : ''}, jusqu’à la {formatPeriod(o.exemption.fin).toLowerCase()}.</Alert>}
         <Card title="Comment votre entreprise est imposée" icon={<Calculator />}>
           <ol className="list-decimal space-y-1 pl-5 text-sm">
-            <li><strong>Résultat</strong> = chiffre d’affaires − charges − salaires versés.</li>
-            <li><strong>Impôt</strong> : barème progressif ci-dessous appliqué au résultat (chaque taux ne porte que sur la part comprise dans sa tranche).</li>
+            <li><strong>Bénéfice net</strong> = chiffre d’affaires − charges − salaires versés. C’est lui qui est imposé, pas le chiffre d’affaires.</li>
+            <li><strong>Impôt</strong> : barème progressif ci-dessous appliqué au bénéfice net (chaque taux ne porte que sur la part comprise dans sa tranche).</li>
             <li><strong>Cotisations</strong> : barème appliqué {o.rules.baremeCotBase === 'masse' ? 'à la masse salariale' : 'au salaire de chaque salarié'}.</li>
             <li>Exonération de démarrage éventuelle, puis majoration de {o.rules.majoration} % en cas de dépôt tardif.</li>
           </ol>
