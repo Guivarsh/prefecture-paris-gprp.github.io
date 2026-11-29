@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Bell, Building2, ChevronDown, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-react';
+import { Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { NAVIGATION } from './navigation';
 import { useNotifications } from '@/features/notifications/useNotifications';
@@ -33,7 +33,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 /** Pastille de profil : photo, prénom NOM, grade — menu personnel. */
 function ProfileChip() {
-  const { profile, gradeName, signOut } = useAuth();
+  const { profile, gradeName, signOut, companies, budgetAccounts } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -46,7 +46,7 @@ function ProfileChip() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
   const name = profile?.rp_name ?? profile?.discord_username ?? 'Mon compte';
-  const subtitle = gradeName ?? (profile?.status === 'approved' ? 'Grade non attribué' : 'Espace entreprise');
+  const subtitle = gradeName ?? (profile?.status === 'approved' ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : 'Espace entreprise');
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
@@ -84,7 +84,7 @@ function ProfileChip() {
 }
 
 export function AppShell() {
-  const { profile, can, companies } = useAuth();
+  const { profile, can, companies, budgetAccounts } = useAuth();
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useTheme();
@@ -127,6 +127,17 @@ export function AppShell() {
               {companies.map((c) => (
                 <NavLink key={c.company_id} to={`/entreprise/${c.company_id}`} className={linkCls}>
                   <Building2 className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{c.name}</span>
+                </NavLink>))}
+            </div>
+          </div>
+        )}
+        {budgetAccounts.length > 0 && (
+          <div>
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">Mes services publics</p>
+            <div className="space-y-0.5">
+              {budgetAccounts.map((b) => (
+                <NavLink key={b.account_id} to={`/budget/compte/${b.account_id}`} className={linkCls}>
+                  <Landmark className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{b.name}</span>
                 </NavLink>))}
             </div>
           </div>

@@ -1,0 +1,67 @@
+// Edge Function : produit les bulletins du budget (demande, décision, état de
+// paye) en PNG, les archive (stockage budget-docs) et déclenche leur envoi
+// Discord ; met aussi à jour les prévisions (sans jamais les appliquer).
+// - Appel planifié : Authorization: Bearer <CRON_SECRET> (chaque minute).
+// - Appel depuis le site par un utilisateur connecté : traitement immédiat.
+// Polices et moteur de rendu (resvg, WebAssembly) servis par le site : public/fonts, public/vendor.
+import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
+import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
+import { safeEqual } from '../_shared/discord.ts';
+import { docPath, docSvg, FONT_FILES, type BudgetDocKind } from '../_shared/budgetDocs.ts';
+
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
+
+let ready: Promise<Uint8Array[]> | null = null;
+function prepare(siteUrl: string): Promise<Uint8Array[]> {
+  ready ??= (async () => {
+    const wasm = await fetch(`${siteUrl}/vendor/resvg-2.6.2.wasm`);
+    if (!wasm.ok) throw new Error(`Moteur de rendu introuvable sur ${siteUrl} (HTTP ${wasm.status})`);
+    await initWasm(await wasm.arrayBuffer());
+    return Promise.all(FONT_FILES.map(async (f) => {
+      const r = await fetch(`${siteUrl}/fonts/${f}`);
+      if (!r.ok) throw new Error(`Police ${f} introuvable sur ${siteUrl} (HTTP ${r.status})`);
+      return new Uint8Array(await r.arrayBuffer());
+    }));
+  })().catch((e) => { ready = null; throw e; });
+  return ready;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const auth = req.headers.get('authorization') ?? '';
+  const secret = Deno.env.get('CRON_SECRET') ?? '';
+  if (!(secret && safeEqual(auth, `Bearer ${secret}`))) {
+    const token = auth.replace(/^Bearer\s+/i, '');
+    const { data } = token ? await db.auth.getUser(token) : { data: { user: null } };
+    if (!data.user) return json({ error: 'Non autorisé' }, 401);
+  }
+  const tick = await db.rpc('budget_tick');
+  const cfg = (await db.rpc('discord_config')).data as { site_url?: string } | null;
+  const siteUrl = (cfg?.site_url && /^https:\/\//.test(cfg.site_url) ? cfg.site_url : 'https://prefecture-paris-gprp.github.io').replace(/\/$/, '');
+  const { data: docs, error } = await db.rpc('budget_documents_pending', { p_limit: 3 });
+  if (error) return json({ error: error.message }, 500);
+  let generated = 0, failed = 0;
+  if ((docs ?? []).length) {
+    let fonts: Uint8Array[];
+    try { fonts = await prepare(siteUrl); } catch (e) {
+      for (const d of docs as { id: string }[]) await db.rpc('budget_document_result', { p_id: d.id, p_path: null, p_error: (e as Error).message });
+      return json({ error: (e as Error).message }, 500);
+    }
+    for (const d of docs as { id: string; kind: BudgetDocKind; account_id: string; ref: string; data: unknown }[]) {
+      try {
+        const png = new Resvg(docSvg(d.kind, d.data), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 2 } }).render().asPng();
+        const path = docPath(d.account_id, d.ref, d.id);
+        const up = await db.storage.from('budget-docs').upload(path, png, { contentType: 'image/png', upsert: true });
+        if (up.error) throw up.error;
+        await db.rpc('budget_document_result', { p_id: d.id, p_path: path, p_error: null });
+        generated++;
+      } catch (e) {
+        await db.rpc('budget_document_result', { p_id: d.id, p_path: null, p_error: String((e as Error).message ?? e) });
+        failed++;
+      }
+    }
+  }
+  return json({ generated, failed, tick: tick.data ?? tick.error?.message });
+});

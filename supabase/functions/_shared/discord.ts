@@ -15,6 +15,8 @@ export interface OutboxItem {
   webhook_url?: string | null;
   mention_mode?: 'aucune' | 'destinataire' | 'role' | null;
   role_id?: string | null;
+  /** Rôle Discord du service concerné (mention « personne concernée » d'un service). */
+  mention_role_id?: string | null;
 }
 
 export interface DiscordConfig { guild_id?: string; channel_id?: string; enabled?: boolean; site_url?: string }
@@ -42,13 +44,14 @@ export function renderTemplate(template: string, vars: Record<string, string>): 
 export function buildPayload(item: OutboxItem, cfg: DiscordConfig): DiscordPayload {
   const mode = item.mention_mode ?? 'destinataire';
   const users = mode === 'destinataire' && item.recipient_discord_id && SNOWFLAKE.test(item.recipient_discord_id) ? [item.recipient_discord_id] : [];
-  const roles = mode === 'role' && item.role_id && SNOWFLAKE.test(item.role_id) ? [item.role_id] : [];
+  const roleId = mode === 'role' ? item.role_id : mode === 'destinataire' && users.length === 0 ? item.mention_role_id : null;
+  const roles = roleId && SNOWFLAKE.test(roleId) ? [roleId] : [];
   const mention = users.length ? `<@${users[0]}>` : roles.length ? `<@&${roles[0]}>` : '';
   const link = item.link && cfg.site_url ? `${cfg.site_url.replace(/\/$/, '')}${item.link}` : '';
   let content: string;
   if (item.template) {
     const vars: Record<string, string> = {};
-    for (const [k, v] of Object.entries(item.payload ?? {})) vars[k] = clean(v);
+    for (const [k, v] of Object.entries(item.payload ?? {})) if (typeof v !== 'object' || v === null) vars[k] = clean(v);
     vars.message ??= clean(item.message);
     if (item.company_name) vars.entreprise = clean(item.company_name).replace(/[*_`~|]/g, '');
     // Le modèle (saisi par un administrateur) est lui aussi nettoyé des mentions globales.
@@ -69,9 +72,10 @@ export type SendResult =
  *  `fetchImpl` est injecté pour les tests. */
 export async function sendToDiscord(
   payload: DiscordPayload, cfg: DiscordConfig, botToken: string | undefined, fetchImpl: typeof fetch = fetch, webhookUrl?: string | null,
+  attachment?: { name: string; bytes: Uint8Array; type: string } | null,
 ): Promise<SendResult> {
   let url: string;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = attachment ? {} : { 'Content-Type': 'application/json' };
   if (webhookUrl) {
     if (!WEBHOOK_RE.test(webhookUrl)) return { ok: false, error: 'Webhook invalide', permanent: true };
     url = `${webhookUrl}?wait=true`;
@@ -83,7 +87,15 @@ export async function sendToDiscord(
   }
   let res: Response;
   try {
-    res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+    let body: BodyInit = JSON.stringify(payload);
+    if (attachment) {
+      // Image jointe (bulletin) : multipart, l'image s'affiche dans le message.
+      const form = new FormData();
+      form.append('payload_json', JSON.stringify({ ...payload, attachments: [{ id: 0, filename: attachment.name }] }));
+      form.append('files[0]', new Blob([attachment.bytes as unknown as BlobPart], { type: attachment.type }), attachment.name);
+      body = form;
+    }
+    res = await fetchImpl(url, { method: 'POST', headers, body });
   } catch (e) {
     return { ok: false, error: `Réseau : ${(e as Error).message}` };
   }

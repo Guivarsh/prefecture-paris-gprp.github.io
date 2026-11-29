@@ -1,0 +1,171 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { CheckCircle2, FileImage, HelpCircle, MessageSquare, Send, XCircle } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { useQuery, unwrap } from '@/lib/useQuery';
+import { useAuth } from '@/auth/AuthProvider';
+import { PageHeader, Card } from '@/components/ui/Card';
+import { AsyncView } from '@/components/ui/AsyncView';
+import { Alert, Badge } from '@/components/ui/Feedback';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
+import { SelectField, TextArea } from '@/components/ui/Field';
+import { useToast } from '@/components/ui/Toast';
+import { errorMessage } from '@/lib/errors';
+import { formatDateTime, formatEuro } from '@/lib/format';
+import { kickDocuments, NATURE, REQUEST_STATUS, URGENCY, type AccountSummary, type BudgetDocument, type BudgetRequest, type RequestMessage } from './api';
+import { Amount, DocumentsList, UrgencyBadge } from './components';
+
+export function RequestPage() {
+  const { id = '' } = useParams();
+  const { can, budgetAccounts } = useAuth();
+  const toast = useToast();
+  const [decide, setDecide] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [cancel, setCancel] = useState(false);
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const q = useQuery(async () => {
+    const r = unwrap(await supabase.from('budget_requests').select('*').eq('id', id).maybeSingle()) as BudgetRequest | null;
+    if (!r) return null;
+    const [m, d, s] = await Promise.all([
+      supabase.from('budget_request_messages').select('*').eq('request_id', id).order('created_at'),
+      supabase.from('budget_documents').select('id, ref, kind, account_id, request_id, period, status, path, error, created_at').eq('request_id', id).order('created_at'),
+      supabase.rpc('budget_account_summary', { p_account: r.account_id }),
+    ]);
+    return { r, messages: unwrap(m) as RequestMessage[], docs: unwrap(d) as BudgetDocument[], account: unwrap(s) as AccountSummary };
+  }, [id]);
+  // Bulletins en cours de production : rafraîchissement automatique.
+  useEffect(() => {
+    if (!q.data?.docs.some((d) => d.status === 'pending')) return;
+    const t = window.setTimeout(() => void q.reload(), 8000);
+    return () => window.clearTimeout(t);
+  }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <AsyncView state={q}>{(data) => {
+      if (!data) return <Alert tone="danger" title="Demande introuvable">Cette demande n’existe pas ou vous n’y avez pas accès.</Alert>;
+      const { r, messages, docs, account } = data;
+      const open = r.status === 'recue' || r.status === 'precisions';
+      const isMember = budgetAccounts.some((b) => b.account_id === r.account_id);
+      const canDecide = can({ all: ['budget.decide'] });
+      const rows = r.decision_lines ?? r.lines.map((l) => ({ ...l, quantiteDemandee: l.quantite, prixDemande: l.prixUnitaire, motif: null }));
+      const send = async () => {
+        setBusy(true);
+        try { unwrap(await supabase.rpc('budget_request_reply', { p_request: r.id, p_message: reply.trim(), p_lines: null })); setReply(''); toast('success', 'Message envoyé'); await q.reload(); }
+        catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+      };
+      return (
+        <>
+          <PageHeader eyebrow={`Demande de moyens · ${account.name}`} title={r.object}
+            subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{r.ref}</span><UrgencyBadge u={r.urgency} />
+              <Badge tone={REQUEST_STATUS[r.status].tone}>{REQUEST_STATUS[r.status].label}</Badge>
+              <Link className="underline" to={`/budget/compte/${r.account_id}`}>{account.name}</Link></span>}
+            actions={<div className="flex flex-wrap gap-2">
+              {open && canDecide && <><Button onClick={() => setDecide(true)}><CheckCircle2 /> Décider</Button>
+                <Button variant="secondary" onClick={() => setAsk(true)}><HelpCircle /> Demander des précisions</Button></>}
+              {open && (isMember || canDecide) && <Button variant="ghost" onClick={() => setCancel(true)}><XCircle /> Annuler la demande</Button>}
+            </div>} />
+          <div className={`mb-4 rounded-xl border p-4 ${URGENCY[r.urgency].badge}`}>
+            <p className="text-sm"><strong>Priorité {URGENCY[r.urgency].label.toLowerCase()}</strong> · {NATURE[r.nature] ?? r.nature} · demandée par {r.requester_name} le {formatDateTime(r.created_at)}</p>
+          </div>
+          {r.status === 'precisions' && isMember && <div className="mb-4"><Alert tone="warning" title="Les finances demandent des précisions">Répondez ci-dessous : la demande leur sera renvoyée.</Alert></div>}
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="space-y-6">
+              <Card title="Articles">
+                <div className="overflow-x-auto"><table className="w-full text-sm">
+                  <thead><tr className="text-left text-xs text-muted"><th className="py-2 pr-2">Article</th><th className="px-2 py-2 text-right">Demandé</th>
+                    {r.decision_lines && <th className="px-2 py-2 text-right">Accordé</th>}<th className="py-2 pl-2 text-right">Montant</th></tr></thead>
+                  <tbody className="divide-y divide-border">{rows.map((l, i) => (
+                    <tr key={i}>
+                      <td className="py-2 pr-2 font-medium">{l.designation}{l.motif && <span className="block text-xs font-normal text-muted">↳ {l.motif}</span>}</td>
+                      <td className="tabular whitespace-nowrap px-2 py-2 text-right font-mono text-xs">{l.quantiteDemandee} × {formatEuro(l.prixDemande)}</td>
+                      {r.decision_lines && <td className={`tabular whitespace-nowrap px-2 py-2 text-right font-mono text-xs ${l.quantite === 0 ? 'text-danger' : l.quantite !== l.quantiteDemandee || l.prixUnitaire !== l.prixDemande ? 'text-warning' : ''}`}>
+                        {l.quantite === 0 ? 'refusé' : `${l.quantite} × ${formatEuro(l.prixUnitaire)}`}</td>}
+                      <td className="py-2 pl-2 text-right"><Amount value={r.decision_lines ? l.quantite * l.prixUnitaire : l.quantiteDemandee * l.prixDemande} /></td>
+                    </tr>))}</tbody>
+                </table></div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border border-border p-3"><p className="text-xs text-muted">Montant demandé</p><p className="text-xl font-bold"><Amount value={r.amount} /></p></div>
+                  <div className={`rounded-lg border p-3 ${r.amount_granted == null ? 'border-border' : r.status === 'refusee' ? 'border-danger/40' : 'border-success/40'}`}>
+                    <p className="text-xs text-muted">Crédits accordés</p><p className="text-xl font-bold">{r.amount_granted == null ? '—' : <Amount value={r.amount_granted} />}</p></div>
+                </div>
+                {r.justification && <div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Justification</p><p className="mt-1 whitespace-pre-wrap text-sm">{r.justification}</p></div>}
+                {r.decision_comment && <div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Observations des finances</p><p className="mt-1 whitespace-pre-wrap text-sm">{r.decision_comment}</p></div>}
+                {r.decided_by_name && <p className="mt-3 text-xs text-muted">Décision de {r.decided_by_name} le {formatDateTime(r.decided_at)}</p>}
+              </Card>
+              <Card title="Bulletins" icon={<FileImage />}><DocumentsList docs={docs} /></Card>
+            </div>
+            <Card title="Échanges" icon={<MessageSquare />}>
+              <ul className="space-y-3">
+                {messages.length === 0 && <li className="text-sm text-muted">Aucun échange pour l’instant.</li>}
+                {messages.map((m) => (
+                  <li key={m.id} className={`rounded-lg p-3 text-sm ${m.from_finance ? 'bg-primary-soft' : 'bg-surface-2'}`}>
+                    <p className="text-xs font-semibold">{m.author_name} <span className="font-normal text-muted">· {m.from_finance ? 'Finances' : account.name} · {formatDateTime(m.created_at)}</span></p>
+                    <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+                  </li>))}
+              </ul>
+              {open && (isMember || canDecide) && (
+                <div className="mt-4 space-y-2">
+                  <TextArea label={isMember ? 'Répondre aux finances' : 'Message au service'} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={4000} />
+                  <Button size="sm" loading={busy} disabled={!reply.trim()} onClick={() => void send()}><Send /> Envoyer</Button>
+                </div>)}
+            </Card>
+          </div>
+          {decide && <DecideModal r={r} account={account} onClose={() => setDecide(false)} onDone={async () => { setDecide(false); void kickDocuments(); await q.reload(); }} />}
+          {ask && <ConfirmDialog open title="Demander des précisions" confirmLabel="Envoyer" reason="required" message={<>Le service <strong>{account.name}</strong> est notifié (site et Discord) et pourra répondre.</>}
+            onClose={() => setAsk(false)} onConfirm={async (msg) => { unwrap(await supabase.rpc('budget_request_ask', { p_request: r.id, p_message: msg })); toast('success', 'Précisions demandées'); await q.reload(); }} />}
+          {cancel && <ConfirmDialog open title="Annuler la demande" tone="danger" confirmLabel="Annuler la demande" reason="optional" message="La demande est close sans décision ; elle reste dans l’historique."
+            onClose={() => setCancel(false)} onConfirm={async (msg) => { unwrap(await supabase.rpc('budget_request_cancel', { p_request: r.id, p_reason: msg || null })); toast('success', 'Demande annulée'); await q.reload(); }} />}
+        </>
+      );
+    }}</AsyncView>
+  );
+}
+
+function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; account: AccountSummary; onClose: () => void; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [rows, setRows] = useState(r.lines.map((l) => ({ quantite: String(l.quantite), prix: String(l.prixUnitaire), motif: '' })));
+  const defaultEnv = account.envelopes.find((e) => e.kind === (r.nature === 'salaires' ? 'salaires' : 'moyens'))?.id ?? '';
+  const [env, setEnv] = useState(defaultEnv);
+  const [comment, setComment] = useState('');
+  const [overdraft, setOverdraft] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const parsed = rows.map((x) => ({ quantite: Number(x.quantite), prixUnitaire: Number(x.prix), motif: x.motif.trim() || null }));
+  const total = parsed.reduce((s, l) => s + (Number.isFinite(l.quantite * l.prixUnitaire) ? l.quantite * l.prixUnitaire : 0), 0);
+  const available = env ? account.envelopes.find((e) => e.id === env)?.balance ?? 0 : account.unallocated;
+  const invalid = parsed.some((l, i) => !Number.isInteger(l.quantite) || l.quantite < 0 || l.quantite > r.lines[i]!.quantite || !Number.isInteger(l.prixUnitaire) || l.prixUnitaire < 0);
+  const submit = async (lines: typeof parsed) => {
+    setBusy(true); setErr(null);
+    try {
+      const st = unwrap(await supabase.rpc('budget_request_decide', { p_request: r.id, p_lines: lines, p_comment: comment || null, p_envelope: env || null, p_allow_overdraft: overdraft })) as string;
+      toast('success', st === 'refusee' ? 'Demande refusée' : st === 'partielle' ? 'Demande accordée en partie' : 'Demande accordée'); await onDone();
+    } catch (e) { setErr(errorMessage(e)); setBusy(false); }
+  };
+  return (
+    <Modal open size="lg" title={`Décision — ${r.ref}`} onClose={() => !busy && onClose()} footer={<>
+      <Button variant="danger" disabled={busy || !comment.trim()} title={!comment.trim() ? 'Indiquez le motif du refus' : undefined}
+        onClick={() => void submit(r.lines.map(() => ({ quantite: 0, prixUnitaire: 0, motif: null })))}>Refuser</Button>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={invalid} onClick={() => void submit(parsed)}>{total === r.amount ? 'Accorder' : total === 0 ? 'Refuser' : 'Accorder en partie'} ({formatEuro(total)})</Button></>}>
+      <p className="text-sm text-muted">Ajustez la quantité ou le prix accordé par article (0 = refusé), avec un motif si besoin.</p>
+      <div className="space-y-2">{r.lines.map((l, i) => (
+        <div key={i} className="grid grid-cols-1 gap-2 rounded-lg border border-border p-2 sm:grid-cols-[1fr_80px_110px_1fr] sm:items-center">
+          <span className="text-sm font-medium">{l.designation}<span className="block text-xs font-normal text-muted">demandé : {l.quantite} × {formatEuro(l.prixUnitaire)}</span></span>
+          <input aria-label={`Quantité accordée ${l.designation}`} className="field-input" inputMode="numeric" value={rows[i]!.quantite} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, quantite: e.target.value } : x)))} />
+          <input aria-label={`Prix accordé ${l.designation}`} className="field-input" inputMode="numeric" value={rows[i]!.prix} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, prix: e.target.value } : x)))} />
+          <input aria-label={`Motif ${l.designation}`} className="field-input" placeholder="Motif (si réduit)" value={rows[i]!.motif} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, motif: e.target.value } : x)))} />
+        </div>))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Enveloppe débitée" value={env} onChange={(e) => setEnv(e.target.value)} hint={`Disponible : ${formatEuro(available)}`}>
+          <option value="">Non réparti</option>{account.envelopes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</SelectField>
+        <div className="flex items-end"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un solde négatif</label></div>
+      </div>
+      {total > available && !overdraft && <Alert tone="warning">Le montant accordé dépasse le disponible de l’enveloppe : ajoutez des fonds, choisissez une autre enveloppe ou autorisez un solde négatif.</Alert>}
+      <TextArea label="Observations (obligatoire pour un refus ou un accord partiel sans motif par article)" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+      {err && <Alert tone="danger">{err}</Alert>}
+    </Modal>
+  );
+}
