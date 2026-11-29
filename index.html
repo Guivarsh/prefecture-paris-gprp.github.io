@@ -20,6 +20,25 @@
           document.documentElement.classList.add('dark');
       } catch (e) {}
     </script>
+    <script>
+      // Après une mise en ligne, une ancienne page gardée en cache peut réclamer
+      // des fichiers qui n'existent plus (écran blanc) : on recharge une fois la
+      // dernière version, sinon on affiche un message au lieu d'une page vide.
+      (function () {
+        function fail() {
+          var again = false;
+          try { again = sessionStorage.getItem('asset-retry') === '1'; sessionStorage.setItem('asset-retry', '1'); } catch (e) {}
+          if (!again) { var u = new URL(location.href); u.searchParams.set('v', String(Date.now())); location.replace(u.toString()); return; }
+          var root = document.getElementById('root');
+          if (root && !root.childElementCount) root.innerHTML = '<p style="font:16px system-ui;padding:24px;text-align:center">Le site est en cours de mise à jour. Rechargez la page dans une minute.</p>';
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && /\/assets\//.test(t.src || t.href || '')) fail();
+        }, true);
+        window.addEventListener('vite:preloadError', function (e) { e.preventDefault(); fail(); });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -32,7 +32,7 @@ export function CalculationBreakdown({ c }: { c: Calc }) {
         {line('Chiffre d’affaires déclaré', c.ca)}
         {line('− Charges', -c.charges)}
         {line('− Salaires', -c.masse)}
-        {line('= Bénéfice net imposé', c.resultat, true)}
+        {line(c.resultat < 0 ? '= Déficit (aucun impôt sur le bénéfice)' : '= Bénéfice net imposé', c.resultat, true)}
       </div>
       <Tranches title="Impôt — barème progressif" rows={c.detail.is} />
       <Tranches title={`Cotisations — barème ${c.detail.cotBase === 'masse' ? 'sur la masse salariale' : 'par salarié'}`} rows={c.detail.cot} />

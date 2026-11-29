@@ -56,3 +56,12 @@ select tests.login((select admin from u));
 select public.company_add_declarant((select c from k), '500000000000000033', 'Marie AIDE');
 select tests.ok((select count(*) from public.company_access where role = 'declarant' and revoked_at is null) = 1, 'les Finances publiques ajoutent aussi des déclarants');
 select tests.logout();
+
+-- Chiffre d'affaires négatif : déficit, pas d'impôt sur le bénéfice, cotisations dues
+select tests.login((select boss from u));
+select tests.ok((select (p ->> 'resultat')::bigint = -50000 - 20000 - 60000 and (p ->> 'impot')::bigint = 0 and (p ->> 'cotisations')::bigint > 0
+  from (select public.declaration_preview((select c from k), private.period_add((select period from k), -1), -50000, 20000, '[{"nom":"A","salaire":60000}]') p) x),
+  'CA négatif accepté : déficit, impôt nul, cotisations dues');
+select public.declaration_submit((select c from k), private.period_add((select period from k), -1), -50000, 20000, '[{"nom":"A","salaire":60000}]', 'Jean OUEST');
+select tests.throws($$select public.declaration_preview((select c from k), (select period from k), 100, -5, '[]')$$, 'charges négatives refusées', '22023');
+select tests.logout();

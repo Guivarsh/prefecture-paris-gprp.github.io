@@ -169,7 +169,7 @@ function Simulator({ current, draft }: { current: TaxParams; draft: TaxParams })
   useEffect(() => {
     const salaries = s.salaries.split(/[;,\n]/).map((x) => x.replace(/\s/g, '')).filter(Boolean).map((x, i) => ({ nom: `Salarié ${i + 1}`, salaire: Number(x) }));
     const ca = Number(s.ca.replace(/\s/g, '')), charges = Number(s.charges.replace(/\s/g, ''));
-    if (!valid || !Number.isInteger(ca) || !Number.isInteger(charges) || ca < 0 || charges < 0 || salaries.some((x) => !Number.isInteger(x.salaire) || x.salaire < 0)) {
+    if (!valid || !Number.isInteger(ca) || !Number.isInteger(charges) || charges < 0 || salaries.some((x) => !Number.isInteger(x.salaire) || x.salaire < 0)) {
       setRes({ before: null, after: null, error: valid ? 'Saisissez des montants entiers positifs.' : 'Corrigez les règles pour lancer la simulation.' }); return;
     }
     const t = window.setTimeout(async () => {
@@ -186,7 +186,7 @@ function Simulator({ current, draft }: { current: TaxParams; draft: TaxParams })
     <Card title="Simulateur" description="Calcul réel par le serveur, sans enregistrement." icon={<Calculator />}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <TextField label="Chiffre d’affaires (€)" inputMode="numeric" value={s.ca} onChange={(e) => setS({ ...s, ca: e.target.value })} />
+          <TextField label="Chiffre d’affaires (€)" inputMode="text" value={s.ca} onChange={(e) => setS({ ...s, ca: e.target.value })} />
           <TextField label="Charges (€)" inputMode="numeric" value={s.charges} onChange={(e) => setS({ ...s, charges: e.target.value })} />
         </div>
         <TextField label="Salaires de la semaine (€)" value={s.salaries} onChange={(e) => setS({ ...s, salaries: e.target.value })} hint="Séparés par des virgules" />

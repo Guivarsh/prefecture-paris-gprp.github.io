@@ -97,8 +97,20 @@ function DeclarationsTab({ data, reload }: TabProps) {
   const [form, setForm] = useState<{ rectifies?: Declaration } | null>(null);
   const [open, setOpen] = useState<Declaration | null>(null);
   const canDeclare = can({ any: ['finance.declarations'] }) || companies.some((c) => c.company_id === data.company!.id);
+  const staffDeclare = can({ any: ['finance.declarations'] });
+  // La semaine se déclare à partir du lundi suivant : une fois la semaine ouverte
+  // déclarée, le bouton reste bloqué jusqu'au lundi d'après.
+  const info = useQuery(async () => unwrap(await supabase.rpc('declaration_period_info')) as { period: string; start: string }, []);
+  const openDeclared = !!info.data && data.declarations.some((d) => d.period === info.data!.period && (d.status === 'submitted' || d.status === 'validated'));
+  const nextMonday = info.data ? new Date(new Date(`${info.data.start}T12:00:00Z`).getTime() + 14 * 86400000) : null;
+  const blocked = openDeclared && !staffDeclare;
   return (
-    <Card title="Déclarations hebdomadaires" actions={canDeclare && <Button onClick={() => setForm({})}>Nouvelle déclaration</Button>}>
+    <Card title="Déclarations hebdomadaires" actions={canDeclare && (
+      <div className="flex flex-col items-end gap-1">
+        <Button disabled={blocked || info.loading} onClick={() => setForm({})}>Nouvelle déclaration</Button>
+        {openDeclared && nextMonday && <span className="text-xs text-muted">
+          {formatPeriod(info.data!.period)} déjà déclarée · prochaine déclaration à partir du lundi {nextMonday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>}
+      </div>)}>
       <DataTable rows={data.declarations} rowKey={(d) => d.id} onRowClick={setOpen} empty="Aucune déclaration" columns={[
         { key: 'period', header: 'Période', value: (d) => d.period, render: (d) => formatPeriod(d.period) },
         { key: 'ref', header: 'Référence', value: (d) => d.ref, render: (d) => <span className="font-mono text-xs">{d.ref}{d.version > 1 && ` v${d.version}`}</span> },
