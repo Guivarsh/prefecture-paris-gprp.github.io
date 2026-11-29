@@ -134,3 +134,35 @@ export interface AppointmentHistory { id: number; appointment_id: string; action
 export interface AvailabilitySlot { id: string; agent_id: string; weekday: number; start_time: string; end_time: string }
 export interface AvailabilitySettings { agent_id: string; accepting: boolean; slot_minutes: number; note: string | null }
 export interface AvailabilityException { id: string; agent_id: string | null; kind: 'indisponible' | 'conge' | 'fermeture'; starts_at: string; ends_at: string; reason: string | null; cancelled_at: string | null }
+
+export interface Visit {
+  id: string; ref: string; visitor_id: string; kind: 'rendez_vous' | 'spontane'; status: 'present' | 'sorti' | 'annule';
+  last_name: string; first_name: string | null; birth_date: string | null; discord_id: string | null; organization: string | null; quality: string | null;
+  reason: string; requested_agent_id: string | null; requested_service_id: string | null; appointment_id: string | null; expected_visitor_id: string | null;
+  arrived_at: string; registered_by_name: string | null; notes: string | null; match_status: 'aucun' | 'a_verifier' | 'confirme' | null;
+  alert_entry_id: string | null; departed_at: string | null; departed_by_name: string | null; exit_observations: string | null; cancel_reason: string | null;
+}
+export interface ExpectedVisitor {
+  id: string; appointment_id: string | null; visitor_last_name: string; visitor_first_name: string | null; visitor_birth_date: string | null;
+  visitor_discord_id: string | null; organization: string | null; expected_at: string; host_name: string | null; service_name: string | null;
+  authorized_reason: string; status: 'attendu' | 'arrive' | 'absent' | 'annule'; updated_at: string;
+}
+export interface VisitItem {
+  id: string; visit_id: string; receipt: string; item_type: string; description: string; brand: string | null; quantity: number; condition: string | null;
+  storage_location: string | null; notes: string | null; status: 'consigne' | 'a_restituer' | 'restitue' | 'restitue_partiel' | 'non_restitue' | 'conteste' | 'incident';
+  deposited_at: string; deposited_by_name: string | null; returned_at: string | null; returned_by_name: string | null; return_note: string | null; incident_id: string | null;
+}
+export interface WatchEntry {
+  id: string; ref: string; last_name: string; first_name: string | null; birth_date: string | null; discord_id: string | null; aliases: string[]; level: string;
+  reason: string; instructions: string | null; status: 'a_valider' | 'actif' | 'leve' | 'expire' | 'rejete'; valid_until: string | null;
+  created_by: string | null; created_by_name: string | null; created_at: string; close_reason: string | null;
+}
+export interface LookupResult {
+  appointments: { expected_visitor_id: string; appointment_id: string; expected_at: string; host_name: string | null; service_name: string | null;
+    authorized_reason: string; visitor: string; match: 'confirmee' | 'a_verifier'; criteria: string[] }[];
+  watchlist: { entry_id: string; ref: string; level: string; level_label: string; severity: number; name: string; birth_date: string | null; reason: string;
+    instructions: string | null; match: 'confirmee' | 'a_verifier'; criteria: string[] }[];
+  watchlist_checked: boolean; red_alert: boolean; to_verify: boolean;
+}
+export interface SecurityIncident { id: string; ref: string; kind: string; title: string; description: string; visit_id: string | null; status: 'ouvert' | 'clos'; resolution: string | null; created_by_name: string | null; created_at: string }
+export interface SecurityNote { id: string; visitor_id: string | null; visit_id: string | null; category: string; confidentiality: 'standard' | 'restreint'; body: string; corrects_id: string | null; correction_reason: string | null; author_name: string; created_at: string }

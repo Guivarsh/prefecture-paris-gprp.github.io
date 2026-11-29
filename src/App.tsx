@@ -29,6 +29,10 @@ import { PayRulesPage } from '@/features/payroll/PayRulesPage';
 import { MyPayslipsPage } from '@/features/payroll/MyPayslipsPage';
 import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { AvailabilityPage } from '@/features/calendar/AvailabilityPage';
+import { RegistryPage } from '@/features/security/RegistryPage';
+import { WatchlistPage } from '@/features/security/WatchlistPage';
+import { IncidentsPage } from '@/features/security/IncidentsPage';
+import { VisitorPage } from '@/features/security/VisitorPage';
 
 export function AppRoutes() {
   return (
@@ -54,6 +58,19 @@ export function AppRoutes() {
           {/* Calendrier : vue complète avec calendar.read/write ; sinon la base ne renvoie que les rendez-vous de l'agent. */}
           <Route element={<RequirePermission />}>
             <Route path="calendrier" element={<CalendarPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.visitors'] }} />}>
+            <Route path="securite/registre" element={<RegistryPage />} />
+            <Route path="securite/attendus" element={<RegistryPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.visitors', 'security.watchlist'] }} />}>
+            <Route path="securite/visiteurs/:id" element={<VisitorPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.watchlist', 'security.watchlist_write'] }} />}>
+            <Route path="securite/signalements" element={<WatchlistPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.visitors', 'security.items'] }} />}>
+            <Route path="securite/incidents" element={<IncidentsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['paie.hours', 'paie.read', 'paie.validate', 'paie.pay'] }} />}>
             <Route path="paie" element={<PayrollPage />} />

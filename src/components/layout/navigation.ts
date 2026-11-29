@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Banknote, Bell, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  AlertOctagon, Banknote, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -20,6 +20,11 @@ export const NAVIGATION: NavGroup[] = [
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true },
+  ] },
+  { label: 'Sécurité', items: [
+    { to: '/securite/registre', label: 'Registre des visiteurs', icon: DoorOpen, check: { any: ['security.visitors'] } },
+    { to: '/securite/signalements', label: 'Signalements', icon: ShieldAlert, check: { any: ['security.watchlist', 'security.watchlist_write'] } },
+    { to: '/securite/incidents', label: 'Incidents', icon: AlertOctagon, check: { any: ['security.visitors', 'security.items'] } },
   ] },
   { label: 'Ressources humaines', items: [
     { to: '/rh/agents', label: 'Personnel', icon: Users, check: { any: ['rh.read'] } },
