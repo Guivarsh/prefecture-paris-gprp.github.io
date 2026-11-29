@@ -21,6 +21,9 @@ import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage
 import { AgentsPage } from '@/features/rh/AgentsPage';
 import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
 import { MySpacePage } from '@/features/profile/MySpacePage';
+import { ContractsPage } from '@/features/contracts/ContractsPage';
+import { ContractDetailPage } from '@/features/contracts/ContractDetailPage';
+import { ContractTemplatePage } from '@/features/contracts/ContractTemplatePage';
 
 export function AppRoutes() {
   return (
@@ -37,6 +40,17 @@ export function AppRoutes() {
           {/* Mon espace : tout compte connecté non bloqué (photo de profil comprise). */}
           <Route path="mon-espace" element={<MySpacePage />} />
           <Route path="ma-fiche" element={<Navigate to="/mon-espace" replace />} />
+          <Route element={<RequirePermission />}>
+            <Route path="mes-contrats" element={<ContractsPage mine />} />
+            <Route path="mes-contrats/:id" element={<ContractDetailPage mine />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.read', 'rh.contracts', 'rh.countersign'] }} />}>
+            <Route path="rh/contrats" element={<ContractsPage />} />
+            <Route path="rh/contrats/:id" element={<ContractDetailPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.contracts'] }} />}>
+            <Route path="rh/modele-contrat" element={<ContractTemplatePage />} />
+          </Route>
           <Route element={<RequirePermission check={{ any: ['rh.read'] }} />}>
             <Route path="rh/agents" element={<AgentsPage />} />
             <Route path="rh/agents/:id" element={<AgentDetailPage />} />

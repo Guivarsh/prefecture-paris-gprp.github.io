@@ -10,7 +10,11 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate, formatDateTime } from '@/lib/format';
-import type { Agent, AgentHistory } from '@/types/db';
+import type { Agent, AgentHistory, Contract } from '@/types/db';
+import { FilePlus2 } from 'lucide-react';
+import { CONTRACT_STATUS, KIND_LABEL, prefillFromAgent } from '@/features/contracts/api';
+import { ContractForm } from '@/features/contracts/ContractForm';
+import { useNavigate } from 'react-router-dom';
 import { AgentForm } from './AgentForm';
 import { fullName, loadHrRefs } from './AgentsPage';
 
@@ -29,20 +33,23 @@ export function AgentDetailPage() {
   const toast = useToast();
   const [edit, setEdit] = useState(false);
   const [action, setAction] = useState<'depart' | 'retour' | null>(null);
+  const [newContract, setNewContract] = useState(false);
+  const navigate = useNavigate();
   const q = useQuery(async () => {
-    const [a, h, all, refs] = await Promise.all([
+    const [a, h, all, refs, cts] = await Promise.all([
       supabase.from('agents').select('*').eq('id', id).maybeSingle(),
       supabase.from('agent_history').select('*').eq('agent_id', id).order('at', { ascending: false }),
       supabase.from('agents').select('id, first_name, last_name, departure_date'),
       loadHrRefs(),
+      supabase.from('contracts').select('*').eq('agent_id', id).order('created_at', { ascending: false }),
     ]);
-    return { agent: unwrap(a) as Agent | null, history: unwrap(h) as AgentHistory[],
+    return { agent: unwrap(a) as Agent | null, history: unwrap(h) as AgentHistory[], contracts: (cts.error ? [] : cts.data) as Contract[],
       others: (unwrap(all) as Pick<Agent, 'id' | 'first_name' | 'last_name' | 'departure_date'>[]), ...refs };
   }, [id]);
   const canWrite = can({ all: ['rh.write'] });
 
   return (
-    <AsyncView state={q}>{({ agent, history, others, grades, services }) => {
+    <AsyncView state={q}>{({ agent, history, others, grades, services, contracts }) => {
       if (!agent) return <Alert tone="danger" title="Fiche inaccessible">Cette fiche n’existe pas ou vous n’y avez pas accès.</Alert>;
       const name = (gid: unknown): string | null => {
         const sup = others.find((o) => o.id === gid);
@@ -84,6 +91,17 @@ export function AgentDetailPage() {
                 {row('Notes', agent.notes && <span className="whitespace-pre-wrap">{agent.notes}</span>)}
               </dl>
             </Card>
+            {can({ any: ['rh.read', 'rh.contracts'] }) && (
+              <Card title="Contrats et avenants" className="lg:col-span-2"
+                actions={can({ all: ['rh.contracts'] }) && !agent.departure_date && <Button size="sm" onClick={() => setNewContract(true)}><FilePlus2 /> Nouveau contrat</Button>}>
+                {contracts.length === 0 ? <p className="text-sm text-muted">Aucun contrat.</p> : (
+                  <ul className="divide-y divide-border text-sm">{contracts.map((c) => (
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <Link className="font-mono text-xs text-primary underline" to={`/rh/contrats/${c.id}`}>{c.ref}</Link>
+                      <span>{KIND_LABEL[c.kind]} · v{c.current_version}</span>
+                      <Badge tone={CONTRACT_STATUS[c.status].tone}>{CONTRACT_STATUS[c.status].label}</Badge>
+                    </li>))}</ul>)}
+              </Card>)}
             <Card title="Historique de la fiche" className="lg:col-span-2">
               <ol className="space-y-3 text-sm">{history.map((h) => (
                 <li key={h.id} className="border-l-2 border-border pl-3">
@@ -101,6 +119,10 @@ export function AgentDetailPage() {
           {edit && <AgentForm agent={agent} grades={grades} services={services}
             agents={others.filter((o) => !o.departure_date).map((o) => ({ id: o.id, full_name: fullName(o) }))}
             onClose={() => setEdit(false)} onSaved={() => q.reload()} />}
+          {newContract && <ContractForm mode={{ kind: 'create', agentId: agent.id, contractKind: 'contrat' }}
+            initial={prefillFromAgent(agent, grades.find((g) => g.id === agent.grade_id)?.name, services.find((x) => x.id === agent.service_id)?.name,
+              superior ? fullName(superior) : null)}
+            onClose={() => setNewContract(false)} onSaved={(cid) => navigate(`/rh/contrats/${cid}`)} />}
           {action && <ConfirmDialog open reason="required" tone={action === 'depart' ? 'danger' : 'primary'}
             title={action === 'depart' ? 'Enregistrer le départ' : 'Enregistrer le retour'}
             confirmLabel={action === 'depart' ? 'Enregistrer le départ' : 'Enregistrer le retour'}

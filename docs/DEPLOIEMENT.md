@@ -78,6 +78,7 @@ openssl rand -hex 32                                  # → CRON_SECRET
 npx supabase secrets set DISCORD_BOT_TOKEN=<token> CRON_SECRET=<valeur>
 npx supabase functions deploy discord-dispatch --no-verify-jwt
 npx supabase functions deploy generate-assessment-pdf --no-verify-jwt
+npx supabase functions deploy generate-contract-pdf --no-verify-jwt
 ```
 
 `--no-verify-jwt` : ces fonctions ne sont pas appelées par les navigateurs ; elles exigent l'en-tête
@@ -97,6 +98,11 @@ select cron.schedule('discord-dispatch', '* * * * *', $$
 $$);
 select cron.schedule('assessment-pdf', '*/2 * * * *', $$
   select net.http_post(url := 'https://<ref>.supabase.co/functions/v1/generate-assessment-pdf',
+    headers := jsonb_build_object('Authorization', 'Bearer ' ||
+      (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')))
+$$);
+select cron.schedule('contract-pdf', '*/2 * * * *', $$
+  select net.http_post(url := 'https://<ref>.supabase.co/functions/v1/generate-contract-pdf',
     headers := jsonb_build_object('Authorization', 'Bearer ' ||
       (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')))
 $$);

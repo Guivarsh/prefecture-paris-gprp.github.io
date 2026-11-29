@@ -91,7 +91,7 @@ export function AppShell() {
   const approved = profile?.status === 'approved';
 
   const groups = NAVIGATION.map((g) => ({
-    ...g, items: g.items.filter((i) => (i.check ? can(i.check) : i.to === '/' || i.to === '/notifications' || approved || i.to === '/mon-espace')),
+    ...g, items: g.items.filter((i) => (i.check ? can(i.check) : i.approvedOnly ? approved : true)),
   })).filter((g) => g.items.length > 0);
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bell, Building2, FileSpreadsheet, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  Bell, Building2, FileSignature, FileSpreadsheet, FileText, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -14,9 +14,12 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/', label: 'Tableau de bord', icon: LayoutDashboard },
     { to: '/notifications', label: 'Notifications', icon: Bell },
     { to: '/mon-espace', label: 'Mon espace', icon: UserRound },
+    { to: '/mes-contrats', label: 'Mes contrats', icon: FileSignature, approvedOnly: true },
   ] },
   { label: 'Ressources humaines', items: [
     { to: '/rh/agents', label: 'Personnel', icon: Users, check: { any: ['rh.read'] } },
+    { to: '/rh/contrats', label: 'Contrats', icon: FileSignature, check: { any: ['rh.read', 'rh.contracts', 'rh.countersign'] } },
+    { to: '/rh/modele-contrat', label: 'Modèle de contrat', icon: FileText, check: { any: ['rh.contracts'] } },
   ] },
   { label: 'Finances publiques', items: [
     { to: '/entreprises', label: 'Entreprises', icon: Building2, check: { any: ['finance.read', 'companies.manage'] } },

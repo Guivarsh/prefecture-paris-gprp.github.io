@@ -93,3 +93,20 @@ export interface AgentHistory {
   id: number; agent_id: string; action: 'creation' | 'modification' | 'depart' | 'retour' | 'liaison_compte';
   changes: Record<string, unknown>; reason: string | null; actor_name: string | null; at: string;
 }
+
+export type ContractStatus = 'brouillon' | 'a_signer' | 'signe_agent' | 'signe' | 'annule';
+export interface Contract {
+  id: string; ref: string; legacy_id: string | null; agent_id: string; kind: 'contrat' | 'avenant' | 'renouvellement'; parent_id: string | null;
+  status: ContractStatus; requires_countersign: boolean; current_version: number; cancel_reason: string | null; signed_pdf_path: string | null;
+  created_at: string; updated_at: string;
+}
+export interface ContractVersion {
+  id: string; contract_id: string; version: number; data: Record<string, string | number | null>;
+  template: { fields: Record<string, string>; articles: { titre: string; texte: string }[] }; template_version: number;
+  content_hash: string; sent_at: string | null; revision_reason: string | null; pdf_path: string | null; pdf_status: string; created_at: string;
+}
+export interface ContractSignatureRow {
+  id: string; contract_id: string; version_id: string; role: 'agent' | 'prefecture'; discord_id: string; rp_name: string;
+  signer_quality: string | null; content_hash: string; signed_at: string; legacy: boolean;
+}
+export interface ContractTemplateVersion { id: string; version: number; fields: Record<string, string>; articles: { titre: string; texte: string }[]; reason: string; source: string; created_at: string }

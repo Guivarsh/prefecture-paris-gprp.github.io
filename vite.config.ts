@@ -7,7 +7,21 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   plugins: [react()],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  build: {
+    rollupOptions: {
+      output: {
+        // Le worker pdf.js est un module « .mjs » : publié en « .js » pour être
+        // servi avec un type MIME JavaScript par tout hébergeur statique.
+        assetFileNames: (info) => (info.names?.[0] ?? info.name ?? '').endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
+  resolve: {
+    alias: {
+      '@shared': fileURLToPath(new URL('./supabase/functions/_shared', import.meta.url)),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
