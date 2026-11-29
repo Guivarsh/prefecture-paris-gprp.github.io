@@ -46,14 +46,21 @@ export function AccountDetailPage() {
   const refs = useReferentials();
   const [action, setAction] = useState<Action | null>(null);
   const q = useQuery(async () => {
-    const [p, perms, catalogue, events] = await Promise.all([
+    const [p, perms, catalogue, events, gp, sp] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', id).single(),
       supabase.from('user_permissions').select('permission_code').eq('user_id', id),
       supabase.from('permissions').select('*').order('category').order('code'),
       supabase.from('access_events').select('*').eq('user_id', id).order('created_at', { ascending: false }),
+      supabase.from('grade_permissions').select('grade_id, permission_code'),
+      supabase.from('service_permissions').select('service_id, permission_code'),
     ]);
+    const profile = unwrap(p) as Profile;
+    const inherited = new Map<string, string[]>();
+    const add = (code: string, from: string) => inherited.set(code, [...(inherited.get(code) ?? []), from]);
+    for (const x of unwrap(gp) as { grade_id: string; permission_code: string }[]) if (x.grade_id === profile.grade_id) add(x.permission_code, 'grade');
+    for (const x of unwrap(sp) as { service_id: string; permission_code: string }[]) if (x.service_id === profile.service_id) add(x.permission_code, 'service');
     return {
-      profile: unwrap(p) as Profile,
+      profile, inherited,
       granted: new Set((unwrap(perms) as { permission_code: string }[]).map((x) => x.permission_code)),
       catalogue: unwrap(catalogue) as PermissionRow[],
       events: unwrap(events) as AccessEvent[],
@@ -72,8 +79,18 @@ export function AccountDetailPage() {
   return (
     <>
       <PageHeader title="Fiche compte" subtitle={<Link className="underline" to="/admin/comptes">← Retour aux comptes</Link>} />
-      <AsyncView state={q}>{({ profile, granted, catalogue, events }) => (
+      <AsyncView state={q}>{({ profile, granted, catalogue, events, inherited }) => (
         <div className="grid gap-6 lg:grid-cols-2">
+          {profile.requested_at && (
+            <div className="lg:col-span-2">
+              <Alert tone={profile.access_kind === 'entreprise' ? 'info' : 'success'} title={profile.access_kind === 'entreprise' ? 'Demande d’accès dirigeant d’entreprise' : 'Demande d’accès Préfecture'}>
+                <strong>{profile.first_name} {profile.last_name?.toUpperCase()}</strong>{profile.access_kind === 'entreprise' && <> — entreprise « {profile.company_name} »</>}
+                {' '}· {formatDateTime(profile.requested_at)}{profile.request_note && <> · « {profile.request_note} »</>}
+                <br />{profile.access_kind === 'entreprise'
+                  ? <>À traiter dans <Link className="underline" to="/entreprises">Entreprises</Link> (créer l’entreprise ou rattacher la personne) : aucune approbation Préfecture n’est nécessaire.</>
+                  : profile.status === 'pending' ? 'À l’approbation, la fiche RH est créée automatiquement : il ne restera qu’à attribuer un grade et un service ci-dessous.' : null}
+              </Alert>
+            </div>)}
           <Card title="Identité et statut" actions={!isSelf && ACTIONS[profile.status].map((a) => (
             <Button key={a.status} size="sm" variant={a.tone === 'danger' ? 'danger' : 'primary'} onClick={() => setAction(a)}>{a.label}</Button>))}>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -104,7 +121,7 @@ export function AccountDetailPage() {
                 <option value="">— Aucun —</option>
                 {refs.data?.services.filter((s) => s.active || s.id === form.service_id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </SelectField>
-              <p className="text-xs text-muted">Le grade et le service ne donnent aucune permission : celles-ci s’attribuent individuellement.</p>
+              <p className="text-xs text-muted">Le compte reçoit aussi les permissions attribuées à son grade et à son service (Administration → Matrice des permissions). Le grade et le service sont reportés sur la fiche RH.</p>
               <Button type="submit" loading={saving}>Enregistrer l’affectation</Button>
             </form>
           </Card>
@@ -112,7 +129,8 @@ export function AccountDetailPage() {
           <Card title="Permissions" className="lg:col-span-2">
             {profile.status !== 'approved' && <Alert tone="warning">Les permissions ne sont effectives et attribuables que pour un compte approuvé.</Alert>}
             {!canPerms && <Alert tone="info">La modification nécessite la permission « admin.permissions ».</Alert>}
-            <PermissionChecklist userId={id} catalogue={catalogue} granted={granted}
+            {inherited.size > 0 && <p className="mb-3 text-xs text-muted">Les permissions marquées « via grade » ou « via service » sont déjà données par l’affectation ; la case ne concerne que l’attribution individuelle.</p>}
+            <PermissionChecklist userId={id} catalogue={catalogue} granted={granted} inherited={inherited}
               disabled={!canPerms || profile.status !== 'approved'} onChanged={q.reload} />
           </Card>
 
@@ -145,8 +163,8 @@ export function AccountDetailPage() {
   );
 }
 
-function PermissionChecklist({ userId, catalogue, granted, disabled, onChanged }: {
-  userId: string; catalogue: PermissionRow[]; granted: Set<string>; disabled: boolean; onChanged: () => Promise<void>;
+function PermissionChecklist({ userId, catalogue, granted, inherited, disabled, onChanged }: {
+  userId: string; catalogue: PermissionRow[]; granted: Set<string>; inherited: Map<string, string[]>; disabled: boolean; onChanged: () => Promise<void>;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
@@ -166,7 +184,7 @@ function PermissionChecklist({ userId, catalogue, granted, disabled, onChanged }
                     await onChanged();
                   } catch (err) { toast('danger', errorMessage(err)); } finally { setBusy(null); }
                 }} />
-              <span>{p.label} {p.sensitive && <Badge tone="warning">sensible</Badge>}<br /><code className="text-xs text-muted">{p.code}</code></span>
+              <span>{p.label} {p.sensitive && <Badge tone="warning">sensible</Badge>}{inherited.get(p.code)?.map((from) => <Badge key={from} tone="info">via {from}</Badge>)}<br /><code className="text-xs text-muted">{p.code}</code></span>
             </label>
           ))}
         </fieldset>

@@ -33,6 +33,9 @@ export function AccountsPage() {
   const columns: Column<Profile>[] = [
     { key: 'name', header: 'Nom RP / Discord', value: (p) => `${p.rp_name ?? ''} ${p.discord_username ?? ''}`,
       render: (p) => <div><div className="font-medium">{p.rp_name ?? <span className="text-muted">Non renseigné</span>}</div><div className="text-xs text-muted">{p.discord_username}</div></div> },
+    { key: 'kind', header: 'Demande', value: (p) => p.access_kind ?? '', render: (p) => p.access_kind === 'entreprise'
+      ? <div><Badge tone="info">Entreprise</Badge><div className="text-xs text-muted">{p.company_name}</div></div>
+      : p.access_kind === 'prefecture' ? <Badge>Préfecture</Badge> : <span className="text-xs text-muted">Formulaire non rempli</span> },
     { key: 'discord', header: 'Identifiant Discord', value: (p) => p.discord_id, render: (p) => <span className="font-mono text-xs">{p.discord_id ?? '—'}</span> },
     { key: 'status', header: 'Statut', value: (p) => p.status, render: (p) => <Badge tone={STATUS_LABEL[p.status].tone}>{STATUS_LABEL[p.status].label}</Badge> },
     { key: 'grade', header: 'Grade', value: (p) => gradeName(p.grade_id), render: (p) => gradeName(p.grade_id) },

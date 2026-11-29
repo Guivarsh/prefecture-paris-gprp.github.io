@@ -14,6 +14,8 @@ export interface Profile {
   service_id: string | null;
   approved_at: string | null;
   created_at: string;
+  first_name?: string | null; last_name?: string | null; access_kind?: 'prefecture' | 'entreprise' | null;
+  company_name?: string | null; request_note?: string | null; requested_at?: string | null;
 }
 
 export interface Service { id: string; code: string; name: string; description: string | null; active: boolean; sort_order: number; removed_at?: string | null }

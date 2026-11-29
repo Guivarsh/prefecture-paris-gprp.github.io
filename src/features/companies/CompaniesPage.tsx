@@ -12,6 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SelectField, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
+import { formatDateTime } from '@/lib/format';
 import type { Company, CompanyLeader } from '@/types/db';
 
 interface Row extends Company { leader: CompanyLeader | null }
@@ -19,7 +20,7 @@ interface Row extends Company { leader: CompanyLeader | null }
 export function CompaniesPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<Partial<CompanyDraft> | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const q = useQuery(async () => {
     const [c, l] = await Promise.all([
@@ -39,7 +40,8 @@ export function CompaniesPage() {
   return (
     <>
       <PageHeader title="Entreprises" subtitle="Chaque entreprise est indépendante du compte Discord de son dirigeant."
-        actions={can({ all: ['companies.manage'] }) && <Button onClick={() => setCreating(true)}>Nouvelle entreprise</Button>} />
+        actions={can({ all: ['companies.manage'] }) && <Button onClick={() => setCreating({})}>Nouvelle entreprise</Button>} />
+      {can({ all: ['companies.manage'] }) && <AccessRequests companies={q.data ?? []} onCreate={setCreating} onDone={q.reload} />}
       <Card>
         <AsyncView state={q}>{(rows) => (
           <DataTable rows={rows.filter((r) => showInactive || r.active)} columns={columns} rowKey={(r) => r.id}
@@ -47,14 +49,58 @@ export function CompaniesPage() {
             toolbar={<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Afficher les inactives</label>} />
         )}</AsyncView>
       </Card>
-      {creating && <CreateCompany onClose={() => setCreating(false)} onCreated={(id) => navigate(`/entreprise/${id}`)} />}
+      {creating && <CreateCompany initial={creating} onClose={() => setCreating(null)} onCreated={(id) => navigate(`/entreprise/${id}`)} />}
     </>
   );
 }
 
-function CreateCompany({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+interface CompanyDraft { name: string; activity: string; discord: string; leader: string; mode: string; start: string }
+interface AccessRequest { profile_id: string; discord_id: string; discord_username: string | null; first_name: string; last_name: string;
+  company_name: string; request_note: string | null; requested_at: string }
+
+/** Demandes d'accès « dirigeant » : créer l'entreprise ou rattacher la personne à une entreprise existante. */
+function AccessRequests({ companies, onCreate, onDone }: { companies: Row[]; onCreate: (d: Partial<CompanyDraft>) => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const [v, setV] = useState({ name: '', activity: '', discord: '', leader: '', mode: 'auto', start: '' });
+  const q = useQuery(async () => unwrap(await supabase.rpc('company_access_requests')) as AccessRequest[], []);
+  const [attach, setAttach] = useState<AccessRequest | null>(null);
+  const [company, setCompany] = useState('');
+  if (!q.data?.length) return null;
+  const fullName = (r: AccessRequest) => `${r.first_name} ${r.last_name.toUpperCase()}`;
+  return (
+    <div className="mb-6">
+      <Card title={`Demandes d’accès dirigeant (${q.data.length})`} description="Personnes connectées avec Discord qui demandent l’accès à leur entreprise.">
+        <ul className="divide-y divide-border">{q.data.map((r) => (
+          <li key={r.profile_id} className="flex flex-wrap items-center gap-3 py-3">
+            <div className="min-w-[220px] flex-1">
+              <p className="font-medium">{r.company_name} — {fullName(r)}</p>
+              <p className="text-xs text-muted">Discord {r.discord_username ?? ''} <span className="font-mono">{r.discord_id}</span> · {formatDateTime(r.requested_at)}{r.request_note ? ` · « ${r.request_note} »` : ''}</p>
+            </div>
+            <Button size="sm" onClick={() => onCreate({ name: r.company_name, discord: r.discord_id, leader: fullName(r) })}>Créer l’entreprise</Button>
+            <Button size="sm" variant="secondary" onClick={() => { setAttach(r); setCompany(''); }}>Rattacher à une entreprise</Button>
+          </li>))}
+        </ul>
+      </Card>
+      {attach && <Modal open title={`Rattacher ${fullName(attach)}`} onClose={() => setAttach(null)} footer={<>
+        <Button variant="secondary" onClick={() => setAttach(null)}>Annuler</Button>
+        <Button disabled={!company} onClick={async () => {
+          try {
+            unwrap(await supabase.rpc('company_set_leader', { p_company: company, p_discord: attach.discord_id, p_rp_name: fullName(attach), p_reason: 'Demande d’accès dirigeant' }));
+            toast('success', 'Dirigeant enregistré : il accède maintenant à son entreprise'); setAttach(null); await q.reload(); await onDone();
+          } catch (e) { toast('danger', errorMessage(e)); }
+        }}>Désigner comme dirigeant</Button></>}>
+        <SelectField label="Entreprise" value={company} onChange={(e) => setCompany(e.target.value)}
+          hint="La personne devient le dirigeant actuel ; l’ancien dirigeant perd l’accès (historique conservé).">
+          <option value="">— Choisir —</option>
+          {companies.filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}{c.leader ? ` (actuel : ${c.leader.rp_name})` : ''}</option>)}
+        </SelectField>
+      </Modal>}
+    </div>
+  );
+}
+
+function CreateCompany({ initial, onClose, onCreated }: { initial: Partial<CompanyDraft>; onClose: () => void; onCreated: (id: string) => void }) {
+  const toast = useToast();
+  const [v, setV] = useState<CompanyDraft>({ name: '', activity: '', discord: '', leader: '', mode: 'auto', start: '', ...initial });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const discordOk = v.discord === '' || /^[0-9]{5,25}$/.test(v.discord);

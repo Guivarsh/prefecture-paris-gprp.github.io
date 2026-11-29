@@ -1,11 +1,17 @@
+import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Clock3, LogOut, RefreshCw, ShieldOff } from 'lucide-react';
+import { Building2, Clock3, LogOut, Pencil, RefreshCw, Send, ShieldCheck, ShieldOff } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { unwrap } from '@/lib/useQuery';
+import { errorMessage } from '@/lib/errors';
+import { TextArea, TextField } from '@/components/ui/Field';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Feedback';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { Avatar } from '@/components/ui/Avatar';
 import { Brand } from '@/components/layout/AppShell';
+import type { Profile } from '@/types/db';
 
 function Shell({ title, icon, tone, children }: { title: string; icon: React.ReactNode; tone: 'info' | 'danger'; children: React.ReactNode }) {
   const { signOut, profile, refresh } = useAuth();
@@ -33,20 +39,78 @@ function Shell({ title, icon, tone, children }: { title: string; icon: React.Rea
 }
 
 export function PendingPage() {
-  const { loading, session, profile, companies } = useAuth();
+  const { loading, session, profile, companies, refresh } = useAuth();
+  const [editing, setEditing] = useState(false);
   if (loading) return <FullPageSpinner />;
   if (!session) return <Navigate to="/connexion" replace />;
   if (profile && (profile.status !== 'pending' || companies.length > 0)) return <Navigate to="/" replace />;
+  if (profile && (!profile.requested_at || editing)) {
+    return (
+      <Shell title="Demande d’accès" icon={<Send />} tone="info">
+        <RequestForm initial={profile} onDone={async () => { setEditing(false); await refresh(); }} onCancel={profile.requested_at ? () => setEditing(false) : undefined} />
+      </Shell>
+    );
+  }
+  const company = profile?.access_kind === 'entreprise';
   return (
     <Shell title="Demande d’accès en attente" icon={<Clock3 />} tone="info">
+      <div className="rounded-lg border border-border p-3 text-sm">
+        <p className="font-medium">{profile?.first_name} {profile?.last_name?.toUpperCase()}</p>
+        <p className="text-muted">{company ? <>Accès dirigeant d’entreprise — {profile?.company_name}</> : 'Accès Préfecture'}</p>
+        <button type="button" className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline" onClick={() => setEditing(true)}><Pencil className="h-3 w-3" /> Modifier ma demande</button>
+      </div>
       <p className="text-sm text-muted">
-        Votre compte a bien été enregistré. Un membre de la Direction ou un administrateur habilité doit l’approuver et vous
-        attribuer un grade, un service et des permissions. Cette page se met à jour automatiquement dès l’approbation.
+        {company
+          ? 'Les Finances publiques vont rattacher votre compte à votre entreprise. Vous accéderez alors à ses informations, à vos déclarations et à votre imposition.'
+          : 'Un administrateur doit approuver votre demande ; votre fiche sera alors créée et un grade et un service vous seront attribués.'}
+        {' '}Cette page se met à jour dès l’approbation (bouton « Actualiser »).
       </p>
       {!profile?.discord_id && (
         <Alert tone="warning">Discord n’a pas transmis votre identifiant : votre compte ne pourra pas être approuvé.
           Reconnectez-vous en autorisant le partage de l’identité.</Alert>)}
     </Shell>
+  );
+}
+
+function RequestForm({ initial, onDone, onCancel }: { initial: Profile; onDone: () => Promise<void>; onCancel?: () => void }) {
+  const [v, setV] = useState({ first: initial.first_name ?? '', last: initial.last_name ?? '', kind: initial.access_kind ?? '', company: initial.company_name ?? '', note: initial.request_note ?? '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const valid = v.first.trim() && v.last.trim() && v.kind && (v.kind !== 'entreprise' || v.company.trim().length >= 2);
+  return (
+    <form className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault(); setBusy(true); setErr(null);
+      try {
+        unwrap(await supabase.rpc('request_access', { p_first_name: v.first, p_last_name: v.last, p_kind: v.kind,
+          p_company: v.kind === 'entreprise' ? v.company : null, p_note: v.note || null }));
+        await onDone();
+      } catch (ex) { setErr(errorMessage(ex)); } finally { setBusy(false); }
+    }}>
+      <p className="text-sm text-muted">Votre compte Discord est reconnu. Indiquez votre identité en jeu et le type d’accès demandé.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField label="Prénom" required autoComplete="given-name" value={v.first} onChange={(e) => setV({ ...v, first: e.target.value })} maxLength={80} />
+        <TextField label="Nom" required autoComplete="family-name" value={v.last} onChange={(e) => setV({ ...v, last: e.target.value })} maxLength={80} />
+      </div>
+      <fieldset>
+        <legend className="field-label">Accès demandé <span className="text-danger">*</span></legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([['prefecture', 'Préfecture', 'Agent ou personnel de la Préfecture', <ShieldCheck key="p" />], ['entreprise', 'Entreprise', 'Dirigeant d’une entreprise', <Building2 key="e" />]] as const).map(([k, label, hint, icon]) => (
+            <label key={k} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm [&_svg]:h-5 [&_svg]:w-5 ${v.kind === k ? 'border-primary bg-primary-soft' : 'border-border'}`}>
+              <input type="radio" name="kind" className="sr-only" checked={v.kind === k} onChange={() => setV({ ...v, kind: k })} />
+              <span className="text-primary">{icon}</span>
+              <span><span className="block font-medium">{label}</span><span className="text-xs text-muted">{hint}</span></span>
+            </label>))}
+        </div>
+      </fieldset>
+      {v.kind === 'entreprise' && <TextField label="Nom de l’entreprise" required value={v.company} onChange={(e) => setV({ ...v, company: e.target.value })} maxLength={120} />}
+      <TextArea label="Message (facultatif)" rows={2} maxLength={500} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })}
+        placeholder={v.kind === 'entreprise' ? 'Activité, numéro d’entreprise…' : 'Service souhaité, recruteur…'} />
+      {err && <Alert tone="danger">{err}</Alert>}
+      <div className="flex gap-2">
+        <Button type="submit" loading={busy} disabled={!valid}><Send /> {initial.requested_at ? 'Mettre à jour ma demande' : 'Envoyer ma demande'}</Button>
+        {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Annuler</Button>}
+      </div>
+    </form>
   );
 }
 

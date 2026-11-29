@@ -6,7 +6,7 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (16 migrations, RLS multi-comptes sur chaque module) | 369 assertions ✔ |
+| Tests SQL (17 migrations, RLS multi-comptes sur chaque module) | 388 assertions ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 28 contrôles ✔ |
 | Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 68 tests ✔ (dont remplissage réel de modèles Word / odt / PDF) |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | ✔ |
@@ -16,7 +16,7 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | § | Module | État |
 |---|---|---|
-| 4-5 | Comptes Discord, statuts, permissions granulaires, matrice | ✔ |
+| 4-5 | Comptes Discord, statuts, formulaire de demande d'accès (Préfecture / entreprise), permissions granulaires individuelles, par grade et par service, matrice | ✔ |
 | 6-7 | Tableau de bord selon les droits, espace personnel (fiche, contrats, bulletins, absences, décisions, photo) | ✔ |
 | 8 | RH : fiches historisées, absences et justificatifs, sanctions avec observations | ✔ |
 | 9 | Contrats : modèle versionné (15 champs), PDF, lecteur intégré, signature RP, contre-signature, avenants ; création depuis la liste du personnel (poste, paie, horaires 21H – 23H pré-remplis) ; **modèles fichiers Word / odt / PDF** avec correspondance des balises et valeurs par défaut | ✔ |
