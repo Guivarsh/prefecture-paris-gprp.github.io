@@ -248,17 +248,223 @@ try {
     }
   }
 
-  // 8. Éléments signalés (non mappés vers un module métier à ce stade) ------
+  // 8. Ressources humaines : agents, contrats, absences, sanctions ---------
+  const isoDay = (s) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null);
+  const validBirth = (s) => { const d = isoDay(s); return d && d >= '1900-01-01' && d <= new Date().toISOString().slice(0, 10) ? d : null; };
+  const frDate = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s ?? ''); return m ? validBirth(`${m[3]}-${m[2]}-${m[1]}`) : null; };
+  const splitName = (full) => {
+    const t = full.trim().split(/\s+/);
+    let i = t.length; while (i > 1 && t[i - 1] === t[i - 1].toUpperCase() && /\p{L}/u.test(t[i - 1])) i--;
+    return i < t.length ? { first: t.slice(0, i).join(' '), last: t.slice(i).join(' ') } : { first: t[0], last: t.slice(1).join(' ') || t[0] };
+  };
+  const phoneOk = (s) => (s && /^\+?[0-9 .-]{6,20}$/.test(s.trim()) ? s.trim() : null);
+  const mailOk = (s) => (s && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.trim()) ? s.trim().toLowerCase() : null);
+  const gradeId = new Map((await q('select id, name from public.grades')).rows.map((r) => [r.name, r.id]));
+  const normSvc = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const svcRows = (await q('select id, name from public.services')).rows;
+  const serviceId = (name) => (name ? svcRows.find((x) => normSvc(x.name) === normSvc(name))?.id ?? null : null);
+  const contractsByFid = new Map();
+  for (const c of Object.values(C.contratsTravail ?? {})) {
+    if (!contractsByFid.has(c.fid) || contractsByFid.get(c.fid).at < c.at) contractsByFid.set(c.fid, c);
+  }
+  const agentId = new Map();
+  for (const [fid, f] of Object.entries(C.fonctionnaires ?? {})) {
+    if (!/^[0-9]{5,25}$/.test(f.discordId ?? '')) { report.unmapped.push({ collection: 'fonctionnaires', id: fid, nom: f.nom, raison: 'Identifiant Discord manquant', conserve: 'legacy_records' }); continue; }
+    const c = contractsByFid.get(fid) ?? {};
+    const n = splitName(f.nom);
+    if (c.naissance && !validBirth(c.naissance)) warn('date_naissance_invalide', { agent: f.nom, valeur: c.naissance, action: 'Non reprise : à corriger sur la fiche' });
+    const r = await q(`insert into public.agents(legacy_id, discord_id, last_name, first_name, birth_date, phone, address, email, grade_id, service_id, position,
+        arrival_date, start_date, departure_date, departure_reason, notes, created_at)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) on conflict do nothing returning id`,
+      [fid, f.discordId, n.last, n.first, validBirth(c.naissance), phoneOk(c.telephone), c.adresse?.trim() || null, mailOk(c.email), gradeId.get(f.grade) ?? null,
+        serviceId(c.service), c.poste ?? null, isoDay(f.at), isoDay(c.priseFonctions), f.actif === false ? isoDay(f.retireLe ?? f.modifieLe) : null,
+        f.actif === false ? 'Fonctionnaire retiré (ancienne application)' : null,
+        [f.note, f.essai?.statut ? `Période d'essai : ${f.essai.statut} (${f.essai.par ?? ''})` : null].filter(Boolean).join('\n') || null, f.at]);
+    count('agents', r.rowCount === 1);
+    const id = r.rowCount === 1 ? r.rows[0].id
+      : (await q('update public.agents set legacy_id = coalesce(legacy_id, $1) where legacy_id = $1 or discord_id = $2 returning id', [fid, f.discordId])).rows[0]?.id;
+    if (id) agentId.set(fid, id);
+    if (r.rowCount === 1) {
+      await q(`insert into public.agent_history(agent_id, action, changes, reason, actor_name, at) values ($1, 'creation', $2, 'Import de la sauvegarde', $3, $4)`,
+        [id, json({ nom: f.nom, grade: f.grade }), f.byNom ?? null, f.at]);
+      warn('nom_decoupe', { origine: f.nom, prenom: n.first, nom: n.last, action: 'Vérifier le découpage prénom / nom sur la fiche' });
+    }
+  }
+  // Liaison avec les comptes existants
+  for (const id of agentId.values()) await q('select private.link_agent($1)', [id]);
+
+  const tpl1 = (await q('select articles from public.contract_template_versions where version = 1')).rows[0]?.articles ?? [];
+  const keep = ['nom', 'type', 'poste', 'service', 'superieur', 'taux', 'heures', 'essai', 'horaires', 'priseFonctions', 'fin', 'adresse', 'naissance', 'discordId', 'email', 'telephone', 'byNom'];
+  for (const [cid, c] of Object.entries(C.contratsTravail ?? {})) {
+    const aid = agentId.get(c.fid);
+    if (!aid) { report.unmapped.push({ collection: 'contratsTravail', id: cid, raison: 'Agent non importé', conserve: 'legacy_records' }); continue; }
+    const status = c.statut === 'signe' ? 'signe' : c.statut === 'a_signer' ? 'a_signer' : 'brouillon';
+    const r = await q(`insert into public.contracts(ref, legacy_id, agent_id, kind, status, requires_countersign, current_version, created_at)
+      values ($1, $2, $3, 'contrat', $4, true, 1, $5) on conflict do nothing returning id`, [c.ref, cid, aid, status, c.at]);
+    count('contracts', r.rowCount === 1);
+    if (r.rowCount !== 1) continue;
+    const data = Object.fromEntries(keep.filter((k) => c[k] !== undefined && c[k] !== '').map((k) => [k, c[k]]));
+    const template = { fields: c.modele ?? {}, articles: tpl1 };
+    const v = await q(`insert into public.contract_versions(contract_id, version, data, template, template_version, content_hash, sent_at, created_at)
+      values ($1, 1, $2, $3, 1, private.contract_hash($2, $3), $4, $4) returning id, content_hash`, [r.rows[0].id, json(data), json(template), c.at]);
+    if (c.salarieSigneLe) {
+      await q(`insert into public.contract_signatures(contract_id, version_id, role, discord_id, rp_name, signer_quality, content_hash, signed_at, legacy)
+        values ($1, $2, 'agent', $3, $4, $5, $6, $7, true)`, [r.rows[0].id, v.rows[0].id, c.discordId, c.signatureNom ?? c.nom,
+        c.signeParAgent ? 'Agent (signé depuis son espace)' : `Agent (enregistré par ${c.signeEnregistrePar ?? 'les RH'})`, v.rows[0].content_hash,
+        c.signeA ?? `${isoDay(c.salarieSigneLe)}T12:00:00Z`]);
+    }
+    if (status === 'signe' && c.signeLe) {
+      await q(`insert into public.contract_signatures(contract_id, version_id, role, discord_id, rp_name, signer_quality, content_hash, signed_at, legacy)
+        values ($1, $2, 'prefecture', '000000000000000000', $3, 'Pour la Préfecture (signature importée)', $4, $5, true)`,
+        [r.rows[0].id, v.rows[0].id, c.modele?.byNom ?? c.byNom ?? 'Préfecture', v.rows[0].content_hash, `${isoDay(c.signeLe)}T12:00:00Z`]);
+    }
+  }
+  warn('signatures_prefecture_importees', { action: 'Signatures Préfecture de l\'ancienne application sans identifiant Discord : enregistrées avec l\'identifiant 000000000000000000 et marquées « importée »' });
+
+  for (const [aid0, a] of Object.entries(C.absences ?? {})) {
+    const aid = agentId.get(a.fid); if (!aid) continue;
+    const status = a.statut === 'annulee' ? 'annulee' : a.statut === 'prise_en_compte' ? 'validee' : 'declaree';
+    const r = await q(`insert into public.hr_absences(legacy_id, agent_id, starts_on, ends_on, reason, origin, status, created_by_name, created_at, decided_by_name, decided_at, decision_note)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) on conflict do nothing`,
+      [aid0, aid, a.du, a.au < a.du ? a.du : a.au, a.motif, a.sanction ? 'sanction' : a.par === 'equipe' ? 'rh' : 'agent', status, a.auteur ?? null, a.at,
+        a.annuleePar ?? a.priseEnComptePar ?? null, a.annuleeLe ?? a.priseEnCompteLe ?? null, a.annuleePar ? 'Annulée (ancienne application)' : null]);
+    count('hr_absences', r.rowCount === 1);
+  }
+  for (const [sid, s0] of Object.entries(C.sanctions ?? {})) {
+    const aid = agentId.get(s0.fid); if (!aid) continue;
+    const kinds = ['avertissement', 'blame', 'exclusion', 'retrogradation', 'licenciement'];
+    const r = await q(`insert into public.hr_sanctions(ref, legacy_id, agent_id, kind, facts_on, reason, starts_on, ends_on, amount, status, agent_observations, decided_by_name, created_at, legacy)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) on conflict do nothing returning id`,
+      [s0.ref, sid, aid, kinds.includes(s0.type) ? s0.type : 'autre', isoDay(s0.faits), s0.motif, isoDay(s0.du), isoDay(s0.au), s0.montant ?? null,
+        s0.statut === 'annulee' ? 'annulee' : s0.statut === 'levee' ? 'terminee' : 'notifiee', s0.observations || null, s0.byNom, s0.at, json(s0)]);
+    count('hr_sanctions', r.rowCount === 1);
+    if (r.rowCount === 1 && s0.finLe) await q(`insert into public.hr_sanction_events(sanction_id, action, to_status, note, actor_name, at) values ($1, 'decision', $2, $3, $4, $5)`,
+      [r.rows[0].id, s0.statut === 'annulee' ? 'annulee' : 'terminee', s0.finMotif || 'Clôture (ancienne application)', s0.finPar ?? null, s0.finLe]);
+  }
+
+  // 9. Heures et bulletins de paie (instantanés des paies versées) ---------
+  const agentInfo = new Map((await q(`select a.id, a.matricule, a.discord_id, g.name as grade, s.name as service, a.first_name || ' ' || upper(a.last_name) as nom
+    from public.agents a left join public.grades g on g.id = a.grade_id left join public.services s on s.id = a.service_id`)).rows.map((r) => [r.id, r]));
+  for (const [week, p] of Object.entries(C.payes ?? {})) {
+    for (const [fid, h] of Object.entries(p.saisie ?? {})) {
+      const aid = agentId.get(fid); if (!aid || h.heures == null) continue;
+      const r = await q(`insert into public.pay_hours(agent_id, period, hours, note, entered_by_name, updated_at) values ($1,$2,$3,$4,$5,$6) on conflict do nothing`,
+        [aid, week, Math.min(h.heures, 168), h.note || null, h.parNom ?? null, h.le ?? p.at]);
+      count('pay_hours', r.rowCount === 1);
+    }
+    const monday = (await q('select private.period_monday($1) as d', [week])).rows[0].d;
+    for (const l of p.lignes ?? []) {
+      const aid = agentId.get(l.fid); if (!aid) continue;
+      const info = agentInfo.get(aid);
+      const retenue = l.retenue ?? 0;
+      const snapshot = { heures: l.heures, heuresPayees: l.heuresPayees ?? l.heures, plafondHeures: p.bareme?.plafondHeures ?? null, taux: l.taux,
+        tauxSource: `grade ${l.grade} (ancienne application)`, salaire: l.salaire ?? l.brut, prime: l.prime ?? 0, primeNom: l.primeNom ?? '', bonus: 0, bonusMotif: null,
+        retenueMotif: null, retenues: retenue > 0 ? [{ nom: 'Retenue', montant: retenue }] : [], totalRetenues: retenue, brut: l.brut, plafonne: !!l.plafonne,
+        payeMax: p.bareme?.payeMax ?? null, regles: null, coefBudgetaire: p.coef, verse: l.verse, designation: l.designation ?? null,
+        agent: { nom: info.nom, matricule: info.matricule, discordId: info.discord_id, grade: l.grade ?? info.grade, service: info.service },
+        periode: week, debut: monday, fin: new Date(new Date(monday).getTime() + 6 * 86400000).toISOString().slice(0, 10) };
+      const ref = `BP-${createHash('sha1').update(`${week}:${l.fid}`).digest('hex').slice(0, 6).toUpperCase()}`;
+      const r = await q(`insert into public.payslips(ref, legacy_id, agent_id, period, status, amount, snapshot, validated_by_name, validated_at, paid_by_name, paid_at, pdf_status, created_at)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending',$9) on conflict do nothing`,
+        [ref, `${week}:${l.fid}`, aid, week, p.statut === 'versee' ? 'paye' : 'valide', l.verse ?? l.brut, json(snapshot), p.verseeParNom ?? null, p.at,
+          p.statut === 'versee' ? p.verseeParNom ?? null : null, p.statut === 'versee' ? p.verseeLe ?? p.at : null]);
+      count('payslips', r.rowCount === 1);
+    }
+    if (p.coef !== 1) warn('coefficient_budgetaire', { semaine: week, coef: p.coef, action: 'Montants versés conservés tels quels (coefficient budgétaire de l\'ancienne application, non repris comme règle)' });
+  }
+
+  // 10. Disponibilités ---------------------------------------------------------
+  for (const [k, dsp] of Object.entries(C.rh ?? {})) {
+    if (!k.startsWith('dispo-')) continue;
+    const aid = agentId.get(dsp.fid); if (!aid) continue;
+    const r = await q(`insert into public.availability_settings(agent_id, accepting, slot_minutes, note, legacy_id) values ($1, true, 30, $2, $3) on conflict do nothing`, [aid, dsp.note || null, k]);
+    count('availability_settings', r.rowCount === 1);
+    if (r.rowCount === 1) for (const h of dsp.hebdo ?? []) {
+      if (h.de && h.a && h.de !== h.a) await q('insert into public.availability_slots(agent_id, weekday, start_time, end_time) values ($1,$2,$3,$4)', [aid, h.j, h.de, h.a]);
+    }
+  }
+
+  // 11. Sécurité : visiteurs attendus, registre et objets, signalements, rapports
+  for (const [eid, e] of Object.entries(C.securiteAttendus ?? {})) {
+    const r = await q(`insert into public.expected_visitors(legacy_id, visitor_last_name, expected_at, host_name, authorized_reason, status, updated_at)
+      values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing`, [eid, e.nom, e.date, e.hote, e.objet, ['attendu', 'arrive', 'absent', 'annule'].includes(e.statut) ? e.statut : 'attendu', e.modifieLe ?? e.at]);
+    count('expected_visitors', r.rowCount === 1);
+  }
+  for (const [eid, e] of Object.entries(C.securiteEntrees ?? {})) {
+    const n = splitName(e.nom);
+    const vr = await q(`insert into public.visitors(ref, legacy_id, last_name, first_name, birth_date, quality, created_at) values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing returning id`,
+      [`VIS-${eid.slice(-6).toUpperCase()}`, eid, n.last, n.first, frDate(e.naissance), e.qualite || null, e.at]);
+    count('visitors', vr.rowCount === 1);
+    if (vr.rowCount !== 1) continue;
+    const vis = await q(`insert into public.visits(ref, legacy_id, visitor_id, kind, status, last_name, first_name, birth_date, quality, reason, arrived_at, registered_by_name, notes,
+        departed_at, departed_by_name, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$11) returning id`,
+      [`ENT-${eid.slice(-6).toUpperCase()}`, eid, vr.rows[0].id, e.motif === 'rdv' ? 'rendez_vous' : 'spontane', e.sortie ? 'sorti' : 'present', n.last, n.first,
+        frDate(e.naissance), e.qualite || null, [e.visite, e.precision].filter(Boolean).join(' — ') || e.motif, e.arrivee, e.agent ?? null,
+        [e.note, e.piece ? `Pièce : ${e.piece}${e.pieceVue ? ' (vue)' : ''}` : null, e.numero ? `Numéro : ${e.numero}` : null].filter(Boolean).join('\n') || null,
+        e.sortie || null, e.sortiePar ?? null]);
+    count('visits', true);
+    for (const [i, it] of (e.consigne ?? []).entries()) {
+      await q(`insert into public.visit_items(visit_id, receipt, item_type, description, quantity, status, deposited_at, deposited_by_name, returned_at, returned_by_name)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [vis.rows[0].id, `CSG-${eid.slice(-5).toUpperCase()}${i + 1}`, it.type || 'Objet', it.desc || 'Non décrit', Math.max(1, it.n ?? 1),
+        e.consigneRendue ? 'restitue' : 'consigne', e.arrivee, e.agent ?? null, e.consigneRendue?.at ?? null, e.consigneRendue?.par ?? null]);
+      count('visit_items', true);
+    }
+  }
+  for (const [sid, s0] of Object.entries(C.securiteSignalements ?? {})) {
+    const n = splitName(s0.nom);
+    const expired = s0.jusquau && s0.jusquau < new Date().toISOString().slice(0, 10);
+    const r = await q(`insert into public.watchlist_entries(ref, legacy_id, last_name, first_name, birth_date, level, reason, instructions, status, valid_until, created_by_name, created_at, validated_at, closed_at, close_reason)
+      values ($1,$2,$3,$4,$5,'actif',$6,$7,$8,$9,$10,$11,$11,$12,$13) on conflict do nothing`,
+      [`SIG-${sid.slice(-6).toUpperCase()}`, sid, n.last, n.first, frDate(s0.naissance), s0.consigne || s0.motif, s0.consigne || null,
+        !s0.actif ? 'leve' : expired ? 'expire' : 'actif', isoDay(s0.jusquau), s0.agent ?? null, s0.at, !s0.actif || expired ? s0.modifieLe ?? s0.at : null,
+        !s0.actif ? 'Levé (ancienne application)' : expired ? 'Date de fin atteinte' : null]);
+    count('watchlist_entries', r.rowCount === 1);
+  }
+  for (const [rid, r0] of Object.entries(C.securiteRapports ?? {})) {
+    const r = await q(`insert into public.security_incidents(ref, legacy_id, kind, title, description, status, resolution, created_by_name, created_at, closed_at)
+      values ($1,$2,$3,$4,$5,'clos',$6,$7,$8,$9) on conflict do nothing`,
+      [`INC-${rid.slice(-6).toUpperCase()}`, rid, r0.type === 'incident' ? 'comportement' : 'autre', `${r0.titre} (${r0.type})`,
+        [r0.recit, r0.personnes ? `Personnes : ${r0.personnes}` : null, r0.lieu ? `Lieu : ${r0.lieu}` : null].filter(Boolean).join('\n') || r0.titre,
+        `Rapport lu par ${r0.luPar ?? '—'} (import)`, r0.agent ?? null, r0.date ?? r0.at, r0.luLe ?? null]);
+    count('security_incidents', r.rowCount === 1);
+  }
+
+  // 12. Notes de service et arrêtés → bibliothèque (texte conservé en description)
+  for (const [nid, n0] of Object.entries(C.notesService ?? {})) {
+    const r = await q(`insert into public.documents(ref, legacy_id, title, category, description, visibility, status, pinned, created_by_name, created_at, archived_at, archive_reason)
+      values ($1,$2,$3,'note_service',$4,'tous',$5,$6,$7,$8,$9,$10) on conflict do nothing`,
+      [`DOC-${nid.slice(-6).toUpperCase()}`, nid, n0.titre, n0.texte, n0.retiree ? 'archive' : 'actif', !!n0.epinglee, n0.auteur ?? null, n0.at, n0.retireeLe ?? null, n0.retiree ? 'Retirée (ancienne application)' : null]);
+    count('documents', r.rowCount === 1);
+  }
+  for (const [aid0, a0] of Object.entries(C.arretes ?? {})) {
+    const body = [a0.objet, ...(a0.visas ?? []).map((v) => `Vu ${typeof v === 'string' ? v : JSON.stringify(v)}`), ...(a0.considerants ?? []).map((v) => `Considérant ${typeof v === 'string' ? v : JSON.stringify(v)}`),
+      ...(a0.articles ?? []).map((v, i) => `Article ${i + 1} : ${typeof v === 'string' ? v : v.texte ?? JSON.stringify(v)}`)].join('\n');
+    const r = await q(`insert into public.documents(ref, legacy_id, title, category, description, visibility, status, created_by_name, created_at)
+      values ($1,$2,$3,'arrete',$4,'tous','actif',$5,$6) on conflict do nothing`,
+      [`DOC-${aid0.slice(-6).toUpperCase()}`, aid0, `Arrêté n°${a0.numero}/${a0.annee} — ${a0.objet}`.slice(0, 200), body, a0.byNom ?? null, a0.createdAt ?? a0.publieLe]);
+    count('documents', r.rowCount === 1);
+  }
+
+  // 13. Éléments signalés (non mappés vers un module métier) ------------------
   const photos = Object.entries(C).flatMap(([col, docs]) => Object.values(docs).flatMap((d) => (d?.photos ?? []).map(() => col)));
   if (photos.length) warn('photos_absentes', { nombre: photos.length, action: 'Fichiers non inclus dans la sauvegarde ; seules les métadonnées sont conservées' });
   const actors = new Set(Object.values(C).flatMap((docs) => Object.values(docs).flatMap((d) => [d?.by, d?.saisiPar]).filter((x) => /^[0-9a-f-]{36}$/.test(x ?? ''))));
   warn('auteurs_ancienne_application', { identifiants: [...actors], action: 'Comptes de l\'ancienne application sans identifiant Discord : conservés en texte, non convertis en comptes' });
-  const pendingModules = ['fonctionnaires', 'contratsTravail', 'pointages', 'payes', 'rappels', 'absences', 'sanctions', 'messagesAgents', 'agenda', 'creneaux',
-    'securiteEntrees', 'securiteControles', 'securiteSignalements', 'securiteAttendus', 'securiteRapports', 'notesService', 'arretes', 'messagesEntreprises',
-    'relances', 'controles', 'convocations', 'transmissions', 'alertes', 'depots', 'echeanciers', 'attestations', 'clotures'];
+  const notImported = {
+    pointages: 'Pointages bruts : les heures retenues sont celles des paies (saisie hebdomadaire) importées',
+    rappels: 'Rappels et régularisations de paie : montants inclus dans les paies importées',
+    messagesAgents: 'Échanges équipe ↔ agent de l\'ancienne application (format sans conversation)',
+    messagesEntreprises: 'Échanges avec les entreprises (diffusions) de l\'ancienne application',
+    agenda: 'Événements internes (réunions, participants) : pas d\'équivalent « rendez-vous visiteur »',
+    creneaux: 'Créneaux de permanence publics de l\'ancienne application',
+    securiteControles: 'Contrôles d\'identité : pas de module dédié dans le cahier des charges',
+    relances: 'Relances fiscales historiques', controles: 'Contrôles fiscaux historiques', convocations: 'Convocations historiques',
+    transmissions: 'Transmissions au parquet', alertes: 'Alertes fiscales', depots: 'Accusés de dépôt', echeanciers: 'Échéanciers',
+    attestations: 'Attestations', clotures: 'Clôtures',
+  };
   const outOfScope = ['releves', 'prets', 'vehicules', 'contrats', 'conventions', 'catalogue', 'demandes', 'arbitrages', 'soldesTresor', 'caisses'];
-  for (const col of pendingModules) if (Object.keys(C[col] ?? {}).length)
-    report.unmapped.push({ collection: col, nombre: Object.keys(C[col]).length, raison: 'Module en cours de développement : import dédié à venir', conserve: 'legacy_records' });
+  for (const [col, why] of Object.entries(notImported)) if (Object.keys(C[col] ?? {}).length)
+    report.unmapped.push({ collection: col, nombre: Object.keys(C[col]).length, raison: why, conserve: 'legacy_records (consultable, permission admin.legacy)' });
   for (const col of outOfScope) if (Object.keys(C[col] ?? {}).length)
     report.unmapped.push({ collection: col, nombre: Object.keys(C[col]).length, raison: 'Hors périmètre du cahier des charges : validation requise', conserve: 'legacy_records' });
 

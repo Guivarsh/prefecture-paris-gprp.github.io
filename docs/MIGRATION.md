@@ -37,6 +37,16 @@ commitée (`.gitignore`).
 | `declarations` | `tax_declarations` (+ fenêtres d'exonération reconstituées) |
 | `decisions` validées/payées | `tax_assessments` (+ `company_payments`) ; rejetées → statut de la déclaration |
 | `penalites` | `company_penalties` (+ paiements) |
+| `fonctionnaires` | `agents` (nom découpé prénom/NOM, à vérifier ; coordonnées du dernier contrat ; retirés → anciens agents) |
+| `contratsTravail` | `contracts` + `contract_versions` (référence CT- et modèle d'origine) + `contract_signatures` (importées) |
+| `absences`, `sanctions` | `hr_absences`, `hr_sanctions` (+ historique) |
+| `payes` | `pay_hours` (saisie hebdomadaire) + `payslips` (instantanés : montants versés à l'identique) |
+| `rh.dispo-*` | `availability_settings` + `availability_slots` |
+| `securiteAttendus` | `expected_visitors` |
+| `securiteEntrees` | `visitors` (une fiche par entrée : aucune fusion automatique) + `visits` + `visit_items` |
+| `securiteSignalements` | `watchlist_entries` (expirés selon leur date de fin) |
+| `securiteRapports` | `security_incidents` (clos, rapports lus) |
+| `notesService`, `arretes` | `documents` (texte en description) |
 | toutes les collections | `legacy_records` |
 
 ## Résultat sur la sauvegarde du 25/11/2026 (testé localement)
@@ -53,5 +63,11 @@ près à la sauvegarde.
 - Semaines « dispensées » (`semainesPassees`, 7 entreprises) : conservées dans `companies.legacy`.
 - Photos des registres de sécurité : fichiers absents de la sauvegarde (métadonnées seules).
 - Auteurs de l'ancienne application (UUID sans identifiant Discord) : conservés en texte.
-- Collections RH, paie, sécurité, agenda, messagerie : conservées brutes, import dédié avec leurs modules.
+- Découpage prénom / NOM des 29 agents et des visiteurs : heuristique (mots en majuscules = nom), à vérifier.
+- Une date de naissance invalide (« 0199-08-08 ») n'est pas reprise : à corriger sur la fiche.
+- Signatures « Préfecture » des anciens contrats : sans identifiant Discord, marquées « importée ».
+- Paie S45 : coefficient budgétaire 0,81 de l'ancienne application ; montants versés repris tels quels.
+- Non importés en tables (conservés bruts) : pointages bruts (les heures retenues sont celles des paies),
+  rappels de paie, messages de l'ancienne application, agenda interne, créneaux de permanence, contrôles
+  d'identité, relances / contrôles / convocations / transmissions fiscales historiques.
 - Trésorerie, prêts, véhicules, catalogue, achats : hors cahier des charges, conservées brutes ; validation requise.

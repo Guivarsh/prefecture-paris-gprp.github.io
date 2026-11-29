@@ -78,6 +78,7 @@ openssl rand -hex 32                                  # → CRON_SECRET
 npx supabase secrets set DISCORD_BOT_TOKEN=<token> CRON_SECRET=<valeur>
 npx supabase functions deploy discord-dispatch --no-verify-jwt
 npx supabase functions deploy generate-assessment-pdf --no-verify-jwt
+npx supabase functions deploy generate-hr-pdf --no-verify-jwt
 ```
 
 `--no-verify-jwt` : ces fonctions ne sont pas appelées par les navigateurs ; elles exigent l'en-tête
@@ -100,7 +101,13 @@ select cron.schedule('assessment-pdf', '*/2 * * * *', $$
     headers := jsonb_build_object('Authorization', 'Bearer ' ||
       (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')))
 $$);
+select cron.schedule('hr-pdf', '*/2 * * * *', $$
+  select net.http_post(url := 'https://<ref>.supabase.co/functions/v1/generate-hr-pdf',
+    headers := jsonb_build_object('Authorization', 'Bearer ' ||
+      (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')))
+$$);
 select cron.schedule('fiscal-tick', '*/15 * * * *', $$ select public.fiscal_tick() $$);
+select cron.schedule('watchlist-expire', '7 * * * *', $$ select public.watchlist_expire() $$);
 ```
 
 Une panne Discord ou une erreur PDF ne bloque jamais les traitements : les éléments restent en file et sont

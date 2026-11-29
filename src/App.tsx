@@ -21,6 +21,20 @@ import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage
 import { AgentsPage } from '@/features/rh/AgentsPage';
 import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
 import { MySpacePage } from '@/features/profile/MySpacePage';
+import { ContractsPage } from '@/features/contracts/ContractsPage';
+import { ContractDetailPage } from '@/features/contracts/ContractDetailPage';
+import { ContractTemplatePage } from '@/features/contracts/ContractTemplatePage';
+import { PayrollPage } from '@/features/payroll/PayrollPage';
+import { PayRulesPage } from '@/features/payroll/PayRulesPage';
+import { MyPayslipsPage } from '@/features/payroll/MyPayslipsPage';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
+import { AvailabilityPage } from '@/features/calendar/AvailabilityPage';
+import { RegistryPage } from '@/features/security/RegistryPage';
+import { WatchlistPage } from '@/features/security/WatchlistPage';
+import { IncidentsPage } from '@/features/security/IncidentsPage';
+import { VisitorPage } from '@/features/security/VisitorPage';
+import { MessagingPage } from '@/features/messaging/MessagingPage';
+import { DocumentsPage } from '@/features/documents/DocumentsPage';
 
 export function AppRoutes() {
   return (
@@ -37,6 +51,47 @@ export function AppRoutes() {
           {/* Mon espace : tout compte connecté non bloqué (photo de profil comprise). */}
           <Route path="mon-espace" element={<MySpacePage />} />
           <Route path="ma-fiche" element={<Navigate to="/mon-espace" replace />} />
+          <Route element={<RequirePermission />}>
+            <Route path="mes-contrats" element={<ContractsPage mine />} />
+            <Route path="mes-contrats/:id" element={<ContractDetailPage mine />} />
+            <Route path="mes-bulletins" element={<MyPayslipsPage />} />
+            <Route path="disponibilites" element={<AvailabilityPage />} />
+            <Route path="messagerie" element={<MessagingPage />} />
+            <Route path="messagerie/:id" element={<MessagingPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['documents.read', 'documents.write'] }} />}>
+            <Route path="documents" element={<DocumentsPage />} />
+          </Route>
+          {/* Calendrier : vue complète avec calendar.read/write ; sinon la base ne renvoie que les rendez-vous de l'agent. */}
+          <Route element={<RequirePermission />}>
+            <Route path="calendrier" element={<CalendarPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.visitors'] }} />}>
+            <Route path="securite/registre" element={<RegistryPage />} />
+            <Route path="securite/attendus" element={<RegistryPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.visitors', 'security.watchlist'] }} />}>
+            <Route path="securite/visiteurs/:id" element={<VisitorPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.watchlist', 'security.watchlist_write'] }} />}>
+            <Route path="securite/signalements" element={<WatchlistPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['security.visitors', 'security.items'] }} />}>
+            <Route path="securite/incidents" element={<IncidentsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['paie.hours', 'paie.read', 'paie.validate', 'paie.pay'] }} />}>
+            <Route path="paie" element={<PayrollPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['paie.rules', 'paie.read'] }} />}>
+            <Route path="paie/regles" element={<PayRulesPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.read', 'rh.contracts', 'rh.countersign'] }} />}>
+            <Route path="rh/contrats" element={<ContractsPage />} />
+            <Route path="rh/contrats/:id" element={<ContractDetailPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.contracts'] }} />}>
+            <Route path="rh/modele-contrat" element={<ContractTemplatePage />} />
+          </Route>
           <Route element={<RequirePermission check={{ any: ['rh.read'] }} />}>
             <Route path="rh/agents" element={<AgentsPage />} />
             <Route path="rh/agents/:id" element={<AgentDetailPage />} />
