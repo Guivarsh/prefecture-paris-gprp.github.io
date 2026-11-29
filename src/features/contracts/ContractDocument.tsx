@@ -1,23 +1,40 @@
 import { useEffect, useState } from 'react';
 import { buildContractPdf, type ContractDoc } from '@shared/contract.ts';
+import { buildContractFile, type FilledFile } from '@shared/contractFile.ts';
+import { supabase } from '@/lib/supabase';
 import { PdfViewer } from '@/components/ui/PdfViewer';
+import { OfficeViewer } from '@/components/ui/OfficeViewer';
 import { Spinner } from '@/components/ui/Spinner';
 import { Alert } from '@/components/ui/Feedback';
 import type { Contract, ContractSignatureRow, ContractVersion } from '@/types/db';
 
-/** Affiche le PDF de la version exacte d'un contrat (généré à partir de
- *  l'instantané figé : même rendu que l'archive serveur). */
+/** Télécharge le fichier modèle figé dans la version (Word, odt ou PDF). */
+export async function loadTemplateFile(path: string): Promise<Uint8Array> {
+  const { data, error } = await supabase.storage.from('contract-templates').download(path);
+  if (error || !data) throw new Error(`Modèle de contrat inaccessible : ${error?.message ?? path}`);
+  return new Uint8Array(await data.arrayBuffer());
+}
+
+/** Affiche la version exacte d'un contrat, produite à partir de l'instantané
+ *  figé (même rendu que l'archive serveur) : PDF intégré, ou document Word /
+ *  odt rempli à partir du modèle fichier. */
 export function ContractDocument({ contract, version, signatures }: { contract: Contract; version: ContractVersion; signatures: ContractSignatureRow[] }) {
-  const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  const [out, setOut] = useState<FilledFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let off = false;
+    setOut(null); setError(null);
     const doc: ContractDoc = { ref: contract.ref, kind: contract.kind, version: version.version, status: contract.status, data: version.data,
       template: version.template, content_hash: version.content_hash, signatures: signatures.filter((s) => s.version_id === version.id) };
-    buildContractPdf(doc).then((b) => { if (!off) setBytes(b); }).catch((e: Error) => !off && setError(e.message));
+    const file = version.template.file;
+    const job: Promise<FilledFile> = file
+      ? loadTemplateFile(file.path).then((tpl) => buildContractFile(doc, tpl))
+      : buildContractPdf(doc).then((bytes) => ({ bytes, format: 'pdf' as const, mime: 'application/pdf', fileName: `${contract.ref}-v${version.version}.pdf` }));
+    job.then((r) => { if (!off) setOut(r); }).catch((e: Error) => !off && setError(e.message));
     return () => { off = true; };
   }, [contract, version, signatures]);
   if (error) return <Alert tone="danger">Génération du document impossible : {error}</Alert>;
-  if (!bytes) return <Spinner label="Préparation du document…" />;
-  return <PdfViewer bytes={bytes} fileName={`${contract.ref}-v${version.version}.pdf`} />;
+  if (!out) return <Spinner label="Préparation du document…" />;
+  if (out.format === 'pdf') return <PdfViewer bytes={out.bytes} fileName={out.fileName} />;
+  return <OfficeViewer bytes={out.bytes} format={out.format} mime={out.mime} fileName={out.fileName} />;
 }

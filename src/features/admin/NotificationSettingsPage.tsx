@@ -21,8 +21,10 @@ const MENTION: Record<NotificationEvent['mention_mode'], string> = { aucune: 'Au
 
 /** Aperçu local du message, avec des valeurs d'exemple. */
 export function previewMessage(template: string, variables: string[], mention: NotificationEvent['mention_mode']): string {
-  const vars: Record<string, string> = { mention: mention === 'aucune' ? '' : mention === 'role' ? '@Rôle' : '@Destinataire', lien: 'https://…/lien' };
+  const vars: Record<string, string> = {};
   for (const v of variables) vars[v] = `[${v}]`;
+  vars.mention = mention === 'aucune' ? '' : mention === 'role' ? '@Rôle' : '@Destinataire';
+  vars.lien = 'https://…/lien';
   return renderTemplate(template.replace(/\\n/g, '\n'), vars).replace(/[ \t]+\n/g, '\n').trim();
 }
 
@@ -131,7 +133,7 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
         </div>
         <div>
           <TextArea label="Message" rows={4} value={template} onChange={(e) => setTemplate(e.target.value)} error={errors.template}
-            hint={<>Variables : {['mention', 'lien', ...event.variables].map((v) => <code key={v} className="mr-1">{`{${v}}`}</code>)}</>} />
+            hint={<>Variables : {[...new Set(['mention', 'lien', ...event.variables])].map((v) => <code key={v} className="mr-1">{`{${v}}`}</code>)}</>} />
           <button type="button" className="mt-1 text-xs text-primary underline" onClick={() => setTemplate(event.default_template.replace(/\\n/g, '\n'))}>Rétablir le message par défaut</button>
         </div>
         <div>

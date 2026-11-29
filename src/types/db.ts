@@ -1,3 +1,4 @@
+import type { ContractTemplate, MappingEntry } from '@shared/contract.ts';
 /** Types alignés sur le schéma SQL (supabase/migrations). */
 export type AccountStatus = 'pending' | 'approved' | 'suspended' | 'refused' | 'revoked';
 
@@ -102,12 +103,17 @@ export interface Contract {
 }
 export interface ContractVersion {
   id: string; contract_id: string; version: number; data: Record<string, string | number | null>;
-  template: { fields: Record<string, string>; articles: { titre: string; texte: string }[] }; template_version: number;
+  template: ContractTemplate; template_version: number;
   content_hash: string; sent_at: string | null; revision_reason: string | null; pdf_path: string | null; pdf_status: string; created_at: string;
 }
 export interface ContractSignatureRow {
   id: string; contract_id: string; version_id: string; role: 'agent' | 'prefecture'; discord_id: string; rp_name: string;
   signer_quality: string | null; content_hash: string; signed_at: string; legacy: boolean;
+}
+export interface ContractFileTemplate { id: string; name: string; archived_at: string | null; created_at: string }
+export interface ContractFileTemplateVersion {
+  id: string; template_id: string; version: number; format: 'docx' | 'odt' | 'pdf'; path: string; file_name: string; sha256: string;
+  tags: string[]; mapping: Record<string, MappingEntry>; defaults: Record<string, string | number>; reason: string; created_at: string;
 }
 export interface ContractTemplateVersion { id: string; version: number; fields: Record<string, string>; articles: { titre: string; texte: string }[]; reason: string; source: string; created_at: string }
 

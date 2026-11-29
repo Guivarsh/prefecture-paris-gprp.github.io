@@ -1,0 +1,241 @@
+// Modèles de contrat fournis en fichier (Word .docx, OpenDocument .odt, PDF à
+// champs de formulaire). Détection des balises, remplissage, attestation de
+// signature. Partagé par le site (aperçu, lecture, téléchargement) et l'Edge
+// Function (archivage) : le même fichier est produit des deux côtés.
+import { unzipSync, zipSync, strFromU8, strToU8, type Zippable } from 'fflate';
+import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb } from 'pdf-lib';
+import { pdfSafe } from './assessmentPdf.ts';
+import { fmt, KIND_TITLE, wrap, type ContractDoc, type ContractSignature, type FileTemplateRef, type MappingEntry } from './contract.ts';
+
+export type FileFormat = FileTemplateRef['format'];
+export const FILE_MIME: Record<FileFormat, string> = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  odt: 'application/vnd.oasis.opendocument.text',
+  pdf: 'application/pdf',
+};
+
+export function formatOf(fileName: string): FileFormat | null {
+  const ext = fileName.toLowerCase().split('.').pop();
+  return ext === 'docx' || ext === 'odt' || ext === 'pdf' ? ext : null;
+}
+
+/** Balises reconnues dans un document Word / odt : {{x}}, {x}, «x», <<x>>, [[x]], [X]. */
+const TAG_RE = /\{\{\s*([^{}\0]{1,60}?)\s*\}\}|«\s*([^«»\0]{1,60}?)\s*»|<<\s*([^<>\0]{1,60}?)\s*>>|\[\[\s*([^[\]\0]{1,60}?)\s*\]\]|\{([A-Za-zÀ-ÿ_][\wÀ-ÿ .-]{0,40})\}|\[([A-ZÀ-Ý_][A-Z0-9À-Ý_ .-]{0,40})\]/g;
+const normTag = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+// -----------------------------------------------------------------------------
+// Vue « texte » d'un XML : chaque caractère visible (entité = 1 caractère) garde
+// sa position dans le XML, pour trouver une balise coupée en plusieurs « runs »
+// Word (mise en forme) et la remplacer en conservant la mise en forme du début.
+// -----------------------------------------------------------------------------
+interface Unit { start: number; end: number; ch: string }
+const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function textView(xml: string, format: 'docx' | 'odt'): { text: string; units: (Unit | null)[] } {
+  const units: (Unit | null)[] = [];
+  let text = '';
+  let inText = format === 'odt';
+  let i = 0;
+  while (i < xml.length) {
+    const c = xml[i]!;
+    if (c === '<') {
+      const close = xml.indexOf('>', i);
+      const tag = xml.slice(i, close + 1);
+      if (format === 'docx') {
+        if (/^<w:t[\s>]/.test(tag) && !tag.endsWith('/>')) inText = true;
+        else if (tag === '</w:t>') inText = false;
+        if (tag === '</w:p>') { text += '\0'; units.push(null); }
+      } else if (/^<\/text:(p|h)>/.test(tag) || /^<text:(tab|line-break)\b/.test(tag)) { text += '\0'; units.push(null); }
+      i = close + 1;
+      continue;
+    }
+    let end = i + 1; let ch = c;
+    if (c === '&') {
+      const semi = xml.indexOf(';', i);
+      const name = xml.slice(i + 1, semi);
+      ch = name[0] === '#' ? String.fromCodePoint(name[1] === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10)) : ENT[name] ?? '?';
+      end = semi + 1;
+    }
+    if (inText) { text += ch; units.push({ start: i, end, ch }); }
+    i = end;
+  }
+  return { text, units };
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function replaceInXml(xml: string, format: 'docx' | 'odt', resolve: (tag: string) => string | null): string {
+  const { text, units } = textView(xml, format);
+  const edits: { start: number; end: number; insert: string }[] = [];
+  for (const m of text.matchAll(TAG_RE)) {
+    const value = resolve(normTag(m[0]));
+    if (value == null) continue;
+    const span = units.slice(m.index!, m.index! + m[0].length) as Unit[];
+    const lines = value.split('\n').map(esc);
+    const insert = format === 'docx' ? lines.join('</w:t><w:br/><w:t xml:space="preserve">') : lines.join('<text:line-break/>');
+    edits.push({ start: span[0]!.start, end: span[0]!.end, insert });
+    for (const u of span.slice(1)) edits.push({ start: u.start, end: u.end, insert: '' });
+  }
+  edits.sort((a, b) => b.start - a.start);
+  let out = xml;
+  for (const e of edits) out = out.slice(0, e.start) + e.insert + out.slice(e.end);
+  // Les espaces autour d'une valeur doivent être conservés par Word.
+  if (format === 'docx') out = out.replace(/<w:t>/g, '<w:t xml:space="preserve">');
+  return out;
+}
+
+const PARTS = { docx: /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/, odt: /^(content|styles)\.xml$/ };
+
+function openZip(bytes: Uint8Array, format: 'docx' | 'odt') {
+  let files: Record<string, Uint8Array>;
+  try { files = unzipSync(bytes); } catch { throw new Error(`Fichier ${format} illisible (archive invalide)`); }
+  const main = format === 'docx' ? 'word/document.xml' : 'content.xml';
+  if (!files[main]) throw new Error(`Ce fichier n'est pas un document ${format === 'docx' ? 'Word (.docx)' : 'OpenDocument (.odt)'} valide`);
+  return files;
+}
+
+/** Balises présentes dans le modèle (ou noms des champs de formulaire du PDF). */
+export async function detectTags(bytes: Uint8Array, format: FileFormat): Promise<string[]> {
+  const found = new Set<string>();
+  if (format === 'pdf') {
+    const pdf = await PDFDocument.load(bytes);
+    for (const f of pdf.getForm().getFields()) if (f instanceof PDFTextField || f instanceof PDFCheckBox) found.add(f.getName());
+    return [...found];
+  }
+  const files = openZip(bytes, format);
+  for (const [name, data] of Object.entries(files)) {
+    if (!PARTS[format].test(name)) continue;
+    for (const m of textView(strFromU8(data), format).text.matchAll(TAG_RE)) found.add(normTag(m[0]));
+  }
+  return [...found];
+}
+
+// -----------------------------------------------------------------------------
+// Valeurs des balises
+// -----------------------------------------------------------------------------
+const fmtDateTime = (s: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(s));
+
+/** Informations du contrat proposées pour les balises (hors saisies libres). */
+export const SOURCE_FIELDS: { key: string; label: string; group: string }[] = [
+  ...([['nom', 'Nom complet'], ['naissance', 'Date de naissance'], ['adresse', 'Adresse'], ['discordId', 'Identifiant Discord'], ['email', 'Courriel'], ['telephone', 'Téléphone']] as const)
+    .map(([key, label]) => ({ key, label, group: 'Agent' })),
+  ...([['type', 'Type de contrat'], ['poste', 'Poste'], ['service', 'Service'], ['superieur', 'Supérieur hiérarchique'], ['taux', 'Taux horaire'],
+    ['heures', 'Heures hebdomadaires'], ['essai', 'Période d’essai'], ['horaires', 'Horaires'], ['priseFonctions', 'Prise de fonctions'], ['fin', 'Date de fin'], ['objet', 'Objet (avenant)']] as const)
+    .map(([key, label]) => ({ key, label, group: 'Contrat' })),
+  ...([['denomination', 'Dénomination de l’employeur'], ['representant', 'Représentant'], ['qualite', 'Qualité du représentant'], ['fonction', 'Fonction'],
+    ['byNom', 'Établi par'], ['lieu', 'Lieu'], ['ville', 'Ville'], ['duree', 'Durée du travail'], ['versement', 'Versement'], ['equipements', 'Équipements'],
+    ['exemplaires', 'Exemplaires'], ['renouvellement', 'Condition de renouvellement']] as const).map(([key, label]) => ({ key, label, group: 'Employeur (modèle)' })),
+  ...([['ref', 'Référence du contrat'], ['version', 'Numéro de version'], ['titre', 'Type de document'], ['empreinte', 'Empreinte SHA-256'],
+    ['signatureAgent', 'Signature de l’agent'], ['dateSignatureAgent', 'Date de signature de l’agent'],
+    ['signaturePrefecture', 'Signature de la Préfecture'], ['qualiteSignataire', 'Qualité du signataire Préfecture'], ['dateSignaturePrefecture', 'Date de contre-signature']] as const)
+    .map(([key, label]) => ({ key, label, group: 'Document et signatures' })),
+];
+
+/** Suggestion automatique : une balise « {{nom}} », « «Poste» » ou « [TAUX HORAIRE] » est rapprochée d'une information. */
+export function suggestMapping(tag: string): MappingEntry {
+  const bare = tag.replace(/^[{[«<]+|[}\]»>]+$/g, '').trim();
+  const n = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hit = SOURCE_FIELDS.find((f) => n(f.key) === n(bare) || n(f.label) === n(bare));
+  return hit ? { source: 'champ', key: hit.key } : { source: 'ignorer' };
+}
+
+export const saisieKey = (label: string) => 'x_' + label.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+
+export function tagValues(doc: ContractDoc): Record<string, string> {
+  const agent = doc.signatures.find((s) => s.role === 'agent');
+  const pref = doc.signatures.find((s) => s.role === 'prefecture');
+  const sig = (s: ContractSignature | undefined) => (s ? `${s.rp_name} (signature électronique RP)` : 'En attente de signature');
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(doc.template.fields)) if (!k.startsWith('__')) out[k] = fmt(v);
+  for (const [k, v] of Object.entries(doc.data)) out[k] = fmt(v);
+  out.equipements = String(doc.template.fields.equipements ?? '').split('\n').filter(Boolean).join(', ') || '…';
+  Object.assign(out, {
+    ref: doc.ref, version: String(doc.version), titre: KIND_TITLE[doc.kind], empreinte: doc.content_hash,
+    signatureAgent: sig(agent), dateSignatureAgent: agent ? fmtDateTime(agent.signed_at) : '',
+    signaturePrefecture: sig(pref), qualiteSignataire: pref?.signer_quality ?? '', dateSignaturePrefecture: pref ? fmtDateTime(pref.signed_at) : '',
+  });
+  return out;
+}
+
+export function resolveTag(entry: MappingEntry | undefined, values: Record<string, string>): string | null {
+  if (!entry || entry.source === 'ignorer') return null;
+  if (entry.source === 'fixe') return entry.value;
+  return values[entry.key] ?? '…';
+}
+
+function attestation(doc: ContractDoc): string[] {
+  const a = doc.signatures.find((s) => s.role === 'agent');
+  const p = doc.signatures.find((s) => s.role === 'prefecture');
+  return [
+    `Attestation de signature — ${doc.ref}, version ${doc.version}. Document interne au jeu de rôle, sans valeur juridique réelle.`,
+    a ? `Signé par l’agent : ${a.rp_name} (Discord ${a.discord_id}) le ${fmtDateTime(a.signed_at)}.` : 'Signature de l’agent : en attente.',
+    p ? `Contre-signé pour la Préfecture : ${p.rp_name}${p.signer_quality ? `, ${p.signer_quality}` : ''} le ${fmtDateTime(p.signed_at)}.` : 'Contre-signature de la Préfecture : en attente.',
+    `Empreinte SHA-256 : ${doc.content_hash}`,
+  ];
+}
+
+// -----------------------------------------------------------------------------
+// Remplissage
+// -----------------------------------------------------------------------------
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', bytes as unknown as ArrayBuffer);
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export interface FilledFile { bytes: Uint8Array; format: FileFormat; mime: string; fileName: string }
+
+/** Produit le document rempli. Le modèle doit correspondre exactement à
+ *  l'empreinte figée dans la version (sinon refus : rien n'est substitué). */
+export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Array): Promise<FilledFile> {
+  const file = doc.template.file;
+  if (!file) throw new Error('Ce contrat n’utilise pas de modèle fichier');
+  if ((await sha256Hex(templateBytes)) !== file.sha256) throw new Error('Le fichier modèle ne correspond pas à celui du contrat (empreinte différente)');
+  const values = tagValues(doc);
+  const resolve = (tag: string) => resolveTag(file.mapping[tag], values);
+  const fileName = `${doc.ref}-v${doc.version}.${file.format}`;
+
+  if (file.format === 'pdf') {
+    const pdf = await PDFDocument.load(templateBytes);
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const form = pdf.getForm();
+    for (const f of form.getFields()) {
+      const v = resolve(f.getName());
+      if (v == null) continue;
+      if (f instanceof PDFTextField) { if (v.includes('\n')) f.enableMultiline(); f.setText(v.split('\n').map(pdfSafe).join('\n')); }
+      else if (f instanceof PDFCheckBox) { if (/^(oui|x|vrai|1|true)$/i.test(v.trim())) f.check(); else f.uncheck(); }
+    }
+    form.updateFieldAppearances(font);
+    form.flatten();
+    const page = pdf.addPage([595.28, 841.89]);
+    let y = 780;
+    page.drawText(pdfSafe('Attestation de signature'), { x: 56, y, size: 14, font: await pdf.embedFont(StandardFonts.HelveticaBold) });
+    y -= 28;
+    for (const line of attestation(doc)) for (const l of wrap(line, font, 9, 483)) { page.drawText(l, { x: 56, y, size: 9, font, color: rgb(0.15, 0.15, 0.2) }); y -= 14; }
+    return { bytes: await pdf.save(), format: 'pdf', mime: FILE_MIME.pdf, fileName };
+  }
+
+  const files = openZip(templateBytes, file.format);
+  for (const name of Object.keys(files)) {
+    if (!PARTS[file.format].test(name)) continue;
+    let xml = replaceInXml(strFromU8(files[name]!), file.format, resolve);
+    const main = file.format === 'docx' ? name === 'word/document.xml' : name === 'content.xml';
+    if (main) {
+      const lines = attestation(doc).map(esc);
+      if (file.format === 'docx') {
+        const block = lines.map((l, i) => `<w:p><w:pPr><w:spacing w:before="${i ? 0 : 480}" w:after="0"/></w:pPr><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="555555"/></w:rPr><w:t xml:space="preserve">${l}</w:t></w:r></w:p>`).join('');
+        const at = xml.lastIndexOf('<w:sectPr');
+        const pos = at >= 0 && at > xml.lastIndexOf('</w:p>') ? at : xml.lastIndexOf('</w:body>');
+        xml = xml.slice(0, pos) + block + xml.slice(pos);
+      } else {
+        const pos = xml.lastIndexOf('</office:text>');
+        xml = xml.slice(0, pos) + lines.map((l) => `<text:p>${l}</text:p>`).join('') + xml.slice(pos);
+      }
+    }
+    files[name] = strToU8(xml);
+  }
+  const zippable: Zippable = {};
+  // OpenDocument : « mimetype » en premier et non compressé.
+  if (files.mimetype) zippable.mimetype = [files.mimetype, { level: 0 }];
+  for (const [n, d] of Object.entries(files)) if (n !== 'mimetype') zippable[n] = d;
+  return { bytes: zipSync(zippable), format: file.format, mime: FILE_MIME[file.format], fileName };
+}

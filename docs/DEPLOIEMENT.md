@@ -54,7 +54,18 @@ insert into private.bootstrap_admins(discord_id, note) values ('<identifiant Dis
 
 Le scope demandé est `identify` : l'identifiant Discord stable est enregistré, jamais déduit du pseudonyme.
 
-## 5. Bot Discord (notifications aux dirigeants)
+## 5. Notifications Discord
+
+**Le plus simple : un webhook par événement.** Dans Discord, *Paramètres du salon → Intégrations → Webhooks →
+Nouveau webhook → Copier l'URL*, puis dans le site *Administration → Notifications Discord* (permission
+`discord.manage`) : pour chaque événement (rappel d'échéance, nouveau message, rendez-vous, visiteur arrivé,
+contrat à signer, bulletin de paie…), activer, coller l'URL du webhook, adapter le message (`{mention}`,
+`{lien}` et les variables listées) et choisir la mention (aucune, personne concernée, rôle). L'URL n'est jamais
+réaffichée ; `@everyone` / `@here` sont toujours bloqués. Renseigner aussi *Adresse du site* pour les liens.
+
+Le bot n'est nécessaire que pour les événements **sans** webhook (envoi dans un salon unique) :
+
+### 5 bis. Bot Discord (facultatif)
 
 1. Dans la même application Discord : *Bot* → *Reset Token* → copier le token (secret).
 2. Inviter le bot sur le serveur avec la permission *Send Messages* sur le salon choisi
@@ -75,7 +86,7 @@ mention ciblée (`<@ID>`, `allowed_mentions` restreint) et un lien vers l'espace
 
 ```bash
 openssl rand -hex 32                                  # → CRON_SECRET
-npx supabase secrets set DISCORD_BOT_TOKEN=<token> CRON_SECRET=<valeur>
+npx supabase secrets set CRON_SECRET=<valeur>          # + DISCORD_BOT_TOKEN=<token> si un bot est utilisé
 npx supabase functions deploy discord-dispatch --no-verify-jwt
 npx supabase functions deploy generate-assessment-pdf --no-verify-jwt
 npx supabase functions deploy generate-hr-pdf --no-verify-jwt

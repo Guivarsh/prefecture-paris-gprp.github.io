@@ -28,7 +28,7 @@ export type ContractBundle = Awaited<ReturnType<typeof loadContract>>;
 /** Valeurs pré-remplies par le serveur : identité, poste, taux (contrat ou grade),
  *  horaires et valeurs par défaut du modèle. */
 export async function contractPrefill(agentId: string): Promise<Record<string, string | number | null>> {
-  const data = unwrap(await supabase.rpc('contract_prefill', { p_agent: agentId })) as Record<string, string | number | null>;
+  const data = unwrap(await supabase.rpc('contract_prefill', { p_agent: agentId, p_file_template: null })) as Record<string, string | number | null>;
   delete data._tauxSource;
   return data;
 }

@@ -17,6 +17,8 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.1.0",
     "@supabase/supabase-js": "^2.46.1",
+    "docx-preview": "^0.3.3",
+    "fflate": "^0.8.2",
     "lucide-react": "^0.460.0",
     "pdfjs-dist": "^4.8.69",
     "react": "^18.3.1",

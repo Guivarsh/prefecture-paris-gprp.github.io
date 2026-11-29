@@ -25,6 +25,7 @@ import { MySpacePage } from '@/features/profile/MySpacePage';
 import { ContractsPage } from '@/features/contracts/ContractsPage';
 import { ContractDetailPage } from '@/features/contracts/ContractDetailPage';
 import { ContractTemplatePage } from '@/features/contracts/ContractTemplatePage';
+import { ContractFileTemplatesPage } from '@/features/contracts/ContractFileTemplatesPage';
 import { PayrollPage } from '@/features/payroll/PayrollPage';
 import { PayRulesPage } from '@/features/payroll/PayRulesPage';
 import { MyPayslipsPage } from '@/features/payroll/MyPayslipsPage';
@@ -92,6 +93,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['rh.contracts'] }} />}>
             <Route path="rh/modele-contrat" element={<ContractTemplatePage />} />
+            <Route path="rh/modeles-fichiers" element={<ContractFileTemplatesPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['rh.read'] }} />}>
             <Route path="rh/agents" element={<AgentsPage />} />
