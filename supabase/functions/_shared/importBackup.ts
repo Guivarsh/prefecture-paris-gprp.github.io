@@ -172,7 +172,11 @@ export async function importBackup(backup: any, opts: { fileName: string; sha256
   decls.sort((a, b) => order[statusOf(a[0])] - order[statusOf(b[0])]);
   const legacyKeys = ['solde', 'soldePreuve', 'bonus', 'mecenat', 'compensation', 'taxeVehicules', 'modifs', 'saisiPar', 'depotAt', 'createdAt',
     'modifieLe', 'bareme', 'tauxIS', 'tauxCot', 'remplace', 'entrepriseNom', 'sansActivite'];
+  // Remise à zéro fiscale : les semaines antérieures ne sont pas recréées.
+  const resetFrom: string | null = (await q("select private.setting('fiscal.reset') ->> 'from' as p")).rows[0]?.p ?? null;
+  const skippedDecl = new Set<string>();
   for (const [legacyId, d] of decls) {
+    if (resetFrom && String(d.periode) < resetFrom) { skippedDecl.add(legacyId); count('tax_declarations_avant_remise_a_zero', false); continue; }
     const cid = companyId.get(d.entrepriseId);
     if (!cid) {
       report.unmapped.push({ collection: 'declarations', id: legacyId, entrepriseNom: d.entrepriseNom, periode: d.periode,
@@ -215,6 +219,7 @@ export async function importBackup(backup: any, opts: { fileName: string; sha256
   // 6. Bulletins (décisions validées/payées) et paiements -------------------
   for (const [legacyId, dec] of Object.entries(decisions)) {
     const did = declId.get(legacyId);
+    if (!did && skippedDecl.has(legacyId)) continue;
     if (!did) { report.unmapped.push({ collection: 'decisions', id: legacyId, raison: 'Déclaration liée non importée', conserve: 'legacy_records' }); continue; }
     if (!['validee', 'payee'].includes(dec.statut)) continue;
     const status = dec.remplaceePar ? 'remplacee' : dec.statut === 'payee' ? 'payee' : 'a_payer';
@@ -236,6 +241,7 @@ export async function importBackup(backup: any, opts: { fileName: string; sha256
 
   // 7. Pénalités ----------------------------------------------------------
   for (const [legacyId, p] of Object.entries(C.penalites ?? {})) {
+    if (p.declId && skippedDecl.has(p.declId)) continue;
     const cid = companyId.get(p.entrepriseId);
     if (!cid) { report.unmapped.push({ collection: 'penalites', id: legacyId, raison: 'Entreprise inconnue', conserve: 'legacy_records' }); continue; }
     const kind = ['convocation', 'majoration'].includes(p.type) ? p.type : 'retard';
