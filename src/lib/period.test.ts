@@ -1,0 +1,8 @@
+import { addWeeks, periodMonday, periodOf } from './period';
+
+describe('semaines ISO', () => {
+  it('29/11/2026 → 2026-S48', () => expect(periodOf(new Date(2026, 10, 29))).toBe('2026-S48'));
+  it('31/12/2026 → 2026-S53', () => expect(periodOf(new Date(2026, 11, 31))).toBe('2026-S53'));
+  it('lundi de 2026-S43 = 19/10/2026 (comme le serveur)', () => expect(periodMonday('2026-S43').toISOString().slice(0, 10)).toBe('2026-10-19'));
+  it('passage d’année', () => { expect(addWeeks('2026-S53', 1)).toBe('2027-S01'); expect(addWeeks('2027-S01', -1)).toBe('2026-S53'); });
+});

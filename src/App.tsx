@@ -24,6 +24,9 @@ import { MySpacePage } from '@/features/profile/MySpacePage';
 import { ContractsPage } from '@/features/contracts/ContractsPage';
 import { ContractDetailPage } from '@/features/contracts/ContractDetailPage';
 import { ContractTemplatePage } from '@/features/contracts/ContractTemplatePage';
+import { PayrollPage } from '@/features/payroll/PayrollPage';
+import { PayRulesPage } from '@/features/payroll/PayRulesPage';
+import { MyPayslipsPage } from '@/features/payroll/MyPayslipsPage';
 
 export function AppRoutes() {
   return (
@@ -43,6 +46,13 @@ export function AppRoutes() {
           <Route element={<RequirePermission />}>
             <Route path="mes-contrats" element={<ContractsPage mine />} />
             <Route path="mes-contrats/:id" element={<ContractDetailPage mine />} />
+            <Route path="mes-bulletins" element={<MyPayslipsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['paie.hours', 'paie.read', 'paie.validate', 'paie.pay'] }} />}>
+            <Route path="paie" element={<PayrollPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['paie.rules', 'paie.read'] }} />}>
+            <Route path="paie/regles" element={<PayRulesPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['rh.read', 'rh.contracts', 'rh.countersign'] }} />}>
             <Route path="rh/contrats" element={<ContractsPage />} />

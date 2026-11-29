@@ -110,3 +110,16 @@ export interface ContractSignatureRow {
   signer_quality: string | null; content_hash: string; signed_at: string; legacy: boolean;
 }
 export interface ContractTemplateVersion { id: string; version: number; fields: Record<string, string>; articles: { titre: string; texte: string }[]; reason: string; source: string; created_at: string }
+
+export interface PayCalc {
+  heures: number; heuresPayees: number; plafondHeures: number | null; taux: number | null; tauxSource: string; salaire: number; prime: number;
+  primeNom: string; bonus: number; bonusMotif: string | null; retenueMotif: string | null; retenues: { nom: string; montant: number }[];
+  totalRetenues: number; brut: number; plafonne: boolean; payeMax: number | null; regles: number;
+}
+export interface PayHours { id: string; agent_id: string; period: string; hours: number; bonus: number; bonus_reason: string | null; deduction: number; deduction_reason: string | null; note: string | null; entered_by_name: string | null; updated_at: string }
+export interface Payslip {
+  id: string; ref: string; agent_id: string; period: string; version: number; supersedes_id: string | null; status: 'valide' | 'paye' | 'remplace';
+  amount: number; snapshot: PayCalc & { agent: { nom: string; matricule: string; discordId: string; grade: string | null; service: string | null }; debut: string; fin: string };
+  rule_version: number; correction_reason: string | null; validated_by_name: string | null; validated_at: string; paid_by_name: string | null; paid_at: string | null;
+  pdf_path: string | null; pdf_status: string; created_at: string;
+}
