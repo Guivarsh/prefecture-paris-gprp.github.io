@@ -60,7 +60,7 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
   const errors = useMemo(() => {
     const e: string[] = [];
     if (!/^\d{4}-S\d{2}$/.test(period)) e.push('Période invalide (AAAA-Snn).');
-    if (!Number.isInteger(payload.ca) || payload.ca < 0) e.push('Chiffre d’affaires : entier positif requis.');
+    if (!Number.isInteger(payload.ca)) e.push('Chiffre d’affaires : nombre entier requis (négatif possible en cas de perte).');
     if (!Number.isInteger(payload.charges) || payload.charges < 0) e.push('Charges : entier positif requis.');
     payload.salaries.forEach((s, i) => {
       if (!s.nom) e.push(`Salarié ${i + 1} : nom requis.`);
@@ -106,7 +106,7 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noActivity} onChange={(e) => setNoActivity(e.target.checked)} /> Aucune activité sur la période</label>
       {!noActivity && (<>
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Chiffre d’affaires (€)" required inputMode="numeric" value={ca} onChange={(e) => setCa(e.target.value)} />
+          <TextField label="Chiffre d’affaires (€)" required inputMode="text" value={ca} onChange={(e) => setCa(e.target.value)} hint="Négatif possible en cas de perte (ex. -15000)." />
           <TextField label="Charges (€)" required inputMode="numeric" value={charges} onChange={(e) => { setCharges(e.target.value); setChargesTouched(true); }}
             hint={chargesFromBooks != null ? <>Charges enregistrées pour cette semaine : {chargesFromBooks.toLocaleString('fr-FR')} €
               {chargesTouched && String(chargesFromBooks) !== charges && <> — <button type="button" className="underline" onClick={() => { setCharges(String(chargesFromBooks)); setChargesTouched(false); }}>reprendre ce total</button></>}</> : undefined} />

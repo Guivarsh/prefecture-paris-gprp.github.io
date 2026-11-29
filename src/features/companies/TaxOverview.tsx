@@ -64,7 +64,7 @@ function Simulator({ companyId, period, employees }: { companyId: string; period
   const salaries = employees.filter((e) => !e.left_at && e.weekly_salary != null).map((e) => ({ nom: e.full_name, salaire: e.weekly_salary! }));
   useEffect(() => {
     const c = Number(ca), ch = Number(charges);
-    if (!Number.isInteger(c) || c < 0 || !Number.isInteger(ch) || ch < 0 || ca === '') { setRes({ p: null, err: null }); return; }
+    if (!Number.isInteger(c) || !Number.isInteger(ch) || ch < 0 || ca === '') { setRes({ p: null, err: null }); return; }
     const t = window.setTimeout(async () => {
       const r = await supabase.rpc('declaration_preview', { p_company: companyId, p_period: period, p_ca: c, p_charges: ch, p_salaries: salaries });
       setRes(r.error ? { p: null, err: errorMessage(r.error) } : { p: r.data as DeclarationPreview, err: null });
@@ -74,7 +74,7 @@ function Simulator({ companyId, period, employees }: { companyId: string; period
   return (
     <Card title="Simuler mon imposition" description="Avec vos salaires habituels et les règles en vigueur ; rien n’est enregistré." icon={<Calculator />}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label="Chiffre d’affaires de la semaine (€)" inputMode="numeric" value={ca} onChange={(e) => setCa(e.target.value)} />
+        <TextField label="Chiffre d’affaires de la semaine (€)" inputMode="text" hint="Négatif possible en cas de perte." value={ca} onChange={(e) => setCa(e.target.value)} />
         <TextField label="Charges (€)" inputMode="numeric" value={charges} onChange={(e) => setCharges(e.target.value)} />
       </div>
       <p className="mt-2 text-xs text-muted">{salaries.length} salaire(s) pris en compte (onglet Salariés). </p>

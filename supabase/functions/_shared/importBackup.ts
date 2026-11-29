@@ -50,12 +50,16 @@ export async function importBackup(backup: any, opts: { fileName: string; sha256
   const importId = imp.rows[0].id;
 
   // 1. Conservation brute de TOUS les documents -----------------------------
+  // Une requête par collection (moins d'allers-retours : import rapide depuis le site).
+  report.counts.legacy_records = { inserted: 0, alreadyPresent: 0 };
   for (const [collection, docs] of Object.entries(C)) {
-    for (const [docId, data] of Object.entries(docs)) {
-      const r = await q(`insert into public.legacy_records(collection, doc_id, data, import_id) values ($1, $2, $3, $4)
-                         on conflict (collection, doc_id) do nothing`, [collection, docId, json(data), importId]);
-      count(`legacy_records`, r.rowCount === 1);
-    }
+    const total = Object.keys(docs ?? {}).length;
+    if (total === 0) continue;
+    const r = await q(`insert into public.legacy_records(collection, doc_id, data, import_id)
+                       select $1, d.key, d.value, $3 from jsonb_each($2::jsonb) d
+                       on conflict (collection, doc_id) do nothing`, [collection, json(docs), importId]);
+    report.counts.legacy_records.inserted += r.rowCount ?? 0;
+    report.counts.legacy_records.alreadyPresent += total - (r.rowCount ?? 0);
   }
 
   // 2. Règles fiscales (version 1 importée, uniquement si absente) ----------

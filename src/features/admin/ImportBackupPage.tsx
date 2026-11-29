@@ -47,11 +47,20 @@ export function ImportBackupPage() {
     if (!picked) return;
     setBusy(dryRun ? 'dry' : 'real'); setError(null); setResult(null);
     try {
-      const { data, error: err } = await supabase.functions.invoke('import-backup', { body: { content: picked.content, fileName: picked.name, dryRun } });
+      // Envoi compressé (gzip) : ~10 fois plus léger qu'en clair.
+      const gz = await new Response(new Blob([picked.content]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+      const qs = `?dry=${dryRun ? 1 : 0}&name=${encodeURIComponent(picked.name)}`;
+      const { data, error: err } = await supabase.functions.invoke(`import-backup${qs}`, { body: gz, headers: { 'Content-Type': 'application/octet-stream' } });
       if (err) {
+        const ctx = (err as { context?: Response }).context;
         let msg = err.message;
-        try { const ctx = (err as { context?: Response }).context; if (ctx) msg = ((await ctx.json()) as { error?: string }).error ?? msg; } catch { /* message d'origine */ }
-        if (/Failed to send|not found|404/i.test(msg)) msg = 'La fonction import-backup n’est pas encore déployée (onglet Actions de GitHub → Déploiement des Edge Functions).';
+        if (ctx && typeof ctx.status === 'number') {
+          const detail = await ctx.clone().json().then((j: { error?: string; message?: string }) => j.error ?? j.message).catch(() => null);
+          msg = ctx.status === 404 ? 'La fonction import-backup est introuvable sur Supabase : relancez « Déploiement des Edge Functions » dans l’onglet Actions de GitHub.'
+            : `Erreur ${ctx.status}${detail ? ` : ${detail}` : ''}`;
+        } else if (/Failed to send|fetch/i.test(msg)) {
+          msg = 'Le serveur n’a pas répondu (fonction en cours de démarrage, délai dépassé ou connexion coupée). Réessayez ; si cela recommence, envoyez ce message à l’administrateur technique.';
+        }
         throw new Error(msg);
       }
       setResult(data as { dryRun: boolean; report: Report });
@@ -102,6 +111,7 @@ export function ImportBackupPage() {
               <details className="mt-2 text-sm"><summary className="cursor-pointer font-medium">{result.report.unmapped.length} catégorie(s) conservée(s) telles quelles</summary>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">{result.report.unmapped.map((u, i) => <li key={i}>{String(u.collection)} ({String(u.nombre)}) : {String(u.raison)}</li>)}</ul>
               </details>)}
+            {typeof (result as { ms?: number }).ms === 'number' && <p className="mt-2 text-xs text-muted">Traitement serveur : {Math.round((result as { ms?: number }).ms! / 100) / 10} s</p>}
             {result.dryRun && <div className="mt-4"><Button onClick={() => setConfirm(true)}>Importer pour de bon</Button></div>}
           </Card>)}
       </div>
