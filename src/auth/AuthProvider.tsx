@@ -10,6 +10,9 @@ interface AuthState {
   profile: Profile | null;
   permissions: ReadonlySet<string>;
   companies: MyCompany[];
+  /** Libellés du grade et du service du compte (affichage). */
+  gradeName: string | null;
+  serviceName: string | null;
   error: string | null;
   can: (check: PermissionCheck) => boolean;
   refresh: () => Promise<void>;
@@ -24,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissions, setPermissions] = useState<ReadonlySet<string>>(new Set());
   const [companies, setCompanies] = useState<MyCompany[]>([]);
+  const [labels, setLabels] = useState<{ grade: string | null; service: string | null }>({ grade: null, service: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile((p.data as Profile | null) ?? null);
     setPermissions(new Set(((perms.data as string[] | null) ?? []).map(String)));
     setCompanies((comps.data as MyCompany[] | null) ?? []);
+    const prof = p.data as Profile | null;
+    if (prof?.status === 'approved' && (prof.grade_id || prof.service_id)) {
+      const [g, sv] = await Promise.all([
+        prof.grade_id ? supabase.from('grades').select('name').eq('id', prof.grade_id).maybeSingle() : Promise.resolve({ data: null }),
+        prof.service_id ? supabase.from('services').select('name').eq('id', prof.service_id).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      setLabels({ grade: (g.data as { name: string } | null)?.name ?? null, service: (sv.data as { name: string } | null)?.name ?? null });
+    } else setLabels({ grade: null, service: null });
     setLoading(false);
   }, []);
 
@@ -70,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, load]);
 
   const value = useMemo<AuthState>(() => ({
-    loading, session, profile, permissions, companies, error,
+    loading, session, profile, permissions, companies, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async () => {
@@ -79,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (e) setError(e.message);
     },
     signOut: async () => { await supabase.auth.signOut(); },
-  }), [loading, session, profile, permissions, companies, error, load]);
+  }), [loading, session, profile, permissions, companies, error, labels, load]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

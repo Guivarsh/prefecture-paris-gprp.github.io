@@ -89,3 +89,6 @@ select tests.logout();
 select tests.ok((select departure_date is not null from public.agents where id = (select newbie from a)), 'le départ conserve la fiche');
 select tests.ok((select status from public.profiles where id = (select id from n)) = 'revoked', 'l''accès de l''agent parti est révoqué');
 select tests.throws($$delete from public.agents where id = (select newbie from a)$$, 'une fiche agent ne peut pas être supprimée', '42501');
+select tests.ok((select count(*) from public.user_permissions where user_id = (select admin from u)
+  and permission_code in ('rh.read', 'rh.write', 'finance.read', 'finance.rules')) = 4,
+  'l''administrateur initial peut gérer le personnel et régler la fiscalité');

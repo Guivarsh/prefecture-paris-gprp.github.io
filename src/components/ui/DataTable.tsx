@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 import { EmptyState } from './Feedback';
 import { Button } from './Button';
 
@@ -50,22 +51,27 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 20, searchPlace
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="Rechercher" placeholder={searchPlaceholder} value={q}
-          onChange={(e) => { setQ(e.target.value); setPage(0); }} className="field-input max-w-xs" />
+        <div className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input type="search" aria-label="Rechercher" placeholder={searchPlaceholder} value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(0); }} className="field-input pl-9" />
+        </div>
         {toolbar}
         <span className="ml-auto text-xs text-muted">{filtered.length} résultat{filtered.length > 1 ? 's' : ''}</span>
       </div>
       {filtered.length === 0 ? <EmptyState title={empty} /> : (
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-surface-2 text-xs uppercase text-muted">
+            <thead className="border-b border-border bg-surface-2 text-xs font-medium text-muted">
               <tr>{columns.map((c) => (
-                <th key={c.key} scope="col" className={`px-3 py-2 font-semibold ${c.className ?? ''}`}
+                <th key={c.key} scope="col" className={`px-4 py-2.5 font-medium ${c.className ?? ''}`}
                   aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
                   {c.sortable !== false && c.value ? (
-                    <button type="button" className="inline-flex items-center gap-1 uppercase" onClick={() =>
+                    <button type="button" className="inline-flex items-center gap-1 hover:text-ink" onClick={() =>
                       setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 1 ? -1 : 1 } : { key: c.key, dir: 1 }))}>
-                      {c.header}<span aria-hidden>{sort?.key === c.key ? (sort.dir === 1 ? '▲' : '▼') : '↕'}</span>
+                      {c.header}
+                      {sort?.key === c.key ? (sort.dir === 1 ? <ArrowUp className="h-3 w-3" aria-hidden /> : <ArrowDown className="h-3 w-3" aria-hidden />)
+                        : <ArrowUpDown className="h-3 w-3 opacity-40" aria-hidden />}
                     </button>
                   ) : c.header}
                 </th>))}
@@ -74,8 +80,8 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 20, searchPlace
             <tbody>
               {visible.map((r) => (
                 <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined}
-                  className={`border-t border-border bg-surface ${onRowClick ? 'cursor-pointer hover:bg-surface-2' : ''}`}>
-                  {columns.map((c) => <td key={c.key} className={`px-3 py-2 align-top ${c.className ?? ''}`}>{c.render(r)}</td>)}
+                  className={`border-t border-border bg-surface transition-colors first:border-t-0 ${onRowClick ? 'cursor-pointer hover:bg-primary-soft/40' : ''}`}>
+                  {columns.map((c) => <td key={c.key} className={`px-4 py-3 align-middle ${c.className ?? ''}`}>{c.render(r)}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -85,7 +91,7 @@ export function DataTable<T>({ rows, columns, rowKey, pageSize = 20, searchPlace
       {pages > 1 && (
         <nav aria-label="Pagination" className="flex items-center justify-end gap-2 text-sm">
           <Button size="sm" variant="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>Précédent</Button>
-          <span>Page {current + 1} / {pages}</span>
+          <span className="tabular text-muted">Page {current + 1} / {pages}</span>
           <Button size="sm" variant="secondary" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Suivant</Button>
         </nav>
       )}

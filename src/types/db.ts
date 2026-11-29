@@ -6,6 +6,7 @@ export interface Profile {
   discord_id: string | null;
   discord_username: string | null;
   avatar_url: string | null;
+  photo_path: string | null;
   rp_name: string | null;
   status: AccountStatus;
   grade_id: string | null;

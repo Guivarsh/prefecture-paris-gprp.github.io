@@ -1,43 +1,64 @@
+@import '@fontsource-variable/inter';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Palette institutionnelle : bleu nuit, blanc, rouge réservé aux alertes. */
 :root {
+  --canvas: 243 245 249;
   --surface: 255 255 255;
-  --surface-2: 246 246 248;
-  --border: 221 223 228;
-  --ink: 22 22 34;
-  --muted: 96 100 112;
-  --primary: 0 0 145;
+  --surface-2: 247 248 251;
+  --border: 226 230 238;
+  --ink: 17 24 39;
+  --muted: 100 110 130;
+  --primary: 31 58 138;
   --primary-ink: 255 255 255;
-  --danger: 206 5 0;
-  --success: 24 117 60;
-  --warning: 176 96 0;
+  --primary-soft: 232 237 250;
+  --danger: 200 30 45;
+  --success: 22 128 74;
+  --warning: 180 100 0;
+  --sidebar: 15 23 48;
+  --sidebar-ink: 226 232 245;
+  --sidebar-muted: 140 152 182;
+  --sidebar-hover: 28 39 72;
+  --sidebar-active: 41 58 110;
+  --tricolor: 225 0 15;
   color-scheme: light;
 }
 .dark {
-  --surface: 24 25 32;
-  --surface-2: 16 17 22;
-  --border: 52 54 66;
-  --ink: 236 237 242;
-  --muted: 160 164 178;
-  --primary: 140 150 255;
-  --primary-ink: 12 12 40;
-  --danger: 255 95 85;
-  --success: 80 200 120;
-  --warning: 240 170 60;
+  --canvas: 10 13 22;
+  --surface: 18 22 34;
+  --surface-2: 24 29 44;
+  --border: 40 47 66;
+  --ink: 232 236 245;
+  --muted: 150 160 182;
+  --primary: 132 156 255;
+  --primary-ink: 10 14 34;
+  --primary-soft: 30 38 70;
+  --danger: 255 100 105;
+  --success: 80 200 130;
+  --warning: 240 175 70;
+  --sidebar: 8 11 20;
+  --sidebar-ink: 226 232 245;
+  --sidebar-muted: 125 136 165;
+  --sidebar-hover: 22 28 48;
+  --sidebar-active: 36 46 84;
   color-scheme: dark;
 }
 
 @layer base {
-  body { @apply bg-surface-2 text-ink antialiased; font-feature-settings: 'tnum'; }
-  :focus-visible { @apply outline outline-2 outline-offset-2 outline-primary; }
+  body { @apply bg-canvas text-ink antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  :focus-visible { @apply outline-none ring-2 ring-primary/60 ring-offset-2 ring-offset-canvas; }
+  h1, h2, h3 { letter-spacing: -0.015em; }
 }
 @layer components {
-  .field-label { @apply mb-1 block text-sm font-medium text-ink; }
+  .field-label { @apply mb-1.5 block text-sm font-medium text-ink; }
   .field-input {
-    @apply w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink
-      placeholder:text-muted disabled:opacity-60;
+    @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink shadow-sm transition
+      placeholder:text-muted/70 hover:border-muted/40 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20
+      disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-70;
   }
+  .field-input[aria-invalid='true'] { @apply border-danger focus:ring-danger/20; }
   .field-error { @apply mt-1 text-sm text-danger; }
+  .tabular { font-variant-numeric: tabular-nums; }
 }

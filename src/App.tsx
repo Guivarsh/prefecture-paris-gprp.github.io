@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { RequirePermission, RequireSession } from '@/auth/guards';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -17,10 +17,10 @@ import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { CompanyPage } from '@/features/companies/CompanyPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
-import { TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
+import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
 import { AgentsPage } from '@/features/rh/AgentsPage';
 import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
-import { MyFilePage } from '@/features/rh/MyFilePage';
+import { MySpacePage } from '@/features/profile/MySpacePage';
 
 export function AppRoutes() {
   return (
@@ -34,9 +34,9 @@ export function AppRoutes() {
           <Route path="notifications" element={<NotificationsPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
-          <Route element={<RequirePermission />}>
-            <Route path="ma-fiche" element={<MyFilePage />} />
-          </Route>
+          {/* Mon espace : tout compte connecté non bloqué (photo de profil comprise). */}
+          <Route path="mon-espace" element={<MySpacePage />} />
+          <Route path="ma-fiche" element={<Navigate to="/mon-espace" replace />} />
           <Route element={<RequirePermission check={{ any: ['rh.read'] }} />}>
             <Route path="rh/agents" element={<AgentsPage />} />
             <Route path="rh/agents/:id" element={<AgentDetailPage />} />
@@ -50,6 +50,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.rules'] }} />}>
             <Route path="fiscalite/regles" element={<TaxRulesPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ all: ['finance.rules'] }} />}>
+            <Route path="fiscalite/regles/modifier" element={<TaxRulesEditorPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.users'] }} />}>
             <Route path="admin/comptes" element={<AccountsPage />} />

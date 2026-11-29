@@ -1,4 +1,5 @@
 -- §41 Storage privé, notification Discord, panne et reprise de la file
+delete from public.tax_rule_versions; -- règles propres au test
 insert into public.tax_rule_versions(version, params, reason, source) values (1,
   '{"baremeIS":[{"taux":0,"jusqua":20000,"libelle":""},{"taux":17,"jusqua":null,"libelle":""}],
     "baremeCot":[{"taux":0,"jusqua":null,"libelle":""}],"baremeCotBase":"individuel","majoration":10,"delaiJours":2,

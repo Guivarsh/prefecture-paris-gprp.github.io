@@ -15,7 +15,9 @@
     "test:e2e": "node e2e/spa.e2e.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.1.0",
     "@supabase/supabase-js": "^2.46.1",
+    "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",
