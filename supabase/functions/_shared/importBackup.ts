@@ -125,8 +125,14 @@ export async function importBackup(backup: any, opts: { fileName: string; sha256
     count('companies', r.rowCount === 1);
     const id = r.rowCount === 1 ? r.rows[0].id : (await q('select id from public.companies where legacy_id = $1', [legacyId])).rows[0].id;
     companyId.set(legacyId, id);
-    if (e.semainesPassees) warn('semaines_dispensees', { entreprise: e.nom, semaines: Object.keys(e.semainesPassees),
-      action: 'Conservées dans companies.legacy (pas de module « dispense » dans le cahier des charges)' });
+    // Semaines dispensées par les Finances publiques (« semainesPassees ») → dispenses.
+    for (const [period, w] of Object.entries(e.semainesPassees ?? {})) {
+      if (!/^\d{4}-S\d{2}$/.test(period)) continue;
+      const r = await q(`insert into public.company_period_waivers(company_id, period, reason, legacy_id, created_by_name, created_at)
+        values ($1, $2, $3, $4, $5, coalesce($6::timestamptz, now())) on conflict do nothing`,
+        [id, period, (w?.motif ?? 'Semaine dispensée (ancienne application)').toString().slice(0, 500).padEnd(2, '.'), `${legacyId}:${period}`, w?.byNom ?? null, w?.at ?? null]);
+      count('company_period_waivers', r.rowCount === 1);
+    }
 
     if (r.rowCount === 1) {
       const discordId = discordFromMention(e.discord);

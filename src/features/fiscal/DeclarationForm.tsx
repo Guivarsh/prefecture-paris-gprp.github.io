@@ -17,8 +17,8 @@ const toInt = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/[\s\u202
 
 /** Formulaire de déclaration hebdomadaire. Le calcul affiché provient du
  *  serveur (declaration_preview) — exactement la fonction utilisée au dépôt. */
-export function DeclarationForm({ companyId, employees, rectifies, declarantDefault, declaredPeriods = [], onClose, onDone }: {
-  companyId: string; employees: CompanyEmployee[]; rectifies?: Declaration; declarantDefault: string; declaredPeriods?: string[];
+export function DeclarationForm({ companyId, employees, rectifies, declarantDefault, declaredPeriods = [], waivedPeriods = [], onClose, onDone }: {
+  companyId: string; employees: CompanyEmployee[]; rectifies?: Declaration; declarantDefault: string; declaredPeriods?: string[]; waivedPeriods?: string[];
   onClose: () => void; onDone: () => Promise<void>;
 }) {
   const toast = useToast();
@@ -50,10 +50,11 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
       const p = addWeeks(open, -i);
       if (info.data.firstPeriod && p < info.data.firstPeriod) break;
       const done = declaredPeriods.includes(p);
-      out.push({ p, disabled: done, note: done ? 'déjà déclarée' : i === 0 ? (info.data.open ? 'à déclarer' : 'en retard') : 'en retard' });
+      const waived = waivedPeriods.includes(p);
+      out.push({ p, disabled: done || waived, note: done ? 'déjà déclarée' : waived ? 'dispensée' : i === 0 ? (info.data.open ? 'à déclarer' : 'en retard') : 'en retard' });
     }
     return out;
-  }, [info.data, declaredPeriods]);
+  }, [info.data, declaredPeriods, waivedPeriods]);
   useEffect(() => {
     if (period || rectifies || !info.data) return;
     setPeriod(choices.find((c) => !c.disabled)?.p ?? info.data.period);
