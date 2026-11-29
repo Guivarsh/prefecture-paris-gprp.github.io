@@ -50,7 +50,7 @@ export interface CompanyLeader {
 }
 
 export interface CompanyAccess {
-  id: string; company_id: string; discord_id: string; role: 'dirigeant' | 'acces_exceptionnel'; valid_from: string;
+  id: string; company_id: string; discord_id: string; role: 'dirigeant' | 'acces_exceptionnel' | 'declarant'; rp_name?: string | null; valid_from: string;
   valid_until: string | null; suspended: boolean; reason: string | null; revoked_at: string | null; revoke_reason: string | null;
 }
 
@@ -64,6 +64,7 @@ export interface Tranche { de: number; a: number | null; base: number; taux: num
 export interface Declaration {
   id: string; ref: string; company_id: string; period: string; version: number; supersedes_id: string | null;
   status: 'submitted' | 'validated' | 'rejected' | 'superseded'; rectificative: boolean; late: boolean; no_activity: boolean;
+  account_balance?: number | null;
   ca: number; charges: number; masse: number; nb_salaries: number; resultat: number; impot_brut: number; impot: number;
   cotisations_brutes: number; cotisations: number; maj_pct: number; majoration: number; credit: number; total: number;
   detail: { is: Tranche[]; cot: Tranche[]; cotBase: string };

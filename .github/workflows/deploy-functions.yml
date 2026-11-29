@@ -32,6 +32,13 @@ jobs:
             echo "::error::Ajoutez les secrets SUPABASE_ACCESS_TOKEN et SUPABASE_PROJECT_REF (Settings → Secrets and variables → Actions)."
             exit 1
           fi
+          # Accepte aussi l'adresse complète (https://<ref>.supabase.co) ou des espaces en trop.
+          REF=$(printf '%s' "$PROJECT_REF" | tr -d '[:space:]' | sed -E 's#^https?://##; s#\.supabase\.co.*$##; s#/.*$##')
+          if ! printf '%s' "$REF" | grep -Eq '^[a-z]{20}$'; then
+            echo "::error::SUPABASE_PROJECT_REF invalide : 20 lettres minuscules attendues (la partie avant .supabase.co dans l'adresse du projet)."
+            exit 1
+          fi
+          echo "PROJECT_REF=$REF" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

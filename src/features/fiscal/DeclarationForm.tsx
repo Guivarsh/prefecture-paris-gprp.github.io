@@ -12,7 +12,7 @@ import type { CompanyEmployee, Declaration, DeclarationPreview } from '@/types/d
 import { CalculationBreakdown } from './DeclarationDetail';
 
 interface Line { nom: string; salaire: string; employee_id?: string }
-const toInt = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/\s/g, '')));
+const toInt = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/[\s\u202f]/g, '')));
 
 /** Formulaire de déclaration hebdomadaire. Le calcul affiché provient du
  *  serveur (declaration_preview) — exactement la fonction utilisée au dépôt. */
@@ -25,6 +25,9 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
   const [period, setPeriod] = useState(rectifies?.period ?? '');
   const [ca, setCa] = useState(rectifies ? String(rectifies.ca) : '');
   const [charges, setCharges] = useState(rectifies ? String(rectifies.charges) : '');
+  const [chargesTouched, setChargesTouched] = useState(!!rectifies);
+  const [chargesFromBooks, setChargesFromBooks] = useState<number | null>(null);
+  const [balance, setBalance] = useState(rectifies?.account_balance != null ? String(rectifies.account_balance) : '');
   const [noActivity, setNoActivity] = useState(false);
   const [declarant, setDeclarant] = useState(declarantDefault);
   const [note, setNote] = useState('');
@@ -36,6 +39,18 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { if (!period && info.data) setPeriod(info.data.period); }, [info.data, period]);
+  // Charges saisies dans « Charges et compte » pour la semaine : pré-remplissage.
+  useEffect(() => {
+    if (!/^\d{4}-S\d{2}$/.test(period)) return;
+    let off = false;
+    supabase.rpc('company_charges_total', { p_company: companyId, p_period: period }).then(({ data }) => {
+      if (off) return;
+      const total = Number(data ?? 0);
+      setChargesFromBooks(total);
+      if (!chargesTouched) setCharges(String(total));
+    });
+    return () => { off = true; };
+  }, [companyId, period, chargesTouched]);
 
   const payload = useMemo(() => {
     const salaries = noActivity ? [] : lines.filter((l) => l.nom.trim() || l.salaire.trim()).map((l) => ({ nom: l.nom.trim(), salaire: toInt(l.salaire), employee_id: l.employee_id ?? null }));
@@ -52,8 +67,9 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
       if (!Number.isInteger(s.salaire) || s.salaire < 0) e.push(`Salarié ${i + 1} : salaire entier positif requis.`);
     });
     if (!declarant.trim()) e.push('Nom du déclarant requis.');
+    if (balance.trim() && !Number.isInteger(toInt(balance))) e.push('Solde du compte : nombre entier attendu.');
     return e;
-  }, [payload, period, declarant]);
+  }, [payload, period, declarant, balance]);
 
   // Aperçu serveur (anti-rebond 400 ms)
   useEffect(() => {
@@ -75,7 +91,7 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
           try {
             unwrap(await supabase.rpc('declaration_submit', { p_company: companyId, p_period: period, p_ca: payload.ca, p_charges: payload.charges,
               p_salaries: payload.salaries, p_declarant: declarant.trim(), p_note: note.trim() || null, p_no_activity: noActivity,
-              p_rectifies: rectifies?.id ?? null }));
+              p_rectifies: rectifies?.id ?? null, p_balance: balance.trim() ? toInt(balance) : null }));
             toast('success', 'Déclaration déposée'); await onDone(); onClose();
           } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
         }}>Déposer la déclaration</Button>
@@ -91,8 +107,11 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
       {!noActivity && (<>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Chiffre d’affaires (€)" required inputMode="numeric" value={ca} onChange={(e) => setCa(e.target.value)} />
-          <TextField label="Charges (€)" required inputMode="numeric" value={charges} onChange={(e) => setCharges(e.target.value)} />
+          <TextField label="Charges (€)" required inputMode="numeric" value={charges} onChange={(e) => { setCharges(e.target.value); setChargesTouched(true); }}
+            hint={chargesFromBooks != null ? <>Charges enregistrées pour cette semaine : {chargesFromBooks.toLocaleString('fr-FR')} €
+              {chargesTouched && String(chargesFromBooks) !== charges && <> — <button type="button" className="underline" onClick={() => { setCharges(String(chargesFromBooks)); setChargesTouched(false); }}>reprendre ce total</button></>}</> : undefined} />
         </div>
+        <p className="text-xs text-muted">Bénéfice net imposé = chiffre d’affaires − charges − salaires (le chiffre d’affaires seul n’est pas imposé).</p>
         <fieldset className="space-y-2">
           <legend className="field-label">Salariés et rémunérations de la semaine</legend>
           {lines.map((l, i) => (
@@ -104,6 +123,8 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
           <Button variant="secondary" size="sm" onClick={() => setLines([...lines, { nom: '', salaire: '' }])}>Ajouter un salarié</Button>
         </fieldset>
       </>)}
+      <TextField label="Solde du compte de l’entreprise (€, facultatif)" inputMode="numeric" value={balance} onChange={(e) => setBalance(e.target.value)}
+        hint="Informatif : n’entre pas dans le calcul de l’impôt." error={balance.trim() && !Number.isInteger(toInt(balance)) ? 'Nombre entier attendu (négatif si découvert)' : null} />
       <TextField label="Nom du déclarant" required value={declarant} onChange={(e) => setDeclarant(e.target.value)} />
       <TextArea label="Note / justificatifs" value={note} onChange={(e) => setNote(e.target.value)} />
       {errors.length > 0 && <Alert tone="warning"><ul className="list-disc pl-4">{errors.map((e) => <li key={e}>{e}</li>)}</ul></Alert>}

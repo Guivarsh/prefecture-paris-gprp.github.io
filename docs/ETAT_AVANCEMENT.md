@@ -6,7 +6,7 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (18 migrations, RLS multi-comptes sur chaque module) | 402 assertions ✔ |
+| Tests SQL (19 migrations, RLS multi-comptes sur chaque module) | 417 assertions ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 28 contrôles ✔ |
 | Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 71 tests ✔ (dont chiffrement Web Push vérifié,  remplissage réel de modèles Word / odt / PDF) |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | ✔ |
@@ -21,7 +21,7 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 | 8 | RH : fiches historisées, absences et justificatifs, sanctions avec observations | ✔ |
 | 9 | Contrats : modèle versionné (15 champs), PDF, lecteur intégré, signature RP, contre-signature, avenants ; création depuis la liste du personnel (poste, paie, horaires 21H – 23H pré-remplis) ; **modèles fichiers Word / odt / PDF** avec correspondance des balises et valeurs par défaut | ✔ |
 | 10 | Heures, règles de paie versionnées, bulletins instantanés, corrections | ✔ |
-| 11-16 | Entreprises, dirigeants, salariés (salaires habituels), déclarations, bulletins d'imposition, règles fiscales ; espace dirigeant avec son imposition détaillée | ✔ |
+| 11-16 | Entreprises, dirigeants, salariés (salaires habituels), déclarations, bulletins d'imposition, règles fiscales ; espace dirigeant avec son imposition détaillée ; charges détaillées (bénéfice net = CA − charges − salaires, seul imposé), solde du compte, déclarants ajoutés par le dirigeant ou les Finances publiques | ✔ |
 | 8 | Suppression des fiches, grades et services (réelle sans historique, retrait sinon) | ✔ |
 | 17 | Notifications Discord configurables par événement (activation, webhook, message, mention) : déclarations, messages, rendez-vous, visiteurs, contrats, paie, absences… | ✔ (à activer : webhooks ou bot + cron) |
 | 18 | Sanctions et contentieux d'entreprise | ✔ |

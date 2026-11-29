@@ -7,8 +7,16 @@ export interface Payment { id: string; amount: number; paid_at: string; method: 
 export interface Sanction { id: string; ref: string; kind: string; reason: string; decided_on: string; authority: string | null; amount: number | null; status: string; created_at: string }
 export interface SanctionEvent { id: number; sanction_id: string; action: string; from_status: string | null; to_status: string | null; note: string | null; at: string }
 
+export const CHARGE_CATEGORIES: Record<string, string> = {
+  achats: 'Achats / marchandises', loyer: 'Loyer', carburant: 'Carburant', entretien: 'Entretien et réparations', fournitures: 'Fournitures',
+  publicite: 'Publicité', assurances: 'Assurances', vehicules: 'Véhicules', autres: 'Autres',
+};
+export interface Charge { id: string; company_id: string; period: string; spent_on: string; category: string; label: string; amount: number;
+  created_by_name: string | null; created_at: string; cancelled_at: string | null; cancel_reason: string | null }
+export interface Balance { id: string; balance: number; note: string | null; created_at: string; declaration_id: string | null }
+
 export async function loadCompany(id: string) {
-  const [c, leaders, access, employees, decls, assessments, penalties, payments, sanctions] = await Promise.all([
+  const [c, leaders, access, employees, decls, assessments, penalties, payments, sanctions, charges, balances] = await Promise.all([
     supabase.from('companies').select('*').eq('id', id).maybeSingle(),
     supabase.from('company_leaders').select('*').eq('company_id', id).order('started_at', { ascending: false }),
     supabase.from('company_access').select('*').eq('company_id', id).order('granted_at', { ascending: false }),
@@ -18,6 +26,8 @@ export async function loadCompany(id: string) {
     supabase.from('company_penalties').select('*').eq('company_id', id).order('created_at', { ascending: false }),
     supabase.from('company_payments').select('*').eq('company_id', id).order('paid_at', { ascending: false }),
     supabase.from('company_sanctions').select('*').eq('company_id', id).order('created_at', { ascending: false }),
+    supabase.from('company_charges').select('*').eq('company_id', id).order('spent_on', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from('company_balances').select('*').eq('company_id', id).order('created_at', { ascending: false }).limit(50),
   ]);
   const sanctionIds = ((unwrap(sanctions) as Sanction[] | null) ?? []).map((s) => s.id);
   const events = sanctionIds.length === 0 ? { data: [], error: null }
@@ -33,6 +43,8 @@ export async function loadCompany(id: string) {
     payments: unwrap(payments) as Payment[],
     sanctions: unwrap(sanctions) as Sanction[],
     sanctionEvents: unwrap(events) as SanctionEvent[],
+    charges: unwrap(charges) as Charge[],
+    balances: unwrap(balances) as Balance[],
   };
 }
 export type CompanyData = Awaited<ReturnType<typeof loadCompany>>;

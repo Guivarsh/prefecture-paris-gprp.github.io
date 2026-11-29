@@ -30,9 +30,9 @@ export function CalculationBreakdown({ c }: { c: Calc }) {
     <div className="space-y-4 text-sm">
       <div className="space-y-1">
         {line('Chiffre d’affaires déclaré', c.ca)}
-        {line('Charges retenues', -c.charges)}
-        {line('Masse salariale', -c.masse)}
-        {line('Base de calcul (résultat)', c.resultat, true)}
+        {line('− Charges', -c.charges)}
+        {line('− Salaires', -c.masse)}
+        {line('= Bénéfice net imposé', c.resultat, true)}
       </div>
       <Tranches title="Impôt — barème progressif" rows={c.detail.is} />
       <Tranches title={`Cotisations — barème ${c.detail.cotBase === 'masse' ? 'sur la masse salariale' : 'par salarié'}`} rows={c.detail.cot} />
@@ -68,6 +68,7 @@ export function DeclarationSummary({ d }: { d: Declaration }) {
         <dt className="text-muted">Période</dt><dd>{formatPeriod(d.period)}</dd>
         <dt className="text-muted">Déclarant</dt><dd>{d.declarant_name}</dd>
         <dt className="text-muted">Déposée le</dt><dd>{formatDateTime(d.submitted_at)} (échéance {formatDateTime(d.deadline)})</dd>
+        {d.account_balance != null && <><dt className="text-muted">Solde du compte</dt><dd>{formatEuro(d.account_balance)}</dd></>}
         {d.note && <><dt className="text-muted">Note</dt><dd className="whitespace-pre-wrap">{d.note}</dd></>}
         {d.review_note && <><dt className="text-muted">Décision</dt><dd>{d.review_note}</dd></>}
       </dl>
