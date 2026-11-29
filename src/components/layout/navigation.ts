@@ -46,6 +46,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/admin/comptes', label: 'Comptes', icon: ShieldCheck, check: { any: ['admin.users'] } },
     { to: '/admin/permissions', label: 'Matrice des permissions', icon: ListChecks, check: { any: ['admin.permissions'] } },
     { to: '/admin/referentiels', label: 'Grades et services', icon: Network, check: { any: ['admin.settings'] } },
+    { to: '/admin/notifications', label: 'Notifications Discord', icon: Bell, check: { any: ['discord.manage'] } },
     { to: '/admin/discord', label: 'File Discord', icon: Send, check: { any: ['discord.manage'] } },
     { to: '/admin/audit', label: 'Journal d’audit', icon: ScrollText, check: { any: ['audit.read'] } },
   ] },

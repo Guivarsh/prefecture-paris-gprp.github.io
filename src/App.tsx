@@ -14,6 +14,7 @@ import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
 import { ReferentialsPage } from '@/features/admin/ReferentialsPage';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
+import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { CompanyPage } from '@/features/companies/CompanyPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
@@ -121,6 +122,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['discord.manage'] }} />}>
             <Route path="admin/discord" element={<DiscordOutboxPage />} />
+            <Route path="admin/notifications" element={<NotificationSettingsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['audit.read'] }} />}>
             <Route path="admin/audit" element={<AuditPage />} />

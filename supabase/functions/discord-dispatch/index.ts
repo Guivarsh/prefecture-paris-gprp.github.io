@@ -1,6 +1,7 @@
 // Edge Function : vide la file discord_outbox. Appelée périodiquement
 // (Supabase Cron) avec l'en-tête Authorization: Bearer <CRON_SECRET>.
-// Secrets requis (supabase secrets set) : DISCORD_BOT_TOKEN, CRON_SECRET.
+// Secrets (supabase secrets set) : CRON_SECRET ; DISCORD_BOT_TOKEN seulement si des
+// événements sans webhook doivent partir dans le salon du bot.
 import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { buildPayload, safeEqual, sendToDiscord, type DiscordConfig, type OutboxItem } from '../_shared/discord.ts';
 
@@ -12,10 +13,10 @@ Deno.serve(async (req) => {
   const token = Deno.env.get('DISCORD_BOT_TOKEN');
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: cfg } = await db.rpc('discord_config');
-  const config = cfg as DiscordConfig | null;
-  if (!token || !config || config.enabled === false) {
-    // Rien n'est perdu : les messages restent en file jusqu'à la configuration.
-    return Response.json({ skipped: true, reason: !token ? 'token absent' : 'Discord non configuré ou désactivé' });
+  const config = (cfg ?? {}) as DiscordConfig;
+  if (config.enabled === false) {
+    // Rien n'est perdu : les messages restent en file jusqu'à la réactivation.
+    return Response.json({ skipped: true, reason: 'Discord désactivé' });
   }
 
   const { data, error } = await db.rpc('discord_outbox_claim', { p_limit: 20 });
@@ -23,7 +24,7 @@ Deno.serve(async (req) => {
   const items = (data ?? []) as OutboxItem[];
   let sent = 0, failed = 0;
   for (const item of items) {
-    const result = await sendToDiscord(buildPayload(item, config), config, token);
+    const result = await sendToDiscord(buildPayload(item, config), config, token, fetch, item.webhook_url);
     if (result.ok) {
       await db.rpc('discord_outbox_complete', { p_id: item.id, p_message_id: result.messageId });
       sent++;
