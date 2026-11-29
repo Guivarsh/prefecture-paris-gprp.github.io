@@ -71,6 +71,8 @@ function ProfileChip() {
             <Link role="menuitem" to="/mon-espace" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
               <UserRound className="h-4 w-4 text-muted" /> Mon espace et ma photo
             </Link>
+            <Link role="menuitem" to="/notifications/reglages" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+              <Bell className="h-4 w-4 text-muted" /> Notifications et application</Link>
             <button role="menuitem" type="button" onClick={() => void signOut()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger hover:bg-danger/10">
               <LogOut className="h-4 w-4" /> Se déconnecter
             </button>

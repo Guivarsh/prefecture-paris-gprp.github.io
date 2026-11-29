@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { Settings2 } from 'lucide-react';
+import { CATEGORIES } from './NotificationPreferencesPage';
 import { useNotifications } from './useNotifications';
 import { PageHeader, Card } from '@/components/ui/Card';
 import { Alert, Badge, EmptyState } from '@/components/ui/Feedback';
@@ -17,6 +19,7 @@ const PRIORITY: Record<string, { label: string; tone: 'neutral' | 'info' | 'warn
 export function NotificationsPage() {
   const { items, unread, loading, error, mark } = useNotifications(200);
   const toast = useToast();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [category, setCategory] = useState('');
   const categories = [...new Set(items.map((n) => n.category))].sort();
@@ -26,7 +29,9 @@ export function NotificationsPage() {
   return (
     <>
       <PageHeader title="Notifications" subtitle={`${unread} non lue${unread > 1 ? 's' : ''}`}
-        actions={<Button variant="secondary" disabled={unread === 0} onClick={() => run(mark(null, true))}>Tout marquer comme lu</Button>} />
+        actions={<>
+          <Button variant="secondary" onClick={() => navigate('/notifications/reglages')}><Settings2 /> Réglages et téléphone</Button>
+          <Button variant="secondary" disabled={unread === 0} onClick={() => run(mark(null, true))}>Tout marquer comme lu</Button></>} />
       <Card>
         <div className="mb-4 flex flex-wrap gap-2">
           <select className="field-input w-auto" aria-label="Filtre lecture" value={filter} onChange={(e) => setFilter(e.target.value as 'all' | 'unread')}>
@@ -34,7 +39,7 @@ export function NotificationsPage() {
           </select>
           <select className="field-input w-auto" aria-label="Catégorie" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">Toutes catégories</option>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            {categories.map((c) => <option key={c} value={c}>{CATEGORIES.find((x) => x.code === c)?.label ?? c}</option>)}
           </select>
         </div>
         {error && <Alert tone="danger">{error}</Alert>}
@@ -46,7 +51,7 @@ export function NotificationsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     {!n.read_at && <span className="h-2 w-2 rounded-full bg-primary" aria-label="Non lue" />}
                     <span className="font-medium">{n.title}</span>
-                    <Badge>{n.category}</Badge>
+                    <Badge>{CATEGORIES.find((c) => c.code === n.category)?.label ?? (n.category === 'test' ? 'Test' : n.category)}</Badge>
                     <Badge tone={PRIORITY[n.priority]?.tone}>{PRIORITY[n.priority]?.label}</Badge>
                   </div>
                   {n.body && <p className="mt-1 text-sm text-muted">{n.body}</p>}

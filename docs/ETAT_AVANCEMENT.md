@@ -6,9 +6,9 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (17 migrations, RLS multi-comptes sur chaque module) | 388 assertions ✔ |
+| Tests SQL (18 migrations, RLS multi-comptes sur chaque module) | 402 assertions ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 28 contrôles ✔ |
-| Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 68 tests ✔ (dont remplissage réel de modèles Word / odt / PDF) |
+| Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 71 tests ✔ (dont chiffrement Web Push vérifié,  remplissage réel de modèles Word / odt / PDF) |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | ✔ |
 | ESLint, TypeScript strict, build | ✔ |
 
@@ -28,7 +28,7 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 | 19-21 | Calendrier, disponibilités, visiteurs attendus transmis à la Sécurité | ✔ |
 | 22-28 | Registre, correspondances, alerte rouge, objets, restitution, fiche visiteur, notes | ✔ |
 | 29 | Messagerie (directe, service, inter-services, pièces jointes) | ✔ |
-| 30 | Centre de notifications | ✔ |
+| 30 | Centre de notifications ; application installable (écran d'accueil) ; notifications sur téléphone et ordinateur (Web Push) ; réglages par type et test | ✔ (à activer : fonction push-dispatch + cron) |
 | 31 | Bibliothèque documentaire (droits, versions, archivage) | ✔ |
 | 32-33 | Paramètres versionnés, journal d'audit | ✔ |
 | 36 | Import de la sauvegarde | ✔ (fiscal, RH, paie, disponibilités, sécurité, documents) |
