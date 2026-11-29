@@ -1,14 +1,14 @@
 # État d'avancement
 
-Mis à jour le 28/11/2026. « Terminé » signifie implémenté **et** couvert par des tests automatisés qui passent.
+Mis à jour le 29/11/2026. « Terminé » signifie implémenté **et** couvert par des tests automatisés qui passent.
 
 ## Vérifications automatisées
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (migrations, RLS multi-comptes, fiscalité, Discord, Storage, tâche planifiée) | 117 assertions ✔ |
+| Tests SQL (migrations, RLS multi-comptes, fiscalité, Discord, Storage, tâche planifiée, RH) | 143 assertions ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 18 contrôles ✔ |
-| Vitest (permissions, gardes de routes, erreurs, barèmes, Discord, PDF) | 29 tests ✔ |
+| Vitest (permissions, gardes de routes, erreurs, barèmes, Discord, PDF, formulaire agent) | 35 tests ✔ |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | 7 contrôles ✔ |
 | ESLint, TypeScript strict, build | ✔ |
 
@@ -27,6 +27,11 @@ Mis à jour le 28/11/2026. « Terminé » signifie implémenté **et** couvert p
 - **Étape 8 (partie entreprises)** — file Discord durable (idempotence, tentatives, backoff, abandon, relance),
   dirigeant résolu à l'envoi, mentions ciblées, Edge Function `discord-dispatch`.
 - **PDF des bulletins** — Edge Function `generate-assessment-pdf`, archivage privé versionné, reprise après échec.
+- **Étape 5 (partie fiches agents)** — personnel (en poste / anciens), création d'un agent avec nom, prénom,
+  date de naissance, téléphone, adresse, e-mail, identifiant Discord, grade, service, poste, supérieur ;
+  liaison automatique au compte Discord ; accès autorisé directement à l'enregistrement (avec `admin.users`) ;
+  modifications motivées et historisées (avant/après) ; départ/retour sans suppression ; « Ma fiche » ;
+  annuaire sans coordonnées ; grades (16, sauvegarde) et services préchargés.
 - **Import de la sauvegarde** — partie fiscale/entreprises + conservation brute intégrale.
 
 ## Non vérifiable depuis l'environnement de développement
@@ -40,7 +45,7 @@ Mis à jour le 28/11/2026. « Terminé » signifie implémenté **et** couvert p
 | Étape | Contenu | Données de la sauvegarde concernées |
 |---|---|---|
 | 4 | Espace personnel agent complet (documents, heures, bulletins, absences) | fonctionnaires |
-| 5 | RH et contrats : fiches agents historisées, modèle JSON, PDF, lecteur intégré, signature RP, contre-signature, avenants | fonctionnaires, contratsTravail, sanctions, absences, rh.modeleContrat |
+| 5 | Contrats (modèle JSON, PDF, lecteur intégré, signature RP, contre-signature, avenants), sanctions et absences RH, import des 30 fiches de la sauvegarde | fonctionnaires, contratsTravail, sanctions, absences, rh.modeleContrat |
 | 6 | Heures et paie : saisie hebdomadaire, calcul centralisé, bulletins instantanés | pointages, payes, rappels, config.payes |
 | 9 | Calendrier et disponibilités (jour/semaine/mois/liste, conflits, dérogations) | agenda, creneaux, rh.dispo-* |
 | 10 | Sécurité : registre visiteurs, attendus, alerte rouge, consignes d'objets, notes, incidents | securite* |

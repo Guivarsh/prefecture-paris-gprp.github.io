@@ -79,3 +79,16 @@ export interface DeclarationPreview {
   ruleVersion: number; exoneration: Declaration['exoneration'];
   detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; salaries: { nom: string; salaire: number; cotisation: number; taux: number }[] };
 }
+
+export interface Agent {
+  id: string; matricule: string; discord_id: string; profile_id: string | null; last_name: string; first_name: string;
+  birth_date: string | null; phone: string | null; address: string | null; email: string | null; grade_id: string | null;
+  service_id: string | null; position: string | null; superior_id: string | null; arrival_date: string | null;
+  start_date: string | null; departure_date: string | null; departure_reason: string | null; access_granted: boolean;
+  notes: string | null; created_at: string; updated_at: string;
+}
+
+export interface AgentHistory {
+  id: number; agent_id: string; action: 'creation' | 'modification' | 'depart' | 'retour' | 'liaison_compte';
+  changes: Record<string, unknown>; reason: string | null; actor_name: string | null; at: string;
+}

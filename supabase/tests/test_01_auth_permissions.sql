@@ -40,7 +40,7 @@ select tests.throws($$select public.admin_set_account_status((select agent from 
   'la suspension exige un motif', '22023');
 -- Un grade élevé ne donne aucun droit
 select tests.logout();
-insert into public.grades(name, rank) values ('Préfet', 100);
+insert into public.grades(name, rank) values ('Préfet', 100) on conflict (name) do nothing;
 select tests.login((select admin from ids));
 select public.admin_set_assignment((select boss from ids), 'Préfet Test',
   (select id from public.grades where name = 'Préfet'), null, 'nomination');
