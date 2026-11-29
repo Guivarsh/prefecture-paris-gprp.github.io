@@ -37,6 +37,19 @@
           if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && /\/assets\//.test(t.src || t.href || '')) fail();
         }, true);
         window.addEventListener('vite:preloadError', function (e) { e.preventDefault(); fail(); });
+        // Erreur JavaScript avant l'affichage : message lisible au lieu d'une page blanche.
+        var firstError = null;
+        window.addEventListener('error', function (e) { if (!firstError && e.message) firstError = e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); });
+        window.addEventListener('unhandledrejection', function (e) { if (!firstError) firstError = 'Promesse rejetée : ' + (e.reason && e.reason.message || e.reason); });
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (root && !root.childElementCount) {
+            var p = document.createElement('div');
+            p.style.cssText = 'font:15px system-ui;max-width:600px;margin:48px auto;padding:16px';
+            p.textContent = 'La page ne s’affiche pas. ' + (firstError ? 'Erreur : ' + firstError + ' — ' : '') + 'Navigateur : ' + navigator.userAgent + '. Faites une capture et envoyez-la à l’administrateur.';
+            root.appendChild(p);
+          }
+        }, 8000);
       })();
     </script>
   </head>

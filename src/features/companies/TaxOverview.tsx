@@ -24,6 +24,7 @@ interface Overview {
 export function TaxOverview({ companyId, employees }: { companyId: string; employees: CompanyEmployee[] }) {
   const q = useQuery(async () => unwrap(await supabase.rpc('company_tax_overview', { p_company: companyId })) as Overview, [companyId]);
   return <AsyncView state={q}>{(o) => {
+    if (!o?.rules) return <Alert tone="warning">Situation fiscale indisponible : aucune règle fiscale en vigueur ou migration manquante.</Alert>;
     const f = o.exemption ? (o.exemption.degressif ? (o.exemption.sur - o.exemption.rang + 1) / o.exemption.sur : 1) : 0;
     return (
       <div className="space-y-6">
