@@ -8,6 +8,7 @@ import { BlockedPage, PendingPage } from '@/pages/StatusPages';
 import { NotFoundPage } from '@/pages/ForbiddenPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { NotificationPreferencesPage } from '@/features/notifications/NotificationPreferencesPage';
 import { AccountsPage } from '@/features/admin/AccountsPage';
 import { AccountDetailPage } from '@/features/admin/AccountDetailPage';
 import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
@@ -48,6 +49,7 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="notifications/reglages" element={<NotificationPreferencesPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
           {/* Mon espace : tout compte connecté non bloqué (photo de profil comprise). */}
