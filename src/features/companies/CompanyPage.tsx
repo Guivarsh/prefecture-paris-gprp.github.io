@@ -17,13 +17,14 @@ import type { Assessment, CompanyEmployee, Declaration } from '@/types/db';
 import { ASSESS_STATUS, DECL_STATUS, loadCompany, type CompanyData, type Penalty, type Sanction } from './api';
 import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
 import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
+import { FinancesTab } from './FinancesTab';
 import { TaxOverview } from './TaxOverview';
 
-const TABS = ['synthese', 'imposition', 'declarations', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'acces'] as const;
+const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'acces'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
-  synthese: 'Synthèse', imposition: 'Imposition', declarations: 'Déclarations', bulletins: 'Bulletins et paiements', salaries: 'Salariés',
-  dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', acces: 'Accès',
+  synthese: 'Synthèse', imposition: 'Imposition', declarations: 'Déclarations', finances: 'Charges et compte', bulletins: 'Bulletins et paiements', salaries: 'Salariés',
+  dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', acces: 'Accès et déclarants',
 };
 
 /** Espace entreprise unique, partagé par le dirigeant actuel et les agents
@@ -35,7 +36,10 @@ export function CompanyPage() {
   const [tab, setTab] = useState<Tab>(isLeader ? 'imposition' : 'synthese');
   const q = useQuery(() => loadCompany(id), [id]);
   const staff = can({ any: ['companies.manage'] });
-  const visibleTabs = TABS.filter((t) => t !== 'acces' || staff);
+  const myRole = companies.find((c) => c.company_id === id)?.role;
+  const leaderNow = myRole === 'dirigeant';
+  const visibleTabs = TABS.filter((t) => t !== 'acces' || staff || leaderNow);
+  const canBooks = isLeader || can({ any: ['companies.manage', 'finance.declarations'] });
 
   return (
     <AsyncView state={q}>{(data) => !data.company ? (
@@ -60,7 +64,8 @@ export function CompanyPage() {
         {tab === 'salaries' && <EmployeesTab data={data} reload={q.reload} />}
         {tab === 'dirigeants' && <LeadersTab data={data} reload={q.reload} />}
         {tab === 'sanctions' && <SanctionsTab data={data} reload={q.reload} />}
-        {tab === 'acces' && staff && <AccessTab data={data} reload={q.reload} />}
+        {tab === 'finances' && <FinancesTab data={data} canEdit={canBooks} reload={q.reload} />}
+        {tab === 'acces' && (staff || leaderNow) && <AccessTab data={data} reload={q.reload} staff={staff} />}
       </>
     )}</AsyncView>
   );
@@ -401,26 +406,34 @@ function SanctionsTab({ data, reload }: TabProps) {
   );
 }
 
-function AccessTab({ data, reload }: TabProps) {
+const ROLE_LABEL: Record<string, string> = { dirigeant: 'Dirigeant', acces_exceptionnel: 'Accès exceptionnel', declarant: 'Déclarant' };
+
+function AccessTab({ data, reload, staff }: TabProps & { staff: boolean }) {
   const toast = useToast();
   const [grant, setGrant] = useState(false);
-  const [revoke, setRevoke] = useState<{ id: string; suspend: boolean } | null>(null);
+  const [declarant, setDeclarant] = useState(false);
+  const [d, setD] = useState({ discord: '', name: '', until: '' });
+  const [revoke, setRevoke] = useState<{ id: string; suspend: boolean; declarant?: boolean } | null>(null);
   const [v, setV] = useState({ discord: '', until: '', reason: '' });
   const [busy, setBusy] = useState(false);
   const now = Date.now();
   const state = (a: CompanyData['access'][number]) => a.revoked_at ? 'Révoqué' : a.suspended ? 'Suspendu'
     : a.valid_until && new Date(a.valid_until).getTime() <= now ? 'Expiré' : 'Actif';
   return (
-    <Card title="Accès à l’espace entreprise" actions={<Button size="sm" onClick={() => setGrant(true)}>Accorder un accès exceptionnel</Button>}>
+    <Card title="Accès à l’espace entreprise" description="Les déclarants peuvent faire les déclarations, saisir les charges et gérer les salariés de l’entreprise."
+      actions={<span className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => setDeclarant(true)}>Ajouter un déclarant</Button>
+        {staff && <Button size="sm" variant="secondary" onClick={() => setGrant(true)}>Accès exceptionnel</Button>}</span>}>
       <DataTable rows={data.access} rowKey={(a) => a.id} empty="Aucun accès" columns={[
-        { key: 'd', header: 'Identifiant Discord', value: (a) => a.discord_id, render: (a) => <span className="font-mono text-xs">{a.discord_id}</span> },
-        { key: 'r', header: 'Rôle', value: (a) => a.role, render: (a) => (a.role === 'dirigeant' ? 'Dirigeant' : 'Accès exceptionnel') },
+        { key: 'n', header: 'Personne', value: (a) => `${a.rp_name ?? ''} ${a.discord_id}`, render: (a) => <>{a.rp_name ?? data.leaders.find((l) => l.discord_id === a.discord_id)?.rp_name ?? '—'}<span className="block font-mono text-xs text-muted">{a.discord_id}</span></> },
+        { key: 'r', header: 'Rôle', value: (a) => a.role, render: (a) => ROLE_LABEL[a.role] ?? a.role },
         { key: 'p', header: 'Validité', value: (a) => a.valid_from, render: (a) => <>{formatDateTime(a.valid_from)} → {a.valid_until ? formatDateTime(a.valid_until) : 'sans limite'}</> },
         { key: 's', header: 'État', value: state, render: (a) => <Badge tone={state(a) === 'Actif' ? 'success' : 'neutral'}>{state(a)}</Badge> },
         { key: 'm', header: 'Motif', value: (a) => a.reason, render: (a) => <>{a.reason}{a.revoke_reason && <><br /><span className="text-muted">{a.revoke_reason}</span></>}</> },
-        { key: 'a', header: '', render: (a) => state(a) === 'Actif' ? <span className="flex gap-1">
+        { key: 'a', header: '', render: (a) => !staff ? (a.role === 'declarant' && state(a) === 'Actif' && <Button size="sm" variant="danger" onClick={() => setRevoke({ id: a.id, suspend: false, declarant: true })}>Retirer</Button>)
+          : state(a) === 'Actif' ? <span className="flex gap-1">
           <Button size="sm" variant="secondary" onClick={() => setRevoke({ id: a.id, suspend: true })}>Suspendre</Button>
-          <Button size="sm" variant="danger" onClick={() => setRevoke({ id: a.id, suspend: false })}>Retirer</Button></span>
+          <Button size="sm" variant="danger" onClick={() => setRevoke({ id: a.id, suspend: false, declarant: a.role === 'declarant' })}>Retirer</Button></span>
           : state(a) === 'Suspendu' ? <Button size="sm" variant="secondary" onClick={async () => {
             try { unwrap(await supabase.rpc('company_restore_access', { p_access: a.id, p_reason: 'Rétablissement' })); await reload(); } catch (e) { toast('danger', errorMessage(e)); }
           }}>Rétablir</Button> : null },
@@ -441,7 +454,28 @@ function AccessTab({ data, reload }: TabProps) {
         </Modal>)}
       {revoke && <ConfirmDialog open title={revoke.suspend ? 'Suspendre l’accès' : 'Retirer l’accès'} tone="danger" reason="required"
         message="L’utilisateur perd immédiatement l’accès à l’espace de cette entreprise." onClose={() => setRevoke(null)}
-        onConfirm={async (reason) => { unwrap(await supabase.rpc('company_revoke_access', { p_access: revoke.id, p_reason: reason, p_suspend_only: revoke.suspend })); toast('success', 'Accès mis à jour'); await reload(); }} />}
+        onConfirm={async (reason) => {
+          if (revoke.declarant && !revoke.suspend) unwrap(await supabase.rpc('company_remove_declarant', { p_access: revoke.id, p_reason: reason }));
+          else unwrap(await supabase.rpc('company_revoke_access', { p_access: revoke.id, p_reason: reason, p_suspend_only: revoke.suspend }));
+          toast('success', 'Accès mis à jour'); await reload();
+        }} />}
+      {declarant && (
+        <Modal open title="Ajouter un déclarant" onClose={() => setDeclarant(false)} footer={<>
+          <Button variant="secondary" onClick={() => setDeclarant(false)}>Annuler</Button>
+          <Button loading={busy} disabled={!/^[0-9]{5,25}$/.test(d.discord) || d.name.trim().length < 2} onClick={async () => {
+            setBusy(true);
+            try {
+              unwrap(await supabase.rpc('company_add_declarant', { p_company: data.company!.id, p_discord: d.discord, p_name: d.name.trim(),
+                p_valid_until: d.until ? new Date(d.until).toISOString() : null }));
+              toast('success', 'Déclarant ajouté : il se connecte avec Discord sur le site'); setDeclarant(false); setD({ discord: '', name: '', until: '' }); await reload();
+            } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+          }}>Ajouter</Button></>}>
+          <TextField label="Nom et prénom" required value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+          <TextField label="Identifiant Discord" required inputMode="numeric" value={d.discord} onChange={(e) => setD({ ...d, discord: e.target.value.trim() })}
+            hint="Clic droit (ou appui long) sur son profil Discord → Copier l’identifiant. Le mode développeur doit être activé dans Discord."
+            error={d.discord && !/^[0-9]{5,25}$/.test(d.discord) ? 'Identifiant numérique attendu, pas un pseudonyme' : null} />
+          <TextField label="Accès jusqu’au (facultatif)" type="datetime-local" value={d.until} onChange={(e) => setD({ ...d, until: e.target.value })} />
+        </Modal>)}
     </Card>
   );
 }

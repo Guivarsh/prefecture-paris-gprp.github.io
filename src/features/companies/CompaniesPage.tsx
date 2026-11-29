@@ -64,6 +64,7 @@ function AccessRequests({ companies, onCreate, onDone }: { companies: Row[]; onC
   const q = useQuery(async () => unwrap(await supabase.rpc('company_access_requests')) as AccessRequest[], []);
   const [attach, setAttach] = useState<AccessRequest | null>(null);
   const [company, setCompany] = useState('');
+  const [role, setRole] = useState<'dirigeant' | 'declarant'>('dirigeant');
   if (!q.data?.length) return null;
   const fullName = (r: AccessRequest) => `${r.first_name} ${r.last_name.toUpperCase()}`;
   return (
@@ -76,7 +77,7 @@ function AccessRequests({ companies, onCreate, onDone }: { companies: Row[]; onC
               <p className="text-xs text-muted">Discord {r.discord_username ?? ''} <span className="font-mono">{r.discord_id}</span> · {formatDateTime(r.requested_at)}{r.request_note ? ` · « ${r.request_note} »` : ''}</p>
             </div>
             <Button size="sm" onClick={() => onCreate({ name: r.company_name, discord: r.discord_id, leader: fullName(r) })}>Créer l’entreprise</Button>
-            <Button size="sm" variant="secondary" onClick={() => { setAttach(r); setCompany(''); }}>Rattacher à une entreprise</Button>
+            <Button size="sm" variant="secondary" onClick={() => { setAttach(r); setCompany(''); setRole('dirigeant'); }}>Rattacher à une entreprise</Button>
           </li>))}
         </ul>
       </Card>
@@ -84,12 +85,17 @@ function AccessRequests({ companies, onCreate, onDone }: { companies: Row[]; onC
         <Button variant="secondary" onClick={() => setAttach(null)}>Annuler</Button>
         <Button disabled={!company} onClick={async () => {
           try {
-            unwrap(await supabase.rpc('company_set_leader', { p_company: company, p_discord: attach.discord_id, p_rp_name: fullName(attach), p_reason: 'Demande d’accès dirigeant' }));
-            toast('success', 'Dirigeant enregistré : il accède maintenant à son entreprise'); setAttach(null); await q.reload(); await onDone();
+            if (role === 'dirigeant') unwrap(await supabase.rpc('company_set_leader', { p_company: company, p_discord: attach.discord_id, p_rp_name: fullName(attach), p_reason: 'Demande d’accès dirigeant' }));
+            else unwrap(await supabase.rpc('company_add_declarant', { p_company: company, p_discord: attach.discord_id, p_name: fullName(attach), p_valid_until: null }));
+            toast('success', 'Accès accordé : la personne accède maintenant à l’entreprise'); setAttach(null); await q.reload(); await onDone();
           } catch (e) { toast('danger', errorMessage(e)); }
-        }}>Désigner comme dirigeant</Button></>}>
+        }}>{role === 'dirigeant' ? 'Désigner comme dirigeant' : 'Ajouter comme déclarant'}</Button></>}>
+        <SelectField label="Rôle" value={role} onChange={(e) => setRole(e.target.value as 'dirigeant' | 'declarant')}>
+          <option value="dirigeant">Dirigeant (remplace le dirigeant actuel)</option>
+          <option value="declarant">Déclarant (fait les déclarations, le dirigeant reste en place)</option>
+        </SelectField>
         <SelectField label="Entreprise" value={company} onChange={(e) => setCompany(e.target.value)}
-          hint="La personne devient le dirigeant actuel ; l’ancien dirigeant perd l’accès (historique conservé).">
+          hint={role === 'dirigeant' ? 'La personne devient le dirigeant actuel ; l’ancien dirigeant perd l’accès (historique conservé).' : 'La personne pourra déclarer, saisir les charges et gérer les salariés.'}>
           <option value="">— Choisir —</option>
           {companies.filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}{c.leader ? ` (actuel : ${c.leader.rp_name})` : ''}</option>)}
         </SelectField>
