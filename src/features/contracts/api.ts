@@ -24,11 +24,11 @@ export async function loadContract(id: string) {
 }
 export type ContractBundle = Awaited<ReturnType<typeof loadContract>>;
 
-/** Données pré-remplies depuis la fiche agent. */
-export function prefillFromAgent(a: Agent, grade?: string | null, service?: string | null, superior?: string | null): Record<string, string | number | null> {
-  return {
-    nom: `${a.first_name} ${a.last_name.toUpperCase()}`, discordId: a.discord_id, naissance: a.birth_date, adresse: a.address,
-    email: a.email, telephone: a.phone, poste: a.position ?? grade ?? '', service: service ?? '', superieur: superior ?? '',
-    priseFonctions: a.start_date ?? a.arrival_date, type: 'CDI',
-  };
+
+/** Valeurs pré-remplies par le serveur : identité, poste, taux (contrat ou grade),
+ *  horaires et valeurs par défaut du modèle. */
+export async function contractPrefill(agentId: string): Promise<Record<string, string | number | null>> {
+  const data = unwrap(await supabase.rpc('contract_prefill', { p_agent: agentId })) as Record<string, string | number | null>;
+  delete data._tauxSource;
+  return data;
 }

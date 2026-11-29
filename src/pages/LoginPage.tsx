@@ -58,6 +58,10 @@ export function LoginPage() {
               Une première connexion crée une demande d’accès. L’accès à l’application n’est ouvert qu’après approbation par la
               Direction ou un administrateur habilité. Seul votre identifiant Discord est enregistré.
             </p>
+            <p className="rounded-lg bg-surface-2 p-3 text-xs leading-relaxed text-muted">
+              <strong className="text-ink">Dirigeants d’entreprise :</strong> connectez-vous ici avec le compte Discord déclaré auprès des Finances
+              publiques. Vous accédez directement à l’espace de votre entreprise (salariés, salaires, déclarations, imposition).
+            </p>
           </div>
         </div>
       </section>

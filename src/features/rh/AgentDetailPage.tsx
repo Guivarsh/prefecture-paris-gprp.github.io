@@ -12,7 +12,9 @@ import { useToast } from '@/components/ui/Toast';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { Agent, AgentHistory, Contract } from '@/types/db';
 import { FilePlus2 } from 'lucide-react';
-import { CONTRACT_STATUS, KIND_LABEL, prefillFromAgent } from '@/features/contracts/api';
+import { CONTRACT_STATUS, KIND_LABEL, contractPrefill } from '@/features/contracts/api';
+import { Trash2 } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
 import { ContractForm } from '@/features/contracts/ContractForm';
 import { HrRecords } from './HrRecords';
 import { useNavigate } from 'react-router-dom';
@@ -34,7 +36,8 @@ export function AgentDetailPage() {
   const toast = useToast();
   const [edit, setEdit] = useState(false);
   const [action, setAction] = useState<'depart' | 'retour' | null>(null);
-  const [newContract, setNewContract] = useState(false);
+  const [newContract, setNewContract] = useState<Record<string, string | number | null> | null>(null);
+  const [removing, setRemoving] = useState(false);
   const navigate = useNavigate();
   const q = useQuery(async () => {
     const [a, h, all, refs, cts] = await Promise.all([
@@ -64,10 +67,14 @@ export function AgentDetailPage() {
           <PageHeader title={fullName(agent)} subtitle={<><Link to="/rh/agents" className="underline">← Personnel</Link> · <span className="font-mono">{agent.matricule}</span></>}
             actions={canWrite && <>
               <Button variant="secondary" onClick={() => setEdit(true)}>Modifier</Button>
-              {agent.departure_date
+              {agent.removed_at
+                ? <Button variant="secondary" onClick={async () => { try { unwrap(await supabase.rpc('rh_agent_restore', { p_id: agent.id })); await q.reload(); } catch (e) { toast('danger', errorMessage(e)); } }}>Remettre dans les listes</Button>
+                : agent.departure_date
                 ? <Button variant="secondary" onClick={() => setAction('retour')}>Enregistrer un retour</Button>
                 : <Button variant="danger" onClick={() => setAction('depart')}>Enregistrer un départ</Button>}
+              {!agent.removed_at && <Button variant="ghost" onClick={() => setRemoving(true)}><Trash2 /> Supprimer</Button>}
             </>} />
+          {agent.removed_at && <div className="mb-4"><Alert tone="info" title="Fiche retirée des listes">{agent.removed_reason}</Alert></div>}
           {agent.departure_date && <div className="mb-4"><Alert tone="warning" title={`Agent parti le ${formatDate(agent.departure_date)}`}>{agent.departure_reason}</Alert></div>}
           <div className="grid gap-6 lg:grid-cols-2">
             <Card title="Identité et coordonnées">
@@ -94,7 +101,7 @@ export function AgentDetailPage() {
             </Card>
             {can({ any: ['rh.read', 'rh.contracts'] }) && (
               <Card title="Contrats et avenants" className="lg:col-span-2"
-                actions={can({ all: ['rh.contracts'] }) && !agent.departure_date && <Button size="sm" onClick={() => setNewContract(true)}><FilePlus2 /> Nouveau contrat</Button>}>
+                actions={can({ all: ['rh.contracts'] }) && !agent.departure_date && <Button size="sm" onClick={async () => { try { setNewContract(await contractPrefill(agent.id)); } catch (e) { toast('danger', errorMessage(e)); } }}><FilePlus2 /> Nouveau contrat</Button>}>
                 {contracts.length === 0 ? <p className="text-sm text-muted">Aucun contrat.</p> : (
                   <ul className="divide-y divide-border text-sm">{contracts.map((c) => (
                     <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -121,10 +128,15 @@ export function AgentDetailPage() {
           {edit && <AgentForm agent={agent} grades={grades} services={services}
             agents={others.filter((o) => !o.departure_date).map((o) => ({ id: o.id, full_name: fullName(o) }))}
             onClose={() => setEdit(false)} onSaved={() => q.reload()} />}
-          {newContract && <ContractForm mode={{ kind: 'create', agentId: agent.id, contractKind: 'contrat' }}
-            initial={prefillFromAgent(agent, grades.find((g) => g.id === agent.grade_id)?.name, services.find((x) => x.id === agent.service_id)?.name,
-              superior ? fullName(superior) : null)}
-            onClose={() => setNewContract(false)} onSaved={(cid) => navigate(`/rh/contrats/${cid}`)} />}
+          {newContract && <ContractForm mode={{ kind: 'create', agentId: agent.id, contractKind: 'contrat' }} initial={newContract}
+            onClose={() => setNewContract(null)} onSaved={(cid) => navigate(`/rh/contrats/${cid}`)} />}
+          {removing && <ConfirmDialog open title="Supprimer la fiche" tone="danger" reason="required" confirmLabel="Supprimer"
+            message={<>Si {fullName(agent)} n’a aucun historique (contrat, paie, absence, rendez-vous…), la fiche est supprimée définitivement.
+              Sinon, elle est retirée des listes et de l’annuaire mais conservée avec son historique.</>}
+            onClose={() => setRemoving(false)} onConfirm={async (reason) => {
+              const r = unwrap(await supabase.rpc('rh_agent_remove', { p_id: agent.id, p_reason: reason })) as string;
+              toast('success', r === 'supprime' ? 'Fiche supprimée' : 'Fiche retirée des listes (historique conservé)'); navigate('/rh/agents');
+            }} />}
           {action && <ConfirmDialog open reason="required" tone={action === 'depart' ? 'danger' : 'primary'}
             title={action === 'depart' ? 'Enregistrer le départ' : 'Enregistrer le retour'}
             confirmLabel={action === 'depart' ? 'Enregistrer le départ' : 'Enregistrer le retour'}

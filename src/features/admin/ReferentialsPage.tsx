@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/Modal';
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
 import { PageHeader, Card } from '@/components/ui/Card';
@@ -16,28 +18,42 @@ export function ReferentialsPage() {
   const refs = useReferentials();
   const [svc, setSvc] = useState<Partial<Service> | null>(null);
   const [grade, setGrade] = useState<Partial<Grade> | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const [del, setDel] = useState<{ kind: 'grade' | 'service'; id: string; name: string } | null>(null);
+  const toast = useToast();
   return (
     <>
-      <PageHeader title="Grades et services" subtitle="Référentiels configurables. Les modifications sont journalisées." />
+      <PageHeader title="Grades et services" subtitle="Référentiels configurables. Les modifications sont journalisées."
+        actions={<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={removed} onChange={(e) => setRemoved(e.target.checked)} /> Afficher les éléments supprimés</label>} />
       <AsyncView state={refs}>{({ grades, services }) => (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card title="Services" actions={<Button size="sm" onClick={() => setSvc({ active: true, sort_order: 0 })}>Nouveau service</Button>}>
-            <ul className="divide-y divide-border text-sm">{services.map((s) => (
-              <li key={s.id} className="flex items-center justify-between py-2">
-                <span>{s.name} <code className="text-xs text-muted">{s.code}</code> {!s.active && <Badge>inactif</Badge>}</span>
-                <Button size="sm" variant="secondary" onClick={() => setSvc(s)}>Modifier</Button>
+            <ul className="divide-y divide-border text-sm">{services.filter((s) => removed || !s.removed_at).map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2 py-2">
+                <span className="flex-1">{s.name} <code className="text-xs text-muted">{s.code}</code> {s.removed_at ? <Badge>supprimé</Badge> : !s.active && <Badge>inactif</Badge>}</span>
+                {s.removed_at ? <Button size="sm" variant="secondary" onClick={async () => { try { unwrap(await supabase.rpc('admin_restore_referential', { p_kind: 'service', p_id: s.id })); await refs.reload(); } catch (e) { toast('danger', errorMessage(e)); } }}>Restaurer</Button>
+                  : <><Button size="sm" variant="secondary" onClick={() => setSvc(s)}>Modifier</Button>
+                    <Button size="sm" variant="ghost" aria-label={`Supprimer ${s.name}`} onClick={() => setDel({ kind: 'service', id: s.id, name: s.name })}><Trash2 /></Button></>}
               </li>))}
             </ul>
           </Card>
           <Card title="Grades" actions={<Button size="sm" onClick={() => setGrade({ active: true, rank: 0 })}>Nouveau grade</Button>}>
-            <ul className="divide-y divide-border text-sm">{grades.map((g) => (
-              <li key={g.id} className="flex items-center justify-between py-2">
-                <span>{g.name} <span className="text-xs text-muted">rang {g.rank}</span> {!g.active && <Badge>inactif</Badge>}</span>
-                <Button size="sm" variant="secondary" onClick={() => setGrade(g)}>Modifier</Button>
+            <ul className="divide-y divide-border text-sm">{grades.filter((g) => removed || !g.removed_at).map((g) => (
+              <li key={g.id} className="flex items-center justify-between gap-2 py-2">
+                <span className="flex-1">{g.name} <span className="text-xs text-muted">rang {g.rank}</span> {g.removed_at ? <Badge>supprimé</Badge> : !g.active && <Badge>inactif</Badge>}</span>
+                {g.removed_at ? <Button size="sm" variant="secondary" onClick={async () => { try { unwrap(await supabase.rpc('admin_restore_referential', { p_kind: 'grade', p_id: g.id })); await refs.reload(); } catch (e) { toast('danger', errorMessage(e)); } }}>Restaurer</Button>
+                  : <><Button size="sm" variant="secondary" onClick={() => setGrade(g)}>Modifier</Button>
+                    <Button size="sm" variant="ghost" aria-label={`Supprimer ${g.name}`} onClick={() => setDel({ kind: 'grade', id: g.id, name: g.name })}><Trash2 /></Button></>}
               </li>))}
             </ul>
           </Card>
           {svc && <ServiceForm value={svc} onClose={() => setSvc(null)} onSaved={refs.reload} />}
+          {del && <ConfirmDialog open tone="danger" title={`Supprimer « ${del.name} »`} confirmLabel="Supprimer"
+            message="S’il n’est utilisé par aucun agent ni compte, il est supprimé définitivement. Sinon, il est retiré des listes et ne peut plus être attribué ; les fiches existantes le conservent."
+            onClose={() => setDel(null)} onConfirm={async () => {
+              const r = unwrap(await supabase.rpc(del.kind === 'grade' ? 'admin_remove_grade' : 'admin_remove_service', { p_id: del.id })) as string;
+              toast('success', r === 'supprime' ? 'Supprimé' : 'Retiré des listes (encore utilisé par des fiches)'); await refs.reload();
+            }} />}
           {grade && <GradeForm value={grade} services={services} onClose={() => setGrade(null)} onSaved={refs.reload} />}
         </div>
       )}</AsyncView>
