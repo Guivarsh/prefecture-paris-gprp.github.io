@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   'messages.services',
   'budget.read', 'budget.manage', 'budget.decide',
   'docgen.use', 'docgen.manage',
+  'org.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

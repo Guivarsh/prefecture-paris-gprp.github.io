@@ -23,6 +23,7 @@ export const NAVIGATION: NavGroup[] = [
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true },
+    { to: '/organigramme', label: 'Organigramme', icon: Network, approvedOnly: true },
   ] },
   { label: 'Sécurité', items: [
     { to: '/securite/registre', label: 'Registre des visiteurs', icon: DoorOpen, check: { any: ['security.visitors'] } },
