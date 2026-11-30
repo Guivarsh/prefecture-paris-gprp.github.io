@@ -19,8 +19,8 @@ export function formatOf(fileName: string): FileFormat | null {
   return ext === 'docx' || ext === 'odt' || ext === 'pdf' ? ext : null;
 }
 
-/** Balises reconnues dans un document Word / odt : {{x}}, {x}, «x», <<x>>, [[x]], [X]. */
-const TAG_RE = /\{\{\s*([^{}\0]{1,60}?)\s*\}\}|«\s*([^«»\0]{1,60}?)\s*»|<<\s*([^<>\0]{1,60}?)\s*>>|\[\[\s*([^[\]\0]{1,60}?)\s*\]\]|\{([A-Za-zÀ-ÿ_][\wÀ-ÿ .-]{0,40})\}|\[([A-ZÀ-Ý_][A-Z0-9À-Ý_ .-]{0,40})\]/g;
+/** Balises reconnues dans un document Word / odt : {{x}}, {x}, «x», <<x>>, [[x]], [X], [insérer …]. */
+const TAG_RE = /\{\{\s*([^{}\0]{1,60}?)\s*\}\}|«\s*([^«»\0]{1,60}?)\s*»|<<\s*([^<>\0]{1,60}?)\s*>>|\[\[\s*([^[\]\0]{1,60}?)\s*\]\]|\{([A-Za-zÀ-ÿ_][\wÀ-ÿ .-]{0,40})\}|\[([A-ZÀ-Ý_][A-Z0-9À-Ý_ .-]{0,40})\]|\[([Ii]ns[ée]rer[^[\]\0]{0,40}?)\]/g;
 const normTag = (t: string) => t.replace(/\s+/g, ' ').trim();
 
 // -----------------------------------------------------------------------------
@@ -120,7 +120,7 @@ export const SOURCE_FIELDS: { key: string; label: string; group: string }[] = [
   ...([['nom', 'Nom complet'], ['naissance', 'Date de naissance'], ['adresse', 'Adresse'], ['discordId', 'Identifiant Discord'], ['email', 'Courriel'], ['telephone', 'Téléphone']] as const)
     .map(([key, label]) => ({ key, label, group: 'Agent' })),
   ...([['type', 'Type de contrat'], ['poste', 'Poste'], ['service', 'Service'], ['superieur', 'Supérieur hiérarchique'], ['taux', 'Taux horaire'],
-    ['heures', 'Heures hebdomadaires'], ['essai', 'Période d’essai'], ['horaires', 'Horaires'], ['priseFonctions', 'Prise de fonctions'], ['fin', 'Date de fin'], ['objet', 'Objet (avenant)']] as const)
+    ['heures', 'Heures hebdomadaires'], ['essai', 'Période d’essai'], ['horaires', 'Horaires'], ['priseFonctions', 'Prise de fonctions'], ['fin', 'Date de fin'], ['dateSignature', 'Date de signature'], ['objet', 'Objet (avenant)']] as const)
     .map(([key, label]) => ({ key, label, group: 'Contrat' })),
   ...([['denomination', 'Dénomination de l’employeur'], ['representant', 'Représentant'], ['qualite', 'Qualité du représentant'], ['fonction', 'Fonction'],
     ['byNom', 'Établi par'], ['lieu', 'Lieu'], ['ville', 'Ville'], ['duree', 'Durée du travail'], ['versement', 'Versement'], ['equipements', 'Équipements'],
@@ -131,10 +131,20 @@ export const SOURCE_FIELDS: { key: string; label: string; group: string }[] = [
     .map(([key, label]) => ({ key, label, group: 'Document et signatures' })),
 ];
 
+/** Noms de balise courants rapprochés d'une information (comparaison sans accents ni ponctuation). */
+const ALIASES: Record<string, string> = {
+  reference: 'ref', referencecontrat: 'ref', numero: 'ref', datefonction: 'priseFonctions', datefonctions: 'priseFonctions', dateprisefonction: 'priseFonctions',
+  dateprisefonctions: 'priseFonctions', datedebut: 'priseFonctions', datesignature: 'dateSignature', signature: 'signatureAgent', signaturesalarie: 'signatureAgent',
+  signatureagent: 'signatureAgent', signatureemployeur: 'signaturePrefecture', datenaissance: 'naissance', tel: 'telephone', mail: 'email', courriel: 'email',
+  nomprenom: 'nom', nometprenom: 'nom', tauxhoraire: 'taux', heureshebdomadaires: 'heures', superieurhierarchique: 'superieur', datefin: 'fin', typecontrat: 'type',
+};
+
 /** Suggestion automatique : une balise « {{nom}} », « «Poste» » ou « [TAUX HORAIRE] » est rapprochée d'une information. */
 export function suggestMapping(tag: string): MappingEntry {
   const bare = tag.replace(/^[{[«<]+|[}\]»>]+$/g, '').trim();
   const n = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const alias = ALIASES[n(bare)];
+  if (alias) return { source: 'champ', key: alias };
   const hit = SOURCE_FIELDS.find((f) => n(f.key) === n(bare) || n(f.label) === n(bare));
   return hit ? { source: 'champ', key: hit.key } : { source: 'ignorer' };
 }
