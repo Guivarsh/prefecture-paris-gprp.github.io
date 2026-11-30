@@ -3,7 +3,9 @@
 // d'écrasement ; en cas d'erreur l'élément reste « failed » et sera retenté.
 import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { buildContractPdf, contractPath, type ContractDoc } from '../_shared/contract.ts';
-import { buildContractFile, HAND_FONT } from '../_shared/contractFile.ts';
+import { buildContractFile, HAND_FONT, type PdfTextReader } from '../_shared/contractFile.ts';
+// Lecture du texte des modèles PDF à balises (pdf.js, sans worker dans l'Edge Function).
+import * as pdfjs from 'npm:pdfjs-dist@4.8.69/legacy/build/pdf.mjs';
 import { buildPayslipPdf, payslipPath, type PayslipForPdf } from '../_shared/payslipPdf.ts';
 import { safeEqual } from '../_shared/discord.ts';
 
@@ -39,7 +41,7 @@ Deno.serve(async (req) => {
         // Modèle fichier : le document rempli (Word, odt ou PDF) est archivé tel quel.
         const tpl = await db.storage.from('contract-templates').download(file.path);
         if (tpl.error || !tpl.data) throw new Error(`Modèle introuvable : ${tpl.error?.message ?? file.path}`);
-        const out = await buildContractFile(c, new Uint8Array(await tpl.data.arrayBuffer()), { handFont: file.format === 'docx' ? await loadHandFont() : null });
+        const out = await buildContractFile(c, new Uint8Array(await tpl.data.arrayBuffer()), { handFont: await loadHandFont(), pdfText: file.format === 'pdf' ? (pdfjs as unknown as PdfTextReader) : null });
         path = contractPath(c.agent_id, c.ref, c.version, final, out.format);
         await store(path, out.bytes, out.mime);
       } else {

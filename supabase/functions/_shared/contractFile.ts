@@ -1,10 +1,11 @@
 // Modèles de contrat fournis en fichier (Word .docx, OpenDocument .odt, PDF à
-// champs de formulaire). Détection des balises, remplissage, attestation de
+// champs de formulaire ou à balises écrites dans le texte). Détection des balises, remplissage, attestation de
 // signature. Partagé par le site (aperçu, lecture, téléchargement) et l'Edge
 // Function (archivage) : le même fichier est produit des deux côtés.
 import { frDateTime } from './dates.ts';
 import { unzipSync, zipSync, strFromU8, strToU8, type Zippable } from 'fflate';
-import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb } from 'pdf-lib';
+import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import { pdfSafe } from './assessmentPdf.ts';
 import { fmt, KIND_TITLE, wrap, type ContractDoc, type ContractSignature, type FileTemplateRef, type MappingEntry } from './contract.ts';
 
@@ -117,11 +118,57 @@ function openZip(bytes: Uint8Array, format: 'docx' | 'odt') {
 }
 
 /** Balises présentes dans le modèle (ou noms des champs de formulaire du PDF). */
-export async function detectTags(bytes: Uint8Array, format: FileFormat): Promise<string[]> {
+// -----------------------------------------------------------------------------
+// PDF à balises écrites dans le texte ({{nom}}…) : le texte et sa position sont
+// lus avec pdf.js (fourni par l'appelant : navigateur ou Edge Function), puis la
+// valeur est écrite à la place de la balise.
+// -----------------------------------------------------------------------------
+interface PdfTextItem { str: string; transform: number[]; width: number }
+export interface PdfTextReader {
+  getDocument(src: { data: Uint8Array; isEvalSupported?: boolean; useSystemFonts?: boolean; verbosity?: number }): {
+    promise: Promise<{ numPages: number; getPage(n: number): Promise<{ getTextContent(): Promise<{ items: unknown[] }> }>; destroy(): Promise<void> }>;
+  };
+}
+export interface PdfTagHit { tag: string; page: number; x: number; y: number; width: number; size: number }
+
+export async function findPdfTextTags(bytes: Uint8Array, reader: PdfTextReader): Promise<PdfTagHit[]> {
+  const doc = await reader.getDocument({ data: bytes.slice(), isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise;
+  const hits: PdfTagHit[] = [];
+  try {
+    for (let p = 1; p <= doc.numPages; p++) {
+      const items = (await (await doc.getPage(p)).getTextContent()).items
+        .filter((i): i is PdfTextItem => typeof (i as PdfTextItem).str === 'string' && Array.isArray((i as PdfTextItem).transform) && (i as PdfTextItem).str.length > 0);
+      // Lignes : même hauteur de base ; une balise peut être coupée en plusieurs morceaux.
+      const lines = new Map<number, PdfTextItem[]>();
+      for (const it of items) { const k = Math.round(it.transform[5]!); (lines.get(k) ?? lines.set(k, []).get(k)!).push(it); }
+      for (const [y, row] of lines) {
+        row.sort((a, b) => a.transform[4]! - b.transform[4]!);
+        let text = ''; const x0: number[] = []; const x1: number[] = []; let prev: number | null = null; let size = 0;
+        for (const it of row) {
+          const sz = Math.hypot(it.transform[0]!, it.transform[1]!) || 10;
+          size = Math.max(size, sz);
+          const start = it.transform[4]!;
+          if (prev != null && start - prev > sz * 0.2) { text += ' '; x0.push(prev); x1.push(start); }
+          const n = it.str.length;
+          for (let k = 0; k < n; k++) { text += it.str[k]; x0.push(start + (it.width * k) / n); x1.push(start + (it.width * (k + 1)) / n); }
+          prev = start + it.width;
+        }
+        for (const m of text.matchAll(TAG_RE)) {
+          const a = m.index!, b = a + m[0].length - 1;
+          hits.push({ tag: normTag(m[0]), page: p - 1, x: x0[a]!, y, width: x1[b]! - x0[a]!, size });
+        }
+      }
+    }
+  } finally { await doc.destroy(); }
+  return hits;
+}
+
+export async function detectTags(bytes: Uint8Array, format: FileFormat, opts: { pdfText?: PdfTextReader | null } = {}): Promise<string[]> {
   const found = new Set<string>();
   if (format === 'pdf') {
     const pdf = await PDFDocument.load(bytes);
     for (const f of pdf.getForm().getFields()) if (f instanceof PDFTextField || f instanceof PDFCheckBox) found.add(f.getName());
+    if (opts.pdfText) for (const h of await findPdfTextTags(bytes, opts.pdfText)) found.add(h.tag);
     return [...found];
   }
   const files = openZip(bytes, format);
@@ -263,7 +310,7 @@ export interface FilledFile { bytes: Uint8Array; format: FileFormat; mime: strin
 
 /** Produit le document rempli. Le modèle doit correspondre exactement à
  *  l'empreinte figée dans la version (sinon refus : rien n'est substitué). */
-export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Array, opts: { handFont?: Uint8Array | null } = {}): Promise<FilledFile> {
+export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Array, opts: { handFont?: Uint8Array | null; pdfText?: PdfTextReader | null } = {}): Promise<FilledFile> {
   const file = doc.template.file;
   if (!file) throw new Error('Ce contrat n’utilise pas de modèle fichier');
   if ((await sha256Hex(templateBytes)) !== file.sha256) throw new Error('Le fichier modèle ne correspond pas à celui du contrat (empreinte différente)');
@@ -294,6 +341,32 @@ export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Ar
     }
     form.updateFieldAppearances(font);
     form.flatten();
+    // Balises écrites dans le texte : masquées puis remplacées par la valeur.
+    if (opts.pdfText) {
+      const hits = await findPdfTextTags(templateBytes, opts.pdfText);
+      let hand: PDFFont | null = null;
+      const pages = pdf.getPages();
+      for (const h of hits) {
+        const raw = resolveDocx(h.tag);
+        if (raw == null) continue;
+        const page = pages[h.page];
+        if (!page) continue;
+        page.drawRectangle({ x: h.x - 1, y: h.y - h.size * 0.3, width: h.width + 2, height: h.size * 1.25, color: rgb(1, 1, 1) });
+        if (typeof raw !== 'string') {
+          if (!hand && opts.handFont) { pdf.registerFontkit(fontkit); hand = await pdf.embedFont(opts.handFont, { subset: true }); }
+          const f = hand ?? font;
+          const sz = h.size * (hand ? 1.7 : 1);
+          page.drawText(hand ? raw.hand : pdfSafe(raw.hand), { x: h.x, y: h.y - h.size * 0.15, size: sz, font: f, color: rgb(0.12, 0.23, 0.54) });
+          continue;
+        }
+        // Valeur plus longue que la place disponible jusqu'au bord : police réduite.
+        const lines = raw.split('\n').map(pdfSafe);
+        const widest = Math.max(...lines.map((l) => font.widthOfTextAtSize(l, h.size)));
+        const room = page.getWidth() - 36 - h.x;
+        const sz = widest > room ? Math.max(6, h.size * (room / widest)) : h.size;
+        lines.forEach((l, i) => page.drawText(l, { x: h.x, y: h.y - i * sz * 1.2, size: sz, font, color: rgb(0.05, 0.05, 0.08) }));
+      }
+    }
     const page = pdf.addPage([595.28, 841.89]);
     let y = 780;
     page.drawText(pdfSafe('Attestation de signature'), { x: 56, y, size: 14, font: await pdf.embedFont(StandardFonts.HelveticaBold) });
