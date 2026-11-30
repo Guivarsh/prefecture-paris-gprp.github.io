@@ -43,6 +43,8 @@ import { IncidentsPage } from '@/features/security/IncidentsPage';
 import { VisitorPage } from '@/features/security/VisitorPage';
 import { MessagingPage } from '@/features/messaging/MessagingPage';
 import { DocumentsPage } from '@/features/documents/DocumentsPage';
+import { GeneratorPage } from '@/features/generator/GeneratorPage';
+import { GeneratedDocPage } from '@/features/generator/GeneratedDocPage';
 
 export function AppRoutes() {
   return (
@@ -73,6 +75,10 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['documents.read', 'documents.write'] }} />}>
             <Route path="documents" element={<DocumentsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['docgen.use', 'docgen.manage'] }} />}>
+            <Route path="generateur" element={<GeneratorPage />} />
+            <Route path="generateur/document/:id" element={<GeneratedDocPage />} />
           </Route>
           {/* Calendrier : vue complète avec calendar.read/write ; sinon la base ne renvoie que les rendez-vous de l'agent. */}
           <Route element={<RequirePermission />}>

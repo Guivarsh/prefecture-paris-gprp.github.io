@@ -6,7 +6,8 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (27 migrations, RLS multi-comptes sur chaque module) | 501 assertions ✔ |
+| Tests SQL (28 migrations, RLS multi-comptes sur chaque module) | 522 assertions ✔ |
+| Générateur de documents (/generateur) : modèles Word, odt ou PDF à balises, cases du formulaire personnalisables (texte, date, nombre, liste, oui/non, obligatoire, valeur par défaut), chaque case liée à une balise, valeurs automatiques (référence, date, auteur, signature manuscrite), versions, historique | ✔ |
 | Contrat de travail officiel en PDF à balises (valeurs écrites à la place des balises, signature manuscrite, archive PDF) ; modèles Word convertis en PDF dans le navigateur ; modèle officiel installé et mis à jour automatiquement, signature au nom du signataire en police manuscrite (intégrée au fichier), cadres de page correctement affichés | ✔ |
 | Dates au format jj/mm/aaaa partout (site, saisie, documents, bulletins, notifications) | ✔ |
 | Contrat de travail officiel (Word à balises fourni) : formulaire construit à partir des balises, pré-rempli depuis la fiche agent, listes (services, supérieurs, postes, heures…) | ✔ |
