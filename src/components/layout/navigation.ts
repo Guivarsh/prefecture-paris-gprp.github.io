@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Banknote, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  AlertOctagon, Award, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -12,6 +12,8 @@ export interface NavGroup { label: string; items: NavItem[] }
 export const NAVIGATION: NavGroup[] = [
   { label: 'Général', items: [
     { to: '/', label: 'Tableau de bord', icon: LayoutDashboard },
+    { to: '/direction', label: 'Tableau de direction', icon: BarChart3, check: { any: ['direction.read'] } },
+    { to: '/taches', label: 'Tâches', icon: ClipboardList, approvedOnly: true },
     { to: '/notifications', label: 'Notifications', icon: Bell },
     { to: '/informations', label: 'Informations', icon: Megaphone },
     { to: '/messagerie', label: 'Messagerie', icon: MessagesSquare, approvedOnly: true },
@@ -20,6 +22,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/mon-espace', label: 'Mon espace', icon: UserRound },
     { to: '/mes-contrats', label: 'Mes contrats', icon: FileSignature, approvedOnly: true },
     { to: '/mes-bulletins', label: 'Mes bulletins de paie', icon: Receipt, approvedOnly: true },
+    { to: '/autorisations', label: 'Licences et autorisations', icon: FileCheck2 },
   ] },
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true },
@@ -37,6 +40,9 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/rh/contrats', label: 'Contrats', icon: FileSignature, check: { any: ['rh.read', 'rh.contracts', 'rh.countersign'] } },
     { to: '/rh/modele-contrat', label: 'Modèle de contrat', icon: FileText, check: { any: ['rh.contracts'] } },
     { to: '/rh/modeles-fichiers', label: 'Modèles fichiers', icon: FileUp, check: { any: ['rh.contracts'] } },
+    { to: '/recrutement', label: 'Recrutement', icon: Briefcase, check: { any: ['rh.recruit'] } },
+    { to: '/rh/formations', label: 'Formations et habilitations', icon: Award, check: { any: ['rh.trainings'] } },
+    { to: '/rh/entretiens', label: 'Entretiens', icon: ClipboardCheck, check: { any: ['rh.evaluations'] } },
   ] },
   { label: 'Paie', items: [
     { to: '/paie', label: 'Heures et paie', icon: Banknote, check: { any: ['paie.hours', 'paie.read', 'paie.validate', 'paie.pay'] } },
@@ -46,6 +52,8 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/entreprises', label: 'Entreprises', icon: Building2, check: { any: ['finance.read', 'companies.manage'] } },
     { to: '/fiscalite/declarations', label: 'Déclarations', icon: FileSpreadsheet, check: { any: ['finance.read', 'finance.declarations'] } },
     { to: '/fiscalite/regles', label: 'Règles fiscales', icon: Scale, check: { any: ['finance.read', 'finance.rules'] } },
+    { to: '/fiscalite/controles', label: 'Contrôles fiscaux', icon: SearchCheck, check: { any: ['finance.controls'] } },
+    { to: '/classement', label: 'Classement des entreprises', icon: Trophy, check: { any: ['finance.read', 'finance.rules'] } },
   ] },
   { label: 'Budget', items: [
     { to: '/budget', label: 'Budget des services publics', icon: Landmark, check: { any: ['budget.read', 'budget.manage', 'budget.decide'] } },
@@ -59,5 +67,6 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/admin/notifications', label: 'Notifications Discord', icon: Bell, check: { any: ['discord.manage'] } },
     { to: '/admin/discord', label: 'File Discord', icon: Send, check: { any: ['discord.manage'] } },
     { to: '/admin/audit', label: 'Journal d’audit', icon: ScrollText, check: { any: ['audit.read'] } },
+    { to: '/admin/sauvegarde', label: 'Sauvegarde et exports', icon: HardDriveDownload, check: { any: ['admin.backup'] } },
   ] },
 ];

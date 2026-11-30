@@ -88,3 +88,10 @@
 .rich-content a { color: rgb(var(--primary)); text-decoration: underline; }
 .rich-content mark { border-radius: 2px; padding: 0 2px; color: inherit; }
 .rich-content p:empty::before, .rich-content p.is-empty::before { content: ''; display: inline-block; }
+
+/* Impression d'un document affiché dans une fenêtre (autorisation…) */
+@media print {
+  body:has(.print-area) * { visibility: hidden; }
+  body:has(.print-area) .print-area, body:has(.print-area) .print-area * { visibility: visible; }
+  body:has(.print-area) .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; }
+}

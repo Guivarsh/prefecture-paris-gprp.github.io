@@ -1,3 +1,4 @@
+import { TodoCard } from '@/features/mgmt/TasksPage';
 import { frDate } from '@shared/dates.ts';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bell, Building2, CalendarClock, FileSpreadsheet, UserPlus, Users } from 'lucide-react';
@@ -68,6 +69,7 @@ export function DashboardPage() {
             </ul>)}
         </Card>
         <div className="space-y-6">
+          {approved && <TodoCard />}
           {companies.length > 0 && <MyCompaniesCard />}
           {approved && (
             <Card title="Accès rapides" icon={<ArrowRight />}>

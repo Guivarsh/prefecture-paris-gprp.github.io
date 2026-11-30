@@ -49,6 +49,12 @@ import { RulesPage } from '@/features/rules/RulesPage';
 import { SignatureSettingsPage } from '@/features/signature/SignatureSettingsPage';
 import { InfoDetailPage, InfoListPage } from '@/features/info/InfoPages';
 import { GeneratedDocPage } from '@/features/generator/GeneratedDocPage';
+import { DirectionPage } from '@/features/mgmt/DirectionPage';
+import { TasksPage } from '@/features/mgmt/TasksPage';
+import { CandidatureStandalone, RecruitmentPage } from '@/features/mgmt/RecruitmentPages';
+import { EvaluationsPage, TrainingsPage } from '@/features/mgmt/HrDevPages';
+import { LicencePage, LicencesPage } from '@/features/mgmt/LicencePages';
+import { BackupPage, ControlsPage, RankingPage } from '@/features/mgmt/FinanceExtraPages';
 
 export function AppRoutes() {
   return (
@@ -56,6 +62,7 @@ export function AppRoutes() {
       <Route path="/connexion" element={<LoginPage />} />
       <Route path="/en-attente" element={<PendingPage />} />
       <Route path="/acces-bloque" element={<BlockedPage />} />
+      <Route path="/candidature" element={<CandidatureStandalone />} />
       <Route element={<RequireSession />}>
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
@@ -69,6 +76,9 @@ export function AppRoutes() {
           {/* Espace d'un service public (membre) ou des finances ; la RLS tranche. */}
           <Route path="budget/compte/:id" element={<AccountPage />} />
           <Route path="budget/demande/:id" element={<RequestPage />} />
+          <Route path="autorisations" element={<LicencesPage />} />
+          <Route path="autorisations/:id" element={<LicencePage />} />
+          <Route path="classement" element={<RankingPage />} />
           {/* Mon espace : tout compte connecté non bloqué (photo de profil comprise). */}
           <Route path="mon-espace" element={<MySpacePage />} />
           <Route path="ma-fiche" element={<Navigate to="/mon-espace" replace />} />
@@ -81,6 +91,7 @@ export function AppRoutes() {
             <Route path="messagerie/:id" element={<MessagingPage />} />
             <Route path="organigramme" element={<OrgChartPage />} />
             <Route path="reglement" element={<RulesPage />} />
+            <Route path="taches" element={<TasksPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['documents.read', 'documents.write'] }} />}>
             <Route path="documents" element={<DocumentsPage />} />
@@ -158,6 +169,24 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['audit.read'] }} />}>
             <Route path="admin/audit" element={<AuditPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['direction.read'] }} />}>
+            <Route path="direction" element={<DirectionPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.recruit'] }} />}>
+            <Route path="recrutement" element={<RecruitmentPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.trainings'] }} />}>
+            <Route path="rh/formations" element={<TrainingsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['rh.evaluations'] }} />}>
+            <Route path="rh/entretiens" element={<EvaluationsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['finance.controls'] }} />}>
+            <Route path="fiscalite/controles" element={<ControlsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['admin.backup'] }} />}>
+            <Route path="admin/sauvegarde" element={<BackupPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

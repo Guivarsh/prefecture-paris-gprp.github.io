@@ -1,5 +1,6 @@
 import { AgentSignatureButton, ProCardButton } from '@/features/signature/SignatureCard';
 import { useState } from 'react';
+import { DevelopmentCards } from '@/features/mgmt/HrDevPages';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
@@ -116,6 +117,7 @@ export function AgentDetailPage() {
                     </li>))}</ul>)}
               </Card>)}
             <HrRecords agentId={agent.id} mode="rh" />
+            <DevelopmentCards agentId={agent.id} />
             <Card title="Historique de la fiche" className="lg:col-span-2">
               <ol className="space-y-3 text-sm">{history.map((h) => (
                 <li key={h.id} className="border-l-2 border-border pl-3">

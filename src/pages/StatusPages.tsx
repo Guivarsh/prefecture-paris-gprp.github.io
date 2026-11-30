@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Building2, Clock3, Landmark, LogOut, Pencil, RefreshCw, Send, ShieldCheck, ShieldOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
@@ -68,6 +68,7 @@ export function PendingPage() {
           : 'Un administrateur doit approuver votre demande ; votre fiche sera alors créée et un grade et un service vous seront attribués.'}
         {' '}Cette page se met à jour dès l’approbation (bouton « Actualiser »).
       </p>
+      {!company && !service && <p className="text-sm">Vous souhaitez rejoindre la Préfecture ? <Link to="/candidature" className="font-medium text-primary underline">Déposer une candidature</Link></p>}
       {!profile?.discord_id && (
         <Alert tone="warning">Discord n’a pas transmis votre identifiant : votre compte ne pourra pas être approuvé.
           Reconnectez-vous en autorisant le partage de l’identité.</Alert>)}
