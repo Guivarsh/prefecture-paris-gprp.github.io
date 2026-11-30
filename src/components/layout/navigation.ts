@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Banknote, Megaphone, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  AlertOctagon, Banknote, BookOpen, Megaphone, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -25,6 +25,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true },
     { to: '/organigramme', label: 'Organigramme', icon: Network, approvedOnly: true },
+    { to: '/reglement', label: 'Règlement intérieur', icon: BookOpen, approvedOnly: true },
   ] },
   { label: 'Sécurité', items: [
     { to: '/securite/registre', label: 'Registre des visiteurs', icon: DoorOpen, check: { any: ['security.visitors'] } },

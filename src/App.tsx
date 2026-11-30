@@ -45,6 +45,7 @@ import { MessagingPage } from '@/features/messaging/MessagingPage';
 import { DocumentsPage } from '@/features/documents/DocumentsPage';
 import { GeneratorPage } from '@/features/generator/GeneratorPage';
 import { OrgChartPage } from '@/features/org/OrgChartPage';
+import { RulesPage } from '@/features/rules/RulesPage';
 import { InfoDetailPage, InfoListPage } from '@/features/info/InfoPages';
 import { GeneratedDocPage } from '@/features/generator/GeneratedDocPage';
 
@@ -78,6 +79,7 @@ export function AppRoutes() {
             <Route path="messagerie" element={<MessagingPage />} />
             <Route path="messagerie/:id" element={<MessagingPage />} />
             <Route path="organigramme" element={<OrgChartPage />} />
+            <Route path="reglement" element={<RulesPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['documents.read', 'documents.write'] }} />}>
             <Route path="documents" element={<DocumentsPage />} />

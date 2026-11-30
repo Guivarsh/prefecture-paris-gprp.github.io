@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   'docgen.use', 'docgen.manage',
   'org.manage',
   'info.publish', 'info.companies',
+  'reglement.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
