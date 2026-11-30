@@ -6,6 +6,7 @@ export interface SignatureSettings {
   titre: string; lignes: string[]; couleur: string; domaine: string;
   afficherEmail: boolean; afficherDiscord: boolean; afficherBandeau: boolean;
   logoHaut: string | null; logoBas: string | null; bandeau: string | null;
+  carteEntete: string; carteTitre: string; cartePied1: string; cartePied2: string;
 }
 export interface SignaturePerson { nom: string; fonction: string; email: string; discord: string; photo: string | null }
 
@@ -14,12 +15,14 @@ export const DEFAULT_SIGNATURE: SignatureSettings = {
   lignes: ['Préfecture de la région Île-de-France', 'Préfecture de la zone de défense et de sécurité de Paris'],
   couleur: '#1f3a8a', domaine: 'gouvgprp.fr', afficherEmail: true, afficherDiscord: true, afficherBandeau: true,
   logoHaut: null, logoBas: null, bandeau: null,
+  carteEntete: 'PRÉFECTURE DE POLICE · GRAND PARIS', carteTitre: 'CARTE PROFESSIONNELLE',
+  cartePied1: 'Carte strictement personnelle, propriété de la Préfecture de police.', cartePied2: 'À présenter à toute réquisition. À restituer à la fin des fonctions.',
 };
 export const withDefaults = (s: Partial<SignatureSettings> | null | undefined): SignatureSettings => ({ ...DEFAULT_SIGNATURE, ...(s ?? {}) });
 
 const base = import.meta.env.BASE_URL;
 export const brandingUrl = (p: string) => supabase.storage.from('branding').getPublicUrl(p).data.publicUrl;
-const asset = (custom: string | null, file: string) => (custom ? brandingUrl(custom) : `${base}signature/${file}`);
+export const asset = (custom: string | null, file: string) => (custom ? brandingUrl(custom) : `${base}signature/${file}`);
 
 /** « mathys MARQUINA » → « Mathys Marquina » (traits d'union et apostrophes compris). */
 export function displayName(first: string, last: string): string {
@@ -32,7 +35,7 @@ export function defaultEmail(first: string, last: string, domain: string): strin
   return domain ? `${n(first)}.${n(last)}@${domain}` : '';
 }
 
-function loadImage(src: string | null): Promise<HTMLImageElement | null> {
+export function loadImage(src: string | null): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
   return new Promise((resolve) => {
     const img = new Image();

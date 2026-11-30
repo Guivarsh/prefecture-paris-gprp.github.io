@@ -1,4 +1,4 @@
-import { AgentSignatureButton } from '@/features/signature/SignatureCard';
+import { AgentSignatureButton, ProCardButton } from '@/features/signature/SignatureCard';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -68,6 +68,7 @@ export function AgentDetailPage() {
           <PageHeader title={fullName(agent)} subtitle={<><Link to="/rh/agents" className="underline">← Personnel</Link> · <span className="font-mono">{agent.matricule}</span></>}
             actions={<>
               <AgentSignatureButton agent={agent} gradeName={grades.find((g) => g.id === agent.grade_id)?.name ?? null} />
+              <ProCardButton agent={agent} gradeName={grades.find((g) => g.id === agent.grade_id)?.name ?? null} />
               {canWrite && <>
               <Button variant="secondary" onClick={() => setEdit(true)}>Modifier</Button>
               {agent.removed_at

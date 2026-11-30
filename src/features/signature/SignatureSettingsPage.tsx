@@ -10,7 +10,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { brandingUrl, DEFAULT_SIGNATURE, type SignatureSettings } from './render';
-import { loadSignatureSettings, personFrom, SignaturePreview } from './SignatureCard';
+import { CardPreview, loadSignatureSettings, personFrom, SignaturePreview } from './SignatureCard';
 
 const COLORS = ['#1f3a8a', '#2563eb', '#0e7490', '#047857', '#b45309', '#b91c1c', '#475569', '#111827'];
 const LOGOS: { key: 'logoHaut' | 'logoBas' | 'bandeau'; label: string; file: string }[] = [
@@ -38,7 +38,7 @@ export function SignatureSettingsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Administration" title="Signatures" subtitle="Bannière générée pour chaque agent (Mon espace, fiche agent) : photo, nom, fonction, adresse et Discord. Réglez ici ce qui est commun à tous."
+      <PageHeader eyebrow="Administration" title="Signatures et cartes" subtitle="Signature (bannière e-mail / Discord) et carte professionnelle générées pour chaque agent depuis sa fiche (Mon espace, fiche agent). Réglez ici ce qui est commun à tous."
         actions={<Button loading={busy} onClick={async () => {
           setBusy(true);
           try { unwrap(await supabase.rpc('signature_settings_save', { p_value: { ...s, lignes: s.lignes.filter((l) => l.trim()) } })); toast('success', 'Réglages enregistrés'); }
@@ -80,11 +80,25 @@ export function SignatureSettingsPage() {
                 {s[l.key] && <Button size="sm" variant="ghost" aria-label="Rétablir le logo d’origine" onClick={() => set({ [l.key]: null })}><RotateCcw /></Button>}
               </li>))}</ul>
           </Card>
+          <Card title="Carte professionnelle">
+            <div className="space-y-3">
+              <TextField label="Bandeau (au-dessus du titre)" maxLength={120} value={s.carteEntete} onChange={(e) => set({ carteEntete: e.target.value })} />
+              <TextField label="Titre" maxLength={120} value={s.carteTitre} onChange={(e) => set({ carteTitre: e.target.value })} />
+              <TextField label="Pied de carte, ligne 1" maxLength={120} value={s.cartePied1} onChange={(e) => set({ cartePied1: e.target.value })} />
+              <TextField label="Pied de carte, ligne 2" maxLength={120} value={s.cartePied2} onChange={(e) => set({ cartePied2: e.target.value })} />
+              <p className="text-xs text-muted">Les logos de la carte sont ceux du haut et du bas ci-dessus. Nom, grade, poste, matricule, date de prise de fonctions et photo viennent de la fiche agent.</p>
+            </div>
+          </Card>
           <Button variant="ghost" onClick={() => setS({ ...DEFAULT_SIGNATURE })}><RotateCcw /> Tout rétablir par défaut</Button>
         </div>
-        <Card title="Aperçu (avec votre fiche)">
-          <SignaturePreview person={sample} settings={s} />
-        </Card>
+        <div className="space-y-6">
+          <Card title="Aperçu de la signature (avec votre fiche)">
+            <SignaturePreview person={sample} settings={s} />
+          </Card>
+          <Card title="Aperçu de la carte professionnelle">
+            <CardPreview settings={s} person={{ nom: sample.nom.split(' ').slice(1).join(' ') || sample.nom, prenom: sample.nom.split(' ')[0] ?? '', grade: gradeName ?? 'Grade', poste: sample.fonction || 'Poste', matricule: 'AG-000001', depuis: '2026-10-12', photo: sample.photo }} />
+          </Card>
+        </div>
       </div>
     </>
   );

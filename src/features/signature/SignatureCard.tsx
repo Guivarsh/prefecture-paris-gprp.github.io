@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Download, PenLine } from 'lucide-react';
+import { Copy, Download, IdCard, PenLine } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/Toast';
 import { photoUrl } from '@/components/ui/Avatar';
 import type { Agent } from '@/types/db';
 import { canvasBlob, defaultEmail, displayName, renderSignature, withDefaults, type SignaturePerson, type SignatureSettings } from './render';
+import { renderCard, type CardPerson } from './card';
 
 export async function loadSignatureSettings(): Promise<SignatureSettings> {
   const { data } = await supabase.rpc('signature_settings');
@@ -77,7 +78,8 @@ export function MySignatureCard({ agent, profile, gradeName }: { agent: Agent | 
   const [settings, setSettings] = useState<SignatureSettings | null>(null);
   useEffect(() => { loadSignatureSettings().then(setSettings).catch(() => setSettings(withDefaults(null))); }, []);
   return (
-    <Card title="Ma signature" description="Bannière à mettre en signature d’e-mail ou à partager sur Discord, générée à partir de votre fiche." icon={<PenLine />} className="lg:col-span-2">
+    <Card title="Ma signature et ma carte" description="Bannière à mettre en signature d’e-mail ou à partager sur Discord, et carte professionnelle, générées à partir de votre fiche." icon={<PenLine />} className="lg:col-span-2"
+      actions={agent && <ProCardButton agent={agent} profile={profile} gradeName={gradeName} label="Ma carte professionnelle" title="Ma carte professionnelle" size="md" />}>
       {settings ? <SignaturePreview person={personFrom(agent, profile, gradeName, settings)} settings={settings} /> : <Spinner label="Chargement…" />}
     </Card>
   );
@@ -100,6 +102,73 @@ export function AgentSignatureButton({ agent, gradeName }: { agent: Agent; grade
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}><PenLine /> Signature</Button>
       {open && <Modal open size="lg" title={`Signature — ${displayName(agent.first_name, agent.last_name)}`} onClose={() => setOpen(false)}>
         {data ? <SignaturePreview person={data.person} settings={data.settings} /> : <Spinner label="Préparation…" />}
+      </Modal>}
+    </>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Carte professionnelle
+// -----------------------------------------------------------------------------
+export function cardFrom(agent: Pick<Agent, 'first_name' | 'last_name' | 'position' | 'matricule' | 'start_date' | 'arrival_date'>,
+  profile: { photo_path?: string | null; avatar_url?: string | null } | null, gradeName: string | null): CardPerson {
+  return {
+    nom: agent.last_name.trim(), prenom: displayName(agent.first_name, ''),
+    grade: gradeName ?? '', poste: agent.position ?? gradeName ?? '', matricule: agent.matricule,
+    depuis: agent.start_date ?? agent.arrival_date ?? null, photo: photoUrl(profile?.photo_path) ?? profile?.avatar_url ?? null,
+  };
+}
+
+export function CardPreview({ person, settings }: { person: CardPerson; settings: SignatureSettings }) {
+  const toast = useToast();
+  const [url, setUrl] = useState<string | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    let off = false;
+    const t = setTimeout(() => { renderCard(person, settings).then((c) => { if (off) return; canvas.current = c; setUrl(c.toDataURL('image/png')); }); }, 150);
+    return () => { off = true; clearTimeout(t); };
+  }, [person, settings]);
+  const fileName = `carte-professionnelle-${person.matricule.toLowerCase()}.png`;
+  return (
+    <div className="space-y-3">
+      <div className="mx-auto max-w-[640px]">
+        {url ? <img src={url} alt={`Carte professionnelle de ${person.prenom} ${person.nom}`} className="block w-full drop-shadow-lg" data-testid="card-image" /> : <div className="p-6"><Spinner label="Préparation…" /></div>}
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" disabled={!url} onClick={async () => {
+          const a = document.createElement('a'); a.href = URL.createObjectURL(await canvasBlob(canvas.current!)); a.download = fileName; a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }}><Download /> Télécharger</Button>
+        <Button disabled={!url} onClick={async () => {
+          try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': await canvasBlob(canvas.current!) })]); toast('success', 'Carte copiée : collez-la dans Discord'); }
+          catch { toast('danger', 'Copie impossible sur cet appareil : utilisez « Télécharger »'); }
+        }}><Copy /> Copier l’image</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Bouton qui ouvre la carte professionnelle d'un agent. */
+export function ProCardButton({ agent, profile, gradeName, label = 'Carte professionnelle', title = 'Carte professionnelle', size = 'sm' }: {
+  agent: Agent; profile?: { photo_path?: string | null; avatar_url?: string | null } | null; gradeName: string | null; label?: string; title?: string; size?: 'sm' | 'md';
+}) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<{ person: CardPerson; settings: SignatureSettings } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      const settings = await loadSignatureSettings();
+      const prof = profile !== undefined ? profile
+        : agent.profile_id ? (await supabase.from('profiles').select('photo_path, avatar_url').eq('id', agent.profile_id).maybeSingle()).data : null;
+      setData({ person: cardFrom(agent, prof, gradeName), settings });
+    })().catch(() => undefined);
+  }, [open, agent, profile, gradeName]);
+  return (
+    <>
+      <Button size={size} variant="secondary" onClick={() => setOpen(true)}><IdCard /> {label}</Button>
+      {open && <Modal open size="lg" title={title} onClose={() => setOpen(false)}>
+        {data ? <CardPreview person={data.person} settings={data.settings} /> : <Spinner label="Préparation…" />}
+        <p className="mt-3 text-xs text-muted">Elle reprend le grade, le poste et la photo du moment : refaites-la après un changement.</p>
       </Modal>}
     </>
   );
