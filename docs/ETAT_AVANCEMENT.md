@@ -6,8 +6,17 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (33 migrations, RLS multi-comptes sur chaque module) | 567 assertions ✔ |
+| Tests SQL (34 migrations, RLS multi-comptes sur chaque module) | 603 assertions ✔ |
 | Cartes professionnelles (Mon espace, fiche agent) : image PNG avec photo, nom, prénom, grade, poste, matricule et date de prise de fonctions ; textes réglables | ✔ |
+| Tableau de direction (`direction.read`) : effectif, masse salariale, impôts émis / encaissés, impayés, budget, visiteurs, graphiques sur 4 à 26 semaines | ✔ |
+| Tâches et « À faire » : liste personnelle sur le tableau de bord (contrats à signer, entretiens, habilitations, déclarations, demandes…), tâches assignées à une personne ou à un service, retards visibles | ✔ |
+| Recrutement (`rh.recruit`) : postes ouverts, candidature via Discord (même compte en attente, /candidature), examen, entretien, notes internes, refus motivé, embauche = création de la fiche agent | ✔ |
+| Formations et habilitations (`rh.trainings`) : catalogue, validité en mois, échéances à 30 jours, retrait motivé, affichage fiche agent / Mon espace | ✔ |
+| Entretiens (`rh.evaluations`) : grille 1 à 5 aux critères réglables, objectifs, avis, transmission puis signature et commentaire de l’agent | ✔ |
+| Licences et autorisations (`licences.manage`) : types réglables (pièces, validité, frais, entreprise ou particulier), dépôt avec fichiers, échanges, complément, décision, numéro AUT, document imprimable | ✔ |
+| Contrôles fiscaux (`finance.controls`) : ciblage ou tirage au sort, convocation notifiée, rapport, redressement ajouté aux sanctions, onglet « Contrôles » de l’entreprise | ✔ |
+| Classement des entreprises : top et secteurs par semaine, publication et affichage des montants réglables | ✔ |
+| Sauvegarde et exports (`admin.backup`) : 15 exports Excel (CSV) et sauvegarde complète JSON, inscrits au journal | ✔ |
 | Signatures (Mon espace, fiche agent, Administration → Signatures) : bannière PNG générée avec photo, nom, fonction, e-mail et Discord ; textes de l’organisation, couleur, domaine e-mail et logos réglables | ✔ |
 | Règlement intérieur (/reglement) : catégories colorées et ordonnées, sommaire, éditeur mis en forme (police, taille, couleur, surlignage, gras, italique, souligné, barré, titres, puces, numérotation, citation, alignement, liens), historique des versions, impression | ✔ |
 | Espace informations (/informations) : informations et notes de service avec texte mis en forme, images et fichiers, destinataires Préfecture / entreprises / les deux, fenêtre à la prochaine connexion jusqu’à « J’ai lu », épinglage, date de fin, archivage, nombre de lecteurs | ✔ |

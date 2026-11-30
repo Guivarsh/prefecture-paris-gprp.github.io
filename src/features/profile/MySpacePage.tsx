@@ -1,4 +1,5 @@
 import { MySignatureCard } from '@/features/signature/SignatureCard';
+import { DevelopmentCards } from '@/features/mgmt/HrDevPages';
 import { useRef, useState } from 'react';
 import { Camera, IdCard, KeyRound, Trash2, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -133,6 +134,7 @@ export function MySpacePage() {
               {agent && <p className="mt-4 text-xs text-muted">Une information est inexacte ? Les modifications sont effectuées par les Ressources humaines.</p>}
             </Card>
             {agent && <HrRecords agentId={agent.id} mode="self" />}
+            {agent && <DevelopmentCards agentId={agent.id} self />}
             <Card title="Mes permissions" description="Attribuées individuellement par l’administration." icon={<KeyRound />}>
               {permissions.size === 0 ? <Alert tone="info">Aucune permission ne vous est encore attribuée.</Alert> : (
                 <ul className="flex flex-wrap gap-1.5">{perms.filter((p) => permissions.has(p.code)).map((p) => <li key={p.code}><Badge tone="info">{p.label}</Badge></li>)}</ul>)}

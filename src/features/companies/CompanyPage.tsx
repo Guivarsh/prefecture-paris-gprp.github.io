@@ -21,12 +21,13 @@ import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
 import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
 import { FinancesTab } from './FinancesTab';
 import { TaxOverview } from './TaxOverview';
+import { CompanyControlsTab } from '@/features/mgmt/FinanceExtraPages';
 
-const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'acces'] as const;
+const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'controles', 'acces'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   synthese: 'Synthèse', imposition: 'Imposition', declarations: 'Déclarations', finances: 'Charges et compte', bulletins: 'Bulletins et paiements', salaries: 'Salariés',
-  dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', acces: 'Accès et déclarants',
+  dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', controles: 'Contrôles', acces: 'Accès et déclarants',
 };
 
 /** Espace entreprise unique, partagé par le dirigeant actuel et les agents
@@ -66,6 +67,7 @@ export function CompanyPage() {
         {tab === 'salaries' && <EmployeesTab data={data} reload={q.reload} />}
         {tab === 'dirigeants' && <LeadersTab data={data} reload={q.reload} />}
         {tab === 'sanctions' && <SanctionsTab data={data} reload={q.reload} />}
+        {tab === 'controles' && <CompanyControlsTab companyId={data.company.id} />}
         {tab === 'finances' && <FinancesTab data={data} canEdit={canBooks} reload={q.reload} />}
         {tab === 'acces' && (staff || leaderNow) && <AccessTab data={data} reload={q.reload} staff={staff} />}
       </>
