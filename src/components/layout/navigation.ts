@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Banknote, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  AlertOctagon, Banknote, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -15,6 +15,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/notifications', label: 'Notifications', icon: Bell },
     { to: '/messagerie', label: 'Messagerie', icon: MessagesSquare, approvedOnly: true },
     { to: '/documents', label: 'Documents', icon: Library, check: { any: ['documents.read', 'documents.write'] } },
+    { to: '/generateur', label: 'Générateur de documents', icon: FilePlus2, check: { any: ['docgen.use', 'docgen.manage'] } },
     { to: '/mon-espace', label: 'Mon espace', icon: UserRound },
     { to: '/mes-contrats', label: 'Mes contrats', icon: FileSignature, approvedOnly: true },
     { to: '/mes-bulletins', label: 'Mes bulletins de paie', icon: Receipt, approvedOnly: true },
@@ -22,6 +23,7 @@ export const NAVIGATION: NavGroup[] = [
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true },
+    { to: '/organigramme', label: 'Organigramme', icon: Network, approvedOnly: true },
   ] },
   { label: 'Sécurité', items: [
     { to: '/securite/registre', label: 'Registre des visiteurs', icon: DoorOpen, check: { any: ['security.visitors'] } },

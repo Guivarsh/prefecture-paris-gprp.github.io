@@ -69,7 +69,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** Police « manuscrite » des signatures (fichier servi par le site : /fonts). */
 export const HAND_FONT = { name: 'Dancing Script', file: 'DancingScript-Regular.ttf' };
 const HAND_RPR = `<w:rPr><w:rFonts w:ascii="${HAND_FONT.name}" w:hAnsi="${HAND_FONT.name}" w:cs="${HAND_FONT.name}"/><w:color w:val="1F3A8A"/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr>`;
-type Resolved = string | { hand: string } | null;
+export type Resolved = string | { hand: string } | null;
 
 /** Propriétés du « run » Word qui contient la position (pour reprendre la mise en forme après une signature). */
 function runProps(xml: string, at: number): string {
@@ -315,26 +315,36 @@ export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Ar
   if (!file) throw new Error('Ce contrat n’utilise pas de modèle fichier');
   if ((await sha256Hex(templateBytes)) !== file.sha256) throw new Error('Le fichier modèle ne correspond pas à celui du contrat (empreinte différente)');
   const values = tagValues(doc);
-  const resolve = (tag: string) => resolveTag(file.mapping[tag], values);
-  // Word : la signature (nom du signataire) est écrite dans une police manuscrite.
+  // La signature (nom du signataire) est écrite dans une police manuscrite.
   const signer: Record<string, ContractSignature | undefined> = {
     signatureAgent: doc.signatures.find((x) => x.role === 'agent'), signaturePrefecture: doc.signatures.find((x) => x.role === 'prefecture'),
   };
-  let usedHand = false;
-  const resolveDocx = (tag: string): Resolved => {
+  const resolve = (tag: string): Resolved => {
     const e = file.mapping[tag];
     const who = e?.source === 'champ' ? signer[e.key] : undefined;
-    if (who) { usedHand = true; return { hand: who.rp_name }; }
-    return resolve(tag);
+    return who ? { hand: who.rp_name } : resolveTag(e, values);
   };
-  const fileName = `${doc.ref}-v${doc.version}.${file.format}`;
+  return fillTemplateFile(templateBytes, file.format, resolve, {
+    ...opts, fileName: `${doc.ref}-v${doc.version}.${file.format}`, trailer: { title: 'Attestation de signature', lines: attestation(doc) },
+  });
+}
 
-  if (file.format === 'pdf') {
+/** Remplit un modèle (Word, odt, PDF à champs ou à balises dans le texte).
+ *  `resolve` donne la valeur d'une balise (null : laissée telle quelle ;
+ *  { hand } : écrite dans la police manuscrite). `trailer` : paragraphe ou page
+ *  ajouté à la fin (attestation). */
+export async function fillTemplateFile(templateBytes: Uint8Array, format: FileFormat, resolve: (tag: string) => Resolved, opts: {
+  handFont?: Uint8Array | null; pdfText?: PdfTextReader | null; fileName: string; trailer?: { title: string; lines: string[] } | null;
+}): Promise<FilledFile> {
+  const asText = (tag: string): string | null => { const r = resolve(tag); return r == null ? null : typeof r === 'string' ? r : r.hand; };
+  const fileName = opts.fileName;
+
+  if (format === 'pdf') {
     const pdf = await PDFDocument.load(templateBytes);
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const form = pdf.getForm();
     for (const f of form.getFields()) {
-      const v = resolve(f.getName());
+      const v = asText(f.getName());
       if (v == null) continue;
       if (f instanceof PDFTextField) { if (v.includes('\n')) f.enableMultiline(); f.setText(v.split('\n').map(pdfSafe).join('\n')); }
       else if (f instanceof PDFCheckBox) { if (/^(oui|x|vrai|1|true)$/i.test(v.trim())) f.check(); else f.uncheck(); }
@@ -347,7 +357,7 @@ export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Ar
       let hand: PDFFont | null = null;
       const pages = pdf.getPages();
       for (const h of hits) {
-        const raw = resolveDocx(h.tag);
+        const raw = resolve(h.tag);
         if (raw == null) continue;
         const page = pages[h.page];
         if (!page) continue;
@@ -367,22 +377,26 @@ export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Ar
         lines.forEach((l, i) => page.drawText(l, { x: h.x, y: h.y - i * sz * 1.2, size: sz, font, color: rgb(0.05, 0.05, 0.08) }));
       }
     }
-    const page = pdf.addPage([595.28, 841.89]);
-    let y = 780;
-    page.drawText(pdfSafe('Attestation de signature'), { x: 56, y, size: 14, font: await pdf.embedFont(StandardFonts.HelveticaBold) });
-    y -= 28;
-    for (const line of attestation(doc)) for (const l of wrap(line, font, 9, 483)) { page.drawText(l, { x: 56, y, size: 9, font, color: rgb(0.15, 0.15, 0.2) }); y -= 14; }
+    if (opts.trailer) {
+      const page = pdf.addPage([595.28, 841.89]);
+      let y = 780;
+      page.drawText(pdfSafe(opts.trailer.title), { x: 56, y, size: 14, font: await pdf.embedFont(StandardFonts.HelveticaBold) });
+      y -= 28;
+      for (const line of opts.trailer.lines) for (const l of wrap(line, font, 9, 483)) { page.drawText(l, { x: 56, y, size: 9, font, color: rgb(0.15, 0.15, 0.2) }); y -= 14; }
+    }
     return { bytes: await pdf.save(), format: 'pdf', mime: FILE_MIME.pdf, fileName };
   }
 
-  const files = openZip(templateBytes, file.format);
+  let usedHand = false;
+  const resolveXml = (tag: string): Resolved => { const r = resolve(tag); if (r != null && typeof r !== 'string') usedHand = true; return r; };
+  const files = openZip(templateBytes, format);
   for (const name of Object.keys(files)) {
-    if (!PARTS[file.format].test(name)) continue;
-    let xml = replaceInXml(strFromU8(files[name]!), file.format, file.format === 'docx' ? resolveDocx : resolve);
-    const main = file.format === 'docx' ? name === 'word/document.xml' : name === 'content.xml';
-    if (main) {
-      const lines = attestation(doc).map(esc);
-      if (file.format === 'docx') {
+    if (!PARTS[format].test(name)) continue;
+    let xml = replaceInXml(strFromU8(files[name]!), format, resolveXml);
+    const main = format === 'docx' ? name === 'word/document.xml' : name === 'content.xml';
+    if (main && opts.trailer) {
+      const lines = opts.trailer.lines.map(esc);
+      if (format === 'docx') {
         const block = lines.map((l, i) => `<w:p><w:pPr><w:spacing w:before="${i ? 0 : 480}" w:after="0"/></w:pPr><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="555555"/></w:rPr><w:t xml:space="preserve">${l}</w:t></w:r></w:p>`).join('');
         const at = xml.lastIndexOf('<w:sectPr');
         const pos = at >= 0 && at > xml.lastIndexOf('</w:p>') ? at : xml.lastIndexOf('</w:body>');
@@ -394,10 +408,10 @@ export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Ar
     }
     files[name] = strToU8(xml);
   }
-  if (file.format === 'docx' && usedHand && opts.handFont) embedFont(files, HAND_FONT.name, opts.handFont);
+  if (format === 'docx' && usedHand && opts.handFont) embedFont(files, HAND_FONT.name, opts.handFont);
   const zippable: Zippable = {};
   // OpenDocument : « mimetype » en premier et non compressé.
   if (files.mimetype) zippable.mimetype = [files.mimetype, { level: 0 }];
   for (const [n, d] of Object.entries(files)) if (n !== 'mimetype') zippable[n] = d;
-  return { bytes: zipSync(zippable), format: file.format, mime: FILE_MIME[file.format], fileName };
+  return { bytes: zipSync(zippable), format, mime: FILE_MIME[format], fileName };
 }
