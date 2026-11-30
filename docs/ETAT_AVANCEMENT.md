@@ -6,7 +6,8 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (29 migrations, RLS multi-comptes sur chaque module) | 535 assertions ✔ |
+| Tests SQL (30 migrations, RLS multi-comptes sur chaque module) | 551 assertions ✔ |
+| Espace informations (/informations) : informations et notes de service avec texte mis en forme, images et fichiers, destinataires Préfecture / entreprises / les deux, fenêtre à la prochaine connexion jusqu’à « J’ai lu », épinglage, date de fin, archivage, nombre de lecteurs | ✔ |
 | Organigramme (/organigramme) : services reliés par des flèches, étiquettes photo + nom + fonction, responsables, couleurs, zoom, vue liste sur téléphone, export image, édition (services, sous-services, personnes du personnel ou externes, photos), import depuis le personnel | ✔ |
 | Générateur de documents (/generateur) : modèles Word, odt ou PDF à balises, cases du formulaire personnalisables (texte, date, nombre, liste, oui/non, obligatoire, valeur par défaut), chaque case liée à une balise, valeurs automatiques (référence, date, auteur, signature manuscrite), versions, historique | ✔ |
 | Contrat de travail officiel en PDF à balises (valeurs écrites à la place des balises, signature manuscrite, archive PDF) ; modèles Word convertis en PDF dans le navigateur ; modèle officiel installé et mis à jour automatiquement, signature au nom du signataire en police manuscrite (intégrée au fichier), cadres de page correctement affichés | ✔ |
