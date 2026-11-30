@@ -18,3 +18,7 @@ select tests.logout();
 select tests.login((select pending from u));
 select tests.throws($$select public.signature_settings()$$, 'compte non validé refusé', '42501');
 select tests.logout();
+select tests.login((select adm from u));
+select public.signature_settings_save('{"carteEntete":"PRÉFECTURE DE POLICE · GRAND PARIS","carteTitre":"CARTE PROFESSIONNELLE","cartePied1":"Carte strictement personnelle."}');
+select tests.ok(public.signature_settings() ->> 'carteTitre' = 'CARTE PROFESSIONNELLE', 'textes de la carte professionnelle enregistrés');
+select tests.logout();
