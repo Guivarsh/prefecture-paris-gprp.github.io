@@ -6,7 +6,7 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (34 migrations, RLS multi-comptes sur chaque module) | 603 assertions ✔ |
+| Tests SQL (35 migrations, RLS multi-comptes sur chaque module) | 629 assertions ✔ |
 | Cartes professionnelles (Mon espace, fiche agent) : image PNG avec photo, nom, prénom, grade, poste, matricule et date de prise de fonctions ; textes réglables | ✔ |
 | Tableau de direction (`direction.read`) : effectif, masse salariale, impôts émis / encaissés, impayés, budget, visiteurs, graphiques sur 4 à 26 semaines | ✔ |
 | Tâches et « À faire » : liste personnelle sur le tableau de bord (contrats à signer, entretiens, habilitations, déclarations, demandes…), tâches assignées à une personne ou à un service, retards visibles | ✔ |
@@ -17,6 +17,7 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 | Contrôles fiscaux (`finance.controls`) : ciblage ou tirage au sort, convocation notifiée, rapport, redressement ajouté aux sanctions, onglet « Contrôles » de l’entreprise | ✔ |
 | Classement des entreprises : top et secteurs par semaine, publication et affichage des montants réglables | ✔ |
 | Sauvegarde et exports (`admin.backup`) : 15 exports Excel (CSV) et sauvegarde complète JSON, inscrits au journal | ✔ |
+| Alertes d’incohérence sur les déclarations : 13 contrôles automatiques au dépôt (variation du CA, salaires et charges vs CA, registre des salariés et des charges, solde du compte, rectificatives, retards…), niveaux information / attention / grave aux seuils réglables, classement motivé, notification et Discord selon le niveau | ✔ |
 | Signatures (Mon espace, fiche agent, Administration → Signatures) : bannière PNG générée avec photo, nom, fonction, e-mail et Discord ; textes de l’organisation, couleur, domaine e-mail et logos réglables | ✔ |
 | Règlement intérieur (/reglement) : catégories colorées et ordonnées, sommaire, éditeur mis en forme (police, taille, couleur, surlignage, gras, italique, souligné, barré, titres, puces, numérotation, citation, alignement, liens), historique des versions, impression | ✔ |
 | Espace informations (/informations) : informations et notes de service avec texte mis en forme, images et fichiers, destinataires Préfecture / entreprises / les deux, fenêtre à la prochaine connexion jusqu’à « J’ai lu », épinglage, date de fin, archivage, nombre de lecteurs | ✔ |

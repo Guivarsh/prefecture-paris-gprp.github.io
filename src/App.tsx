@@ -24,6 +24,7 @@ import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsP
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { CompanyPage } from '@/features/companies/CompanyPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
+import { DeclarationAlertsPage } from '@/features/fiscal/DeclarationAlerts';
 import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
 import { AgentsPage } from '@/features/rh/AgentsPage';
 import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
@@ -141,6 +142,9 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.declarations'] }} />}>
             <Route path="fiscalite/declarations" element={<DeclarationsPage />} />
             <Route path="fiscalite/declarations/:id" element={<DeclarationsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.declarations', 'finance.rules'] }} />}>
+            <Route path="fiscalite/alertes" element={<DeclarationAlertsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.rules'] }} />}>
             <Route path="fiscalite/regles" element={<TaxRulesPage />} />
