@@ -15,6 +15,13 @@ export async function loadTemplateFile(path: string): Promise<Uint8Array> {
   return new Uint8Array(await data.arrayBuffer());
 }
 
+/** Contrat Word rempli → PDF affiché et téléchargé (un .odt reste affiché tel quel). */
+async function asPdf(f: FilledFile): Promise<FilledFile> {
+  if (f.format !== 'docx') return f;
+  const { docxToPdf } = await import('@/lib/docxToPdf');
+  return { bytes: await docxToPdf(f.bytes), format: 'pdf', mime: 'application/pdf', fileName: f.fileName.replace(/\.docx$/, '.pdf') };
+}
+
 let handFont: Promise<Uint8Array | null> | null = null;
 /** Police manuscrite des signatures, intégrée aux contrats Word. */
 export function loadHandFont(): Promise<Uint8Array | null> {
@@ -36,7 +43,7 @@ export function ContractDocument({ contract, version, signatures }: { contract: 
       template: version.template, content_hash: version.content_hash, signatures: signatures.filter((s) => s.version_id === version.id) };
     const file = version.template.file;
     const job: Promise<FilledFile> = file
-      ? Promise.all([loadTemplateFile(file.path), loadHandFont()]).then(([tpl, font]) => buildContractFile(doc, tpl, { handFont: font }))
+      ? Promise.all([loadTemplateFile(file.path), loadHandFont()]).then(([tpl, font]) => buildContractFile(doc, tpl, { handFont: font })).then(asPdf)
       : buildContractPdf(doc).then((bytes) => ({ bytes, format: 'pdf' as const, mime: 'application/pdf', fileName: `${contract.ref}-v${version.version}.pdf` }));
     job.then((r) => { if (!off) setOut(r); }).catch((e: Error) => !off && setError(e.message));
     return () => { off = true; };
