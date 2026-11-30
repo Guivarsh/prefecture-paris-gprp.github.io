@@ -1,5 +1,6 @@
 // Génération du PDF d'un bulletin d'imposition à partir de son INSTANTANÉ
 // (jamais recalculé). Dépend uniquement de pdf-lib (Deno via npm: et Node).
+import { frDateTime } from './dates.ts';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 
 export interface Tranche { de: number; a: number | null; base: number; taux: number; libelle?: string; montant: number }
@@ -24,7 +25,7 @@ export function pdfSafe(s: string): string {
     .replace(/[–—]/g, '-').replace(/[^\x20-\x7e -ÿ€]/g, '');
 }
 export const euro = (n: number) => pdfSafe(new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n)) + ' €';
-const fmtDate = (s: string) => pdfSafe(new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(s)));
+const fmtDate = (s: string) => pdfSafe(frDateTime(s));
 
 export async function buildAssessmentPdf(a: AssessmentForPdf): Promise<Uint8Array> {
   const doc = await PDFDocument.create();

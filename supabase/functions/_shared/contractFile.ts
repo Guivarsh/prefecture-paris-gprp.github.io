@@ -2,6 +2,7 @@
 // champs de formulaire). Détection des balises, remplissage, attestation de
 // signature. Partagé par le site (aperçu, lecture, téléchargement) et l'Edge
 // Function (archivage) : le même fichier est produit des deux côtés.
+import { frDateTime } from './dates.ts';
 import { unzipSync, zipSync, strFromU8, strToU8, type Zippable } from 'fflate';
 import { PDFCheckBox, PDFDocument, PDFTextField, StandardFonts, rgb } from 'pdf-lib';
 import { pdfSafe } from './assessmentPdf.ts';
@@ -19,8 +20,8 @@ export function formatOf(fileName: string): FileFormat | null {
   return ext === 'docx' || ext === 'odt' || ext === 'pdf' ? ext : null;
 }
 
-/** Balises reconnues dans un document Word / odt : {{x}}, {x}, «x», <<x>>, [[x]], [X]. */
-const TAG_RE = /\{\{\s*([^{}\0]{1,60}?)\s*\}\}|«\s*([^«»\0]{1,60}?)\s*»|<<\s*([^<>\0]{1,60}?)\s*>>|\[\[\s*([^[\]\0]{1,60}?)\s*\]\]|\{([A-Za-zÀ-ÿ_][\wÀ-ÿ .-]{0,40})\}|\[([A-ZÀ-Ý_][A-Z0-9À-Ý_ .-]{0,40})\]/g;
+/** Balises reconnues dans un document Word / odt : {{x}}, {x}, «x», <<x>>, [[x]], [X], [insérer …]. */
+const TAG_RE = /\{\{\s*([^{}\0]{1,60}?)\s*\}\}|«\s*([^«»\0]{1,60}?)\s*»|<<\s*([^<>\0]{1,60}?)\s*>>|\[\[\s*([^[\]\0]{1,60}?)\s*\]\]|\{([A-Za-zÀ-ÿ_][\wÀ-ÿ .-]{0,40})\}|\[([A-ZÀ-Ý_][A-Z0-9À-Ý_ .-]{0,40})\]|\[([Ii]ns[ée]rer[^[\]\0]{0,40}?)\]/g;
 const normTag = (t: string) => t.replace(/\s+/g, ' ').trim();
 
 // -----------------------------------------------------------------------------
@@ -64,13 +65,34 @@ function textView(xml: string, format: 'docx' | 'odt'): { text: string; units: (
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function replaceInXml(xml: string, format: 'docx' | 'odt', resolve: (tag: string) => string | null): string {
+/** Police « manuscrite » des signatures (fichier servi par le site : /fonts). */
+export const HAND_FONT = { name: 'Dancing Script', file: 'DancingScript-Regular.ttf' };
+const HAND_RPR = `<w:rPr><w:rFonts w:ascii="${HAND_FONT.name}" w:hAnsi="${HAND_FONT.name}" w:cs="${HAND_FONT.name}"/><w:color w:val="1F3A8A"/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr>`;
+type Resolved = string | { hand: string } | null;
+
+/** Propriétés du « run » Word qui contient la position (pour reprendre la mise en forme après une signature). */
+function runProps(xml: string, at: number): string {
+  const start = Math.max(xml.lastIndexOf('<w:r>', at), xml.lastIndexOf('<w:r ', at));
+  if (start < 0) return '';
+  const m = /^<w:r(?:\s[^>]*)?>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)?/.exec(xml.slice(start, at));
+  return m?.[1] ?? '';
+}
+
+function replaceInXml(xml: string, format: 'docx' | 'odt', resolve: (tag: string) => Resolved): string {
   const { text, units } = textView(xml, format);
   const edits: { start: number; end: number; insert: string }[] = [];
   for (const m of text.matchAll(TAG_RE)) {
-    const value = resolve(normTag(m[0]));
-    if (value == null) continue;
+    const raw = resolve(normTag(m[0]));
+    if (raw == null) continue;
     const span = units.slice(m.index!, m.index! + m[0].length) as Unit[];
+    if (typeof raw !== 'string' && format === 'docx') {
+      // Signature : nom écrit dans la police manuscrite, dans un run à part.
+      const insert = `</w:t></w:r><w:r>${HAND_RPR}<w:t xml:space="preserve">${esc(raw.hand)}</w:t></w:r><w:r>${runProps(xml, span[0]!.start)}<w:t xml:space="preserve">`;
+      edits.push({ start: span[0]!.start, end: span[0]!.end, insert });
+      for (const u of span.slice(1)) edits.push({ start: u.start, end: u.end, insert: '' });
+      continue;
+    }
+    const value = typeof raw === 'string' ? raw : raw.hand;
     const lines = value.split('\n').map(esc);
     const insert = format === 'docx' ? lines.join('</w:t><w:br/><w:t xml:space="preserve">') : lines.join('<text:line-break/>');
     edits.push({ start: span[0]!.start, end: span[0]!.end, insert });
@@ -113,14 +135,14 @@ export async function detectTags(bytes: Uint8Array, format: FileFormat): Promise
 // -----------------------------------------------------------------------------
 // Valeurs des balises
 // -----------------------------------------------------------------------------
-const fmtDateTime = (s: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(s));
+const fmtDateTime = (s: string) => frDateTime(s);
 
 /** Informations du contrat proposées pour les balises (hors saisies libres). */
 export const SOURCE_FIELDS: { key: string; label: string; group: string }[] = [
   ...([['nom', 'Nom complet'], ['naissance', 'Date de naissance'], ['adresse', 'Adresse'], ['discordId', 'Identifiant Discord'], ['email', 'Courriel'], ['telephone', 'Téléphone']] as const)
     .map(([key, label]) => ({ key, label, group: 'Agent' })),
   ...([['type', 'Type de contrat'], ['poste', 'Poste'], ['service', 'Service'], ['superieur', 'Supérieur hiérarchique'], ['taux', 'Taux horaire'],
-    ['heures', 'Heures hebdomadaires'], ['essai', 'Période d’essai'], ['horaires', 'Horaires'], ['priseFonctions', 'Prise de fonctions'], ['fin', 'Date de fin'], ['objet', 'Objet (avenant)']] as const)
+    ['heures', 'Heures hebdomadaires'], ['essai', 'Période d’essai'], ['horaires', 'Horaires'], ['priseFonctions', 'Prise de fonctions'], ['fin', 'Date de fin'], ['dateSignature', 'Date de signature'], ['objet', 'Objet (avenant)']] as const)
     .map(([key, label]) => ({ key, label, group: 'Contrat' })),
   ...([['denomination', 'Dénomination de l’employeur'], ['representant', 'Représentant'], ['qualite', 'Qualité du représentant'], ['fonction', 'Fonction'],
     ['byNom', 'Établi par'], ['lieu', 'Lieu'], ['ville', 'Ville'], ['duree', 'Durée du travail'], ['versement', 'Versement'], ['equipements', 'Équipements'],
@@ -131,10 +153,20 @@ export const SOURCE_FIELDS: { key: string; label: string; group: string }[] = [
     .map(([key, label]) => ({ key, label, group: 'Document et signatures' })),
 ];
 
+/** Noms de balise courants rapprochés d'une information (comparaison sans accents ni ponctuation). */
+const ALIASES: Record<string, string> = {
+  reference: 'ref', referencecontrat: 'ref', numero: 'ref', datefonction: 'priseFonctions', datefonctions: 'priseFonctions', dateprisefonction: 'priseFonctions',
+  dateprisefonctions: 'priseFonctions', datedebut: 'priseFonctions', datesignature: 'dateSignature', signature: 'signatureAgent', signaturesalarie: 'signatureAgent',
+  signatureagent: 'signatureAgent', signatureemployeur: 'signaturePrefecture', datenaissance: 'naissance', tel: 'telephone', mail: 'email', courriel: 'email',
+  nomprenom: 'nom', nometprenom: 'nom', tauxhoraire: 'taux', heureshebdomadaires: 'heures', superieurhierarchique: 'superieur', datefin: 'fin', typecontrat: 'type',
+};
+
 /** Suggestion automatique : une balise « {{nom}} », « «Poste» » ou « [TAUX HORAIRE] » est rapprochée d'une information. */
 export function suggestMapping(tag: string): MappingEntry {
   const bare = tag.replace(/^[{[«<]+|[}\]»>]+$/g, '').trim();
   const n = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const alias = ALIASES[n(bare)];
+  if (alias) return { source: 'champ', key: alias };
   const hit = SOURCE_FIELDS.find((f) => n(f.key) === n(bare) || n(f.label) === n(bare));
   return hit ? { source: 'champ', key: hit.key } : { source: 'ignorer' };
 }
@@ -175,6 +207,51 @@ function attestation(doc: ContractDoc): string[] {
 }
 
 // -----------------------------------------------------------------------------
+// Police intégrée au document Word (lisible même si elle n'est pas installée).
+// Format « odttf » : 32 premiers octets masqués par la clé (GUID) du fontTable.
+// -----------------------------------------------------------------------------
+export function obfuscateFont(font: Uint8Array, guid: string): Uint8Array {
+  const hex = guid.replace(/[{}-]/g, '');
+  const key = new Array<number>(16);
+  for (let i = 0; i < 16; i++) key[15 - i] = parseInt(hex.substr(i * 2, 2), 16);
+  const out = new Uint8Array(font);
+  for (let i = 0; i < 32 && i < out.length; i++) out[i] = out[i]! ^ key[i % 16]!;
+  return out;
+}
+
+function embedFont(files: Record<string, Uint8Array>, name: string, font: Uint8Array) {
+  const guid = '{3F2A1C4D-5B6E-4F70-8192-A3B4C5D6E7F8}';
+  const rid = 'rIdHandFont1';
+  const target = 'fonts/hand-signature.odttf';
+  files[`word/${target}`] = obfuscateFont(font, guid);
+  const entry = `<w:font w:name="${name}"><w:charset w:val="00"/><w:family w:val="script"/><w:pitch w:val="variable"/><w:embedRegular r:id="${rid}" w:fontKey="${guid}"/></w:font>`;
+  const ft = files['word/fontTable.xml'] ? strFromU8(files['word/fontTable.xml']) : null;
+  if (ft) {
+    let x = ft.replace(new RegExp(`<w:font w:name="${name}"[\\s\\S]*?</w:font>`), '');
+    if (!/xmlns:r=/.test(x)) x = x.replace(/<w:fonts\b/, '<w:fonts xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"');
+    files['word/fontTable.xml'] = strToU8(x.replace('</w:fonts>', `${entry}</w:fonts>`));
+  } else {
+    files['word/fontTable.xml'] = strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${entry}</w:fonts>`);
+    const dr = files['word/_rels/document.xml.rels'];
+    if (dr && !strFromU8(dr).includes('/fontTable')) {
+      files['word/_rels/document.xml.rels'] = strToU8(strFromU8(dr).replace('</Relationships>', '<Relationship Id="rIdFontTableHand" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/></Relationships>'));
+    }
+  }
+  const relsName = 'word/_rels/fontTable.xml.rels';
+  const rel = `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/font" Target="${target}"/>`;
+  const rels = files[relsName] ? strFromU8(files[relsName]).replace(new RegExp(`<Relationship Id="${rid}"[^>]*/>`), '') : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  files[relsName] = strToU8(rels.replace('</Relationships>', `${rel}</Relationships>`));
+  const ct = strFromU8(files['[Content_Types].xml'] ?? strToU8(''));
+  if (ct && !/Extension="odttf"/i.test(ct)) {
+    files['[Content_Types].xml'] = strToU8(ct.replace('</Types>', '<Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/></Types>'));
+  }
+  // Fichier modèle sans table des polices déclarée dans les types : rien d'autre à faire (Override inutile pour une partie existante).
+  if (!/fontTable\.xml/.test(strFromU8(files['[Content_Types].xml'] ?? strToU8(''))) && !ft) {
+    files['[Content_Types].xml'] = strToU8(strFromU8(files['[Content_Types].xml']!).replace('</Types>', '<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/></Types>'));
+  }
+}
+
+// -----------------------------------------------------------------------------
 // Remplissage
 // -----------------------------------------------------------------------------
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -186,12 +263,23 @@ export interface FilledFile { bytes: Uint8Array; format: FileFormat; mime: strin
 
 /** Produit le document rempli. Le modèle doit correspondre exactement à
  *  l'empreinte figée dans la version (sinon refus : rien n'est substitué). */
-export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Array): Promise<FilledFile> {
+export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Array, opts: { handFont?: Uint8Array | null } = {}): Promise<FilledFile> {
   const file = doc.template.file;
   if (!file) throw new Error('Ce contrat n’utilise pas de modèle fichier');
   if ((await sha256Hex(templateBytes)) !== file.sha256) throw new Error('Le fichier modèle ne correspond pas à celui du contrat (empreinte différente)');
   const values = tagValues(doc);
   const resolve = (tag: string) => resolveTag(file.mapping[tag], values);
+  // Word : la signature (nom du signataire) est écrite dans une police manuscrite.
+  const signer: Record<string, ContractSignature | undefined> = {
+    signatureAgent: doc.signatures.find((x) => x.role === 'agent'), signaturePrefecture: doc.signatures.find((x) => x.role === 'prefecture'),
+  };
+  let usedHand = false;
+  const resolveDocx = (tag: string): Resolved => {
+    const e = file.mapping[tag];
+    const who = e?.source === 'champ' ? signer[e.key] : undefined;
+    if (who) { usedHand = true; return { hand: who.rp_name }; }
+    return resolve(tag);
+  };
   const fileName = `${doc.ref}-v${doc.version}.${file.format}`;
 
   if (file.format === 'pdf') {
@@ -217,7 +305,7 @@ export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Ar
   const files = openZip(templateBytes, file.format);
   for (const name of Object.keys(files)) {
     if (!PARTS[file.format].test(name)) continue;
-    let xml = replaceInXml(strFromU8(files[name]!), file.format, resolve);
+    let xml = replaceInXml(strFromU8(files[name]!), file.format, file.format === 'docx' ? resolveDocx : resolve);
     const main = file.format === 'docx' ? name === 'word/document.xml' : name === 'content.xml';
     if (main) {
       const lines = attestation(doc).map(esc);
@@ -233,6 +321,7 @@ export async function buildContractFile(doc: ContractDoc, templateBytes: Uint8Ar
     }
     files[name] = strToU8(xml);
   }
+  if (file.format === 'docx' && usedHand && opts.handFont) embedFont(files, HAND_FONT.name, opts.handFont);
   const zippable: Zippable = {};
   // OpenDocument : « mimetype » en premier et non compressé.
   if (files.mimetype) zippable.mimetype = [files.mimetype, { level: 0 }];

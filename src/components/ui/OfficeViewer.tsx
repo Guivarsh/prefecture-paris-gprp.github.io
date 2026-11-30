@@ -26,6 +26,23 @@ export function OfficeViewer({ bytes, format, mime, fileName }: { bytes: Uint8Ar
   );
 }
 
+/** Images « derrière le texte » (cadres, fonds de page) : l'aperçu les plaçait
+ *  par-dessus le texte et décalées de la marge. On les remet sous le texte,
+ *  calées sur le bord de la page comme dans Word. */
+export function fixAnchoredImages(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('section.docx').forEach((sec) => { sec.style.position = 'relative'; sec.style.zIndex = '0'; sec.style.overflow = 'hidden'; });
+  root.querySelectorAll<HTMLElement>('div').forEach((d) => {
+    const img = d.querySelector<HTMLElement>(':scope > img');
+    if (!img || d.style.width !== '0px' || d.style.height !== '0px') return;
+    const sec = d.closest('section');
+    const left = (parseFloat(d.style.left) || 0) * 96 / 72;
+    if (sec && img.getBoundingClientRect().width > sec.getBoundingClientRect().width * 0.8) {
+      d.style.left = `${sec.getBoundingClientRect().left - d.getBoundingClientRect().left + 2 * left}px`;
+    }
+    d.style.zIndex = '-1';
+  });
+}
+
 function DocxView({ bytes }: { bytes: Uint8Array }) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{ loading: boolean; error: string | null }>({ loading: true, error: null });
@@ -38,6 +55,7 @@ function DocxView({ bytes }: { bytes: Uint8Array }) {
         if (!el || off) return;
         el.innerHTML = '';
         await renderAsync(new Blob([bytes]), el, undefined, { inWrapper: true, ignoreLastRenderedPageBreak: true, useBase64URL: true, renderComments: false });
+        fixAnchoredImages(el);
         // Aucun lien actif issu du fichier (javascript:, data:…).
         el.querySelectorAll('a').forEach((a) => { if (!/^https?:/i.test(a.getAttribute('href') ?? '')) a.removeAttribute('href'); a.setAttribute('rel', 'noopener noreferrer'); a.setAttribute('target', '_blank'); });
         if (!off) setState({ loading: false, error: null });

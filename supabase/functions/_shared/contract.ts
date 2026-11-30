@@ -1,6 +1,7 @@
 // Rendu d'un contrat à partir de sa version figée (modèle instantané + données).
 // Partagé par le site (lecteur, téléchargement) et l'Edge Function (archivage) :
 // le même document est produit des deux côtés.
+import { frDate, frDateTime } from './dates.ts';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { pdfSafe } from './assessmentPdf.ts';
 
@@ -29,7 +30,7 @@ export function fmt(v: unknown): string {
   const s = String(v);
   if (ISO_DATE.test(s)) {
     const d = new Date(`${s}T12:00:00Z`);
-    if (!Number.isNaN(d.getTime())) return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(d);
+    if (!Number.isNaN(d.getTime())) return frDate(s);
   }
   return s;
 }
@@ -52,7 +53,7 @@ export function renderContract(doc: Pick<ContractDoc, 'kind' | 'data' | 'templat
   return { title: KIND_TITLE[doc.kind], articles };
 }
 
-const fmtDateTime = (s: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(s));
+const fmtDateTime = (s: string) => frDateTime(s);
 
 /** Coupe un texte en lignes tenant dans la largeur donnée. */
 export function wrap(text: string, font: PDFFont, size: number, width: number): string[] {

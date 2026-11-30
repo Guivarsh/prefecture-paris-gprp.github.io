@@ -15,10 +15,10 @@ const doc: ContractDoc = { ref: 'CT-ABCDEF', kind: 'contrat', version: 2, status
 describe('contrat', () => {
   it('remplit les variables avec les données puis le modèle', () => {
     expect(fillTemplate(template.articles[0]!.texte, doc.data, template.fields)).toBe(
-      'Amine KADER est engagé comme Agent le 21 novembre 2026 à Temps Plein, équipements : Badge, Tablette. Taux 3 300 €. Inconnu : ….');
+      'Amine KADER est engagé comme Agent le 21/11/2026 à Temps Plein, équipements : Badge, Tablette. Taux 3 300 €. Inconnu : ….');
   });
   it('ajoute la date de fin pour un contrat à durée déterminée', () =>
-    expect(fillTemplate('{{finTexte}}', { fin: '2026-12-31' }, {})).toBe(' jusqu’au 31 décembre 2026'));
+    expect(fillTemplate('{{finTexte}}', { fin: '2026-12-31' }, {})).toBe(' jusqu’au 31/12/2026'));
   it('un avenant affiche son objet', () => expect(renderContract({ ...doc, kind: 'avenant', data: { ...doc.data, objet: 'Promotion' } }).articles[1]!.texte).toBe('Promotion'));
   it('produit un PDF valide avec signatures et empreinte', async () => {
     const bytes = await buildContractPdf(doc);

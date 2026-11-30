@@ -1,3 +1,4 @@
+import { frDate } from '@shared/dates.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus, ShieldAlert } from 'lucide-react';
@@ -66,8 +67,8 @@ export function CalendarPage() {
   const move = (n: number) => setDay(view === 'jour' ? addDays(day, n) : view === 'semaine' ? addDays(day, 7 * n) : view === 'mois'
     ? `${new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 10)}` : addDays(day, 31 * n));
   const title = view === 'mois' ? dayLabel(`${day.slice(0, 7)}-15`, { month: 'long', year: 'numeric' })
-    : view === 'jour' ? dayLabel(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-    : `${dayLabel(from, { day: 'numeric', month: 'short' })} – ${dayLabel(addDays(to, -1), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    : view === 'jour' ? `${dayLabel(day, { weekday: 'long' })} ${frDate(day)}`
+    : `${frDate(from)} – ${frDate(addDays(to, -1))}`;
   const agents = refs.data?.agents ?? [];
   const services = refs.data?.services ?? [];
   const agentName = (id: string | null) => agents.find((x) => x.id === id)?.full_name ?? '';
@@ -106,15 +107,15 @@ export function CalendarPage() {
               <ul className="divide-y divide-border rounded-lg border border-border text-sm">{absences.map((a) => (
                 <li key={a.id}><button type="button" onClick={() => setAbsence(a)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-surface-2">
                   <span className="font-medium">{a.agent_name}</span>
-                  <span className="text-muted">{a.starts_on === a.ends_on ? dayLabel(a.starts_on, { weekday: 'short', day: 'numeric', month: 'short' })
-                    : `${dayLabel(a.starts_on, { day: 'numeric', month: 'short' })} → ${dayLabel(a.ends_on, { day: 'numeric', month: 'short' })}`}</span>
+                  <span className="text-muted">{a.starts_on === a.ends_on ? `${dayLabel(a.starts_on, { weekday: 'short' })} ${frDate(a.starts_on)}`
+                    : `${frDate(a.starts_on)} → ${frDate(a.ends_on)}`}</span>
                   {a.reason && <span className="truncate text-muted">· {a.reason}</span>}
                   <Badge tone={a.status === 'validee' ? 'warning' : 'neutral'}>{a.status === 'validee' ? 'Absent' : 'Absence demandée'}</Badge>
                 </button></li>))}</ul>
             </div>}
             <DataTable rows={list} rowKey={(a) => a.id} onRowClick={(a) => setParams({ rdv: a.id })} empty="Aucun rendez-vous sur la période"
               columns={[
-                { key: 'd', header: 'Date', value: (a) => a.starts_at, render: (a) => <span className="whitespace-nowrap">{dayLabel(dayKey(new Date(a.starts_at)), { weekday: 'short', day: 'numeric', month: 'short' })} · {timeLabel(a.starts_at)}</span> },
+                { key: 'd', header: 'Date', value: (a) => a.starts_at, render: (a) => <span className="whitespace-nowrap">{dayLabel(dayKey(new Date(a.starts_at)), { weekday: 'short' })} {frDate(dayKey(new Date(a.starts_at)))} · {timeLabel(a.starts_at)}</span> },
                 { key: 'v', header: 'Visiteur', value: (a) => `${a.visitor_last_name} ${a.visitor_first_name ?? ''}`, render: (a) => <span className="font-medium">{a.visitor_first_name} {a.visitor_last_name}</span> },
                 { key: 'm', header: 'Motif', value: (a) => a.reason, render: (a) => a.reason },
                 { key: 'h', header: 'Agent', value: (a) => agentName(a.host_agent_id), render: (a) => agentName(a.host_agent_id) || '—' },

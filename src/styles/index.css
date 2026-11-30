@@ -62,3 +62,13 @@
   .field-error { @apply mt-1 text-sm text-danger; }
   .tabular { font-variant-numeric: tabular-nums; }
 }
+
+/* Polices des bulletins du budget (aperçu identique à l'image envoyée sur Discord). */
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-SemiBold.otf') format('opentype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Bold.otf') format('opentype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-ExtraBold.otf') format('opentype'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/JetBrainsMono-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/JetBrainsMono-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+/* Signature « manuscrite » des contrats (aussi intégrée au fichier Word). */
+@font-face { font-family: 'Dancing Script'; src: url('/fonts/DancingScript-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }

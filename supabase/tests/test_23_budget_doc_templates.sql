@@ -1,0 +1,31 @@
+-- Modèles des bulletins du budget (Administration → Notifications Discord)
+create temp table u as select tests.create_user('Admin', '100000000000000071') as adm, tests.create_user('Autre', '100000000000000072') as other;
+grant select on u to authenticated;
+select tests.approve((select adm from u), array['discord.manage']);
+select tests.approve((select other from u), array['budget.read']);
+select tests.login((select adm from u));
+select tests.ok((select has_document and attach_document and document_template is null from public.notification_events_list() where code = 'budget_decision'), 'événement à bulletin, image jointe par défaut');
+select tests.ok((select not has_document from public.notification_events_list() where code = 'budget_mouvement'), 'pas de bulletin pour un mouvement');
+select public.notification_event_document_save('budget_decision', true, '{"titre": "ARRÊTÉ {ref}", "pied": "  ", "tampon": "VALIDÉ"}');
+select tests.ok((select document_template = '{"titre": "ARRÊTÉ {ref}", "tampon": "VALIDÉ"}'::jsonb from public.notification_events_list() where code = 'budget_decision'), 'textes enregistrés (vides retirés)');
+select tests.throws($$select public.notification_event_document_save('budget_decision', true, '{"script": "x"}')$$, 'champ inconnu refusé', '22023');
+select tests.throws($$select public.notification_event_document_save('budget_decision', true, '{"titre": 3}')$$, 'texte attendu', '22023');
+select tests.throws($$select public.notification_event_document_save('budget_mouvement', true, '{}')$$, 'événement sans bulletin', '22023');
+select public.notification_event_test('budget_decision');
+select tests.logout();
+select tests.login((select other from u));
+select tests.throws($$select public.notification_event_document_save('budget_decision', true, '{}')$$, 'réservé à discord.manage', '42501');
+select tests.logout();
+select tests.ok((select count(*) = 1 from public.budget_documents where is_test and kind = 'decision' and data ->> 'sample' = 'true'), 'test : bulletin d''exemple à produire');
+set role service_role;
+select tests.ok(public.budget_document_templates() -> 'decision' ->> 'titre' = 'ARRÊTÉ {ref}' and public.budget_document_templates() -> 'demande' = '{}'::jsonb, 'modèles transmis au générateur');
+select public.budget_document_result(id, 'tests/' || ref || '.png', null) from public.budget_documents where is_test;
+reset role;
+select tests.ok((select count(*) = 1 from public.discord_outbox where event_type = 'budget_decision' and payload ->> 'test' = 'true' and payload -> 'attachment' ->> 'path' like 'tests/TEST-%'), 'test envoyé avec l''image');
+-- Image désactivée : message sans pièce jointe.
+update public.notification_events set attach_document = false where code = 'budget_decision';
+insert into public.budget_documents(ref, kind, data, is_test) values ('TEST-2', 'decision', '{"sample": true}', true);
+set role service_role;
+select public.budget_document_result(id, 'tests/TEST-2.png', null) from public.budget_documents where ref = 'TEST-2';
+reset role;
+select tests.ok((select payload -> 'attachment' is null from public.discord_outbox where idempotency_key = 'test-doc-' || (select id from public.budget_documents where ref = 'TEST-2')), 'sans image si désactivé');

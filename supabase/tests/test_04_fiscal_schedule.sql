@@ -21,7 +21,7 @@ select tests.ok((public.fiscal_tick('2026-11-23 07:00:00+00') ->> 'opened')::int
 select tests.ok((public.fiscal_tick('2026-11-23 07:15:00+00') ->> 'opened')::int = 1, 'seconde exécution sans effet de bord…');
 reset role;
 select tests.ok((select count(*) from public.discord_outbox where event_type = 'periode_ouverte') = 1, '… un seul message Discord (idempotence)');
-select tests.ok((select message from public.discord_outbox where event_type = 'periode_ouverte') like '%2026-S47%24/11 à 23h59%',
+select tests.ok((select message from public.discord_outbox where event_type = 'periode_ouverte') like '%2026-S47%24/11/2026 à 23h59%',
   'le message indique la période et l''échéance (mardi 23h59, heure de Paris)');
 select tests.ok((select count(*) from public.discord_outbox where company_id = (select closed from c)) = 0,
   'une entreprise sous fermeture administrative ne reçoit pas de relance déclarative');

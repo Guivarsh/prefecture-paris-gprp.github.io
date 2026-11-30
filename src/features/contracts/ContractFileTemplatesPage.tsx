@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Archive, Eye, FileUp, RotateCcw, Settings2, Upload } from 'lucide-react';
+import { Archive, Eye, FileUp, RotateCcw, Settings2, Sparkles, Upload } from 'lucide-react';
 import type { ContractDoc, MappingEntry } from '@shared/contract.ts';
 import { buildContractFile, detectTags, FILE_MIME, formatOf, saisieKey, sha256Hex, SOURCE_FIELDS, suggestMapping, type FileFormat, type FilledFile } from '@shared/contractFile.ts';
 import { supabase } from '@/lib/supabase';
@@ -18,6 +18,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import type { ContractFileTemplate, ContractFileTemplateVersion, ContractTemplateVersion } from '@/types/db';
 import { loadTemplateFile } from './ContractDocument';
+import { installOfficialTemplate, OFFICIAL_NAME } from './officialTemplate';
 
 type Row = ContractFileTemplate & { last: ContractFileTemplateVersion | undefined; versions: ContractFileTemplateVersion[] };
 
@@ -39,6 +40,7 @@ export function ContractFileTemplatesPage() {
   const [archived, setArchived] = useState(false);
   const [edit, setEdit] = useState<Row | 'new' | null>(null);
   const [preview, setPreview] = useState<Row | null>(null);
+  const [installing, setInstalling] = useState(false);
   const q = useQuery(async () => {
     const [t, v] = await Promise.all([supabase.from('contract_file_templates').select('*').order('name'),
       supabase.from('contract_file_template_versions').select('*').order('version', { ascending: false })]);
@@ -50,9 +52,19 @@ export function ContractFileTemplatesPage() {
     <>
       <PageHeader eyebrow="Ressources humaines" title="Modèles de contrat (fichiers)"
         subtitle="Déposez votre modèle Word (.docx), OpenDocument (.odt) ou PDF à champs, choisissez quelle information remplace chaque balise et pré-remplissez le formulaire de création."
-        actions={editable && <Button onClick={() => setEdit('new')}><FileUp /> Nouveau modèle</Button>} />
+        actions={editable && <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" loading={installing} onClick={async () => {
+            setInstalling(true);
+            try {
+              const existing = (q.data ?? []).find((r) => r.name === OFFICIAL_NAME);
+              await installOfficialTemplate(existing?.id ?? null);
+              toast('success', existing ? 'Contrat de travail officiel mis à jour (nouvelle version)' : 'Contrat de travail officiel installé');
+              await q.reload();
+            } catch (e) { toast('danger', errorMessage(e)); } finally { setInstalling(false); }
+          }}><Sparkles /> Contrat de travail officiel</Button>
+          <Button onClick={() => setEdit('new')}><FileUp /> Nouveau modèle</Button></div>} />
       <div className="mb-4"><Alert tone="info" title="Balises reconnues">
-        Dans un document Word ou odt, écrivez les balises sous la forme <code>{'{{nom}}'}</code>, <code>{'{nom}'}</code>, <code>«Nom»</code>, <code>{'<<Nom>>'}</code>, <code>[[nom]]</code> ou <code>[NOM]</code>.
+        Dans un document Word ou odt, écrivez les balises sous la forme <code>{'{{nom}}'}</code>, <code>{'{nom}'}</code>, <code>«Nom»</code>, <code>{'<<Nom>>'}</code>, <code>[[nom]]</code>, <code>[NOM]</code> ou <code>[insérer …]</code>.
         Pour un PDF, ce sont les champs de formulaire (texte ou case à cocher). Une page ou un paragraphe d’attestation de signature (signataires, dates, empreinte) est toujours ajouté au document.
       </Alert></div>
       <AsyncView state={q}>{(rows) => {
