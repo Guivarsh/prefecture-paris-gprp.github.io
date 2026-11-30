@@ -7,6 +7,34 @@ export interface CardPerson { nom: string; prenom: string; grade: string; poste:
 export const CARD = { w: 640, h: 400, r: 18 };
 const NAVY = '#152a63', RED = '#c8102e', INK = '#111827', MUTED = '#4b5563';
 
+/** Partie utile d'une photo : sans bords blancs ou transparents ; une photo
+ *  ronde (coins vides) est recadrée à l'intérieur du cercle pour remplir le cadre. */
+export function photoSource(img: CanvasImageSource & { width: number; height: number }): { sx: number; sy: number; sw: number; sh: number } {
+  const full = { sx: 0, sy: 0, sw: img.width, sh: img.height };
+  try {
+    const n = 64;
+    const c = document.createElement('canvas'); c.width = n; c.height = n;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return full;
+    ctx.drawImage(img, 0, 0, n, n);
+    const d = ctx.getImageData(0, 0, n, n).data;
+    const empty = (x: number, y: number) => { const i = (y * n + x) * 4; return d[i + 3]! < 40 || (d[i]! > 235 && d[i + 1]! > 235 && d[i + 2]! > 235); };
+    let x0 = n, y0 = n, x1 = -1, y1 = -1;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!empty(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return full;
+    let bx = x0, by = y0, bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    // Coins vides dans la zone utile : photo ronde → carré inscrit dans le cercle.
+    const inset = Math.max(1, Math.round(Math.min(bw, bh) * 0.06));
+    const corners = [[bx + inset, by + inset], [bx + bw - 1 - inset, by + inset], [bx + inset, by + bh - 1 - inset], [bx + bw - 1 - inset, by + bh - 1 - inset]];
+    if (corners.filter(([x, y]) => empty(x!, y!)).length >= 3) {
+      const side = Math.min(bw, bh) * 0.74;
+      bx = bx + (bw - side) / 2; by = by + (bh - side) * 0.3; bw = side; bh = side;
+    }
+    const kx = img.width / n, ky = img.height / n;
+    return { sx: bx * kx, sy: by * ky, sw: bw * kx, sh: bh * ky };
+  } catch { return full; } // image d'une autre origine sans autorisation : telle quelle
+}
+
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
@@ -46,7 +74,14 @@ export async function renderCard(p: CardPerson, s: SignatureSettings, scale = 2)
   // Photo.
   const px = 28, py = 108, pw = 150, ph = 186;
   ctx.save(); roundRect(ctx, px, py, pw, ph, 9); ctx.clip();
-  if (photo) { const k = Math.max(pw / photo.width, ph / photo.height); ctx.drawImage(photo, px + (pw - photo.width * k) / 2, py + (ph - photo.height * k) / 2, photo.width * k, photo.height * k); }
+  if (photo) {
+    // La photo remplit tout le cadre (recadrée au centre, bords vides retirés).
+    const src = photoSource(photo);
+    const k = Math.max(pw / src.sw, ph / src.sh);
+    const cw = pw / k, ch = ph / k;
+    // Recadrage un peu vers le haut : le visage reste entier.
+    ctx.drawImage(photo, src.sx + (src.sw - cw) / 2, src.sy + (src.sh - ch) * 0.25, cw, ch, px, py, pw, ph);
+  }
   else {
     ctx.fillStyle = '#e8edfa'; ctx.fillRect(px, py, pw, ph);
     ctx.fillStyle = NAVY; ctx.font = '700 48px Inter, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
