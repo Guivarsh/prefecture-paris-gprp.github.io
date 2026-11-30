@@ -13,6 +13,6 @@ describe('semaines affichées', () => {
     expect(periodOf(new Date(2026, 10, 23))).toBe('2026-S48');
     expect(periodOf(new Date(2026, 10, 29))).toBe('2026-S48');
     expect(periodOf(new Date(2026, 10, 30))).toBe('2026-S49');
-    expect(formatPeriod('2026-S48')).toBe('Semaine 48 de 2026 (23 nov. – 29 nov.)');
+    expect(formatPeriod('2026-S48')).toBe('Semaine 48 de 2026 (23/11/2026 – 29/11/2026)');
   });
 });

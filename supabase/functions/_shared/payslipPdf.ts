@@ -1,4 +1,5 @@
 // Bulletin de paie PDF à partir de l'INSTANTANÉ figé (jamais recalculé).
+import { frDate } from './dates.ts';
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
 import { euro, pdfSafe } from './assessmentPdf.ts';
 
@@ -13,7 +14,7 @@ export interface PayslipForPdf {
   };
 }
 
-const d = (s: string) => pdfSafe(new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${s.slice(0, 10)}T12:00:00Z`)));
+const d = (s: string) => pdfSafe(frDate(s.slice(0, 10)));
 const n = (x: number) => pdfSafe(new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(x));
 
 export async function buildPayslipPdf(p: PayslipForPdf): Promise<Uint8Array> {

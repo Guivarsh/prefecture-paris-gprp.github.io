@@ -127,12 +127,20 @@ export function ContractForm({ mode, initial, fileMapping, onClose, onSaved }: {
   useEffect(() => {
     loadLists().then(setLists).catch(() => setLists(null));
     if (mode.kind !== 'create') return;
-    loadFileTemplates().then((list) => {
+    (async () => {
+      let list = await loadFileTemplates();
+      // Un nouveau contrat part toujours du contrat de travail officiel (Word) :
+      // installé automatiquement la première fois.
+      let official = list.find((t) => t.name === OFFICIAL_NAME);
+      if (!official && mode.contractKind === 'contrat' && can({ all: ['rh.contracts'] })) {
+        setInstalling(true);
+        try { await installOfficialTemplate(); list = await loadFileTemplates(); official = list.find((t) => t.name === OFFICIAL_NAME); }
+        catch (e) { toast('danger', `Installation du contrat de travail officiel impossible : ${errorMessage(e)}`); }
+        finally { setInstalling(false); }
+      }
       setTemplates(list);
-      // Un nouveau contrat part du contrat de travail officiel s'il est installé.
-      const official = list.find((t) => t.name === OFFICIAL_NAME);
-      if (official && mode.contractKind === 'contrat') void chooseTemplate(official.id);
-    }).catch(() => setTemplates([]));
+      if (official && mode.contractKind === 'contrat') await chooseTemplate(official.id);
+    })().catch(() => setTemplates([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode.kind]);
 
@@ -217,7 +225,8 @@ export function ContractForm({ mode, initial, fileMapping, onClose, onSaved }: {
       }}>{mode.kind === 'revise' ? 'Présenter la nouvelle version' : 'Enregistrer le brouillon'}</Button></>}>
       <div className="space-y-4">
         {mode.kind === 'revise' && <Alert tone="info">La version actuelle reste conservée. L’agent devra lire et signer la nouvelle version.</Alert>}
-        {officialMissing && can({ all: ['rh.contracts'] }) && (
+        {installing && <Alert tone="info">Installation du contrat de travail officiel…</Alert>}
+        {officialMissing && !installing && can({ all: ['rh.contracts'] }) && (
           <Alert tone="info">
             <p>Le contrat de travail officiel (Word à balises) n’est pas encore installé.</p>
             <Button size="sm" className="mt-2" loading={installing} onClick={async () => {

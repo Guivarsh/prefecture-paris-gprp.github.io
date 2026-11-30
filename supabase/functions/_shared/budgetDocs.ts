@@ -2,6 +2,7 @@
 // dessinés en SVG puis convertis en PNG (resvg). Même rendu pour Discord et
 // pour l'archive du site : l'image produite est conservée telle quelle.
 
+import { frDate } from './dates.ts';
 export interface Line { designation: string; quantite: number; prixUnitaire: number }
 export interface DecisionLine extends Line { quantiteDemandee: number; prixDemande: number; motif: string | null }
 export interface RequestDoc {
@@ -165,7 +166,7 @@ const MONO = 'JetBrains Mono';
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const nbsp = (s: string) => s.replace(/[  ]/g, ' ');
 export const euro = (n: number) => `${nbsp(new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n))} €`;
-const longDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(iso)) : '—');
+const longDate = (iso: string | null) => (iso ? frDate(iso) : '—');
 const monthLabel = (p: string) => {
   const m = /^(\d{4})-(\d{2})$/.exec(p);
   return m ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1]!, +m[2]! - 1, 15))) : p;
@@ -176,8 +177,7 @@ export function weekLabel(p: string): string {
   const jan4 = new Date(Date.UTC(+m[1]!, 0, 4));
   const mon = new Date(jan4); mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() || 7) - 1) + (+m[2]! - 1) * 7);
   const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6);
-  const f = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  return `Semaine ${+m[2]!} · ${f.format(mon)} – ${f.format(sun)}`;
+  return `Semaine ${+m[2]!} · ${frDate(mon.toISOString().slice(0, 10))} – ${frDate(sun.toISOString().slice(0, 10))}`;
 }
 const hours = (h: number | null) => (h == null ? '—' : `${Math.floor(h)} h ${String(Math.round((h - Math.floor(h)) * 60)).padStart(2, '0')}`);
 const NATURE: Record<string, string> = { equipement: 'Équipement & moyens', vehicule: 'Véhicules', salaires: 'Salaires', autre: 'Autre' };

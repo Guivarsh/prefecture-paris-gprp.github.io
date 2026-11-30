@@ -6,7 +6,9 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (26 migrations, RLS multi-comptes sur chaque module) | 501 assertions ✔ |
+| Tests SQL (27 migrations, RLS multi-comptes sur chaque module) | 501 assertions ✔ |
+| Contrats Word : modèle officiel installé et choisi automatiquement, signature au nom du signataire en police manuscrite (intégrée au fichier), cadres de page correctement affichés | ✔ |
+| Dates au format jj/mm/aaaa partout (site, saisie, documents, bulletins, notifications) | ✔ |
 | Contrat de travail officiel (Word à balises fourni) : formulaire construit à partir des balises, pré-rempli depuis la fiche agent, listes (services, supérieurs, postes, heures…) | ✔ |
 | Bulletins du budget configurables (Administration → Notifications Discord) : textes à balises, aperçu en direct, image PNG jointe ou non, test avec bulletin d’exemple | ✔ |
 | Remise à zéro fiscale (Règles fiscales → Remise à zéro) : retire les déclarations antérieures à une semaine, archive intégrale, suivi repart de cette semaine | ✔ |

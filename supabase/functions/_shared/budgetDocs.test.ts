@@ -20,7 +20,7 @@ describe('bulletins du budget', () => {
     const dec = docSvg('decision', req);
     expect(dec).toContain('DÉCISION BUDGÉTAIRE'); expect(dec).toContain('PARTIEL'); expect(dec).toContain('59 000 €'); expect(dec).toContain('↳ Stock');
     const p = docSvg('etat_paye', pay);
-    expect(p).toContain('VERSÉE'); expect(p).toContain('Semaine 45 · 2 nov. – 8 nov.'); expect(p).toContain('insuffisante');
+    expect(p).toContain('VERSÉE'); expect(p).toContain('Semaine 45 · 02/11/2026 – 08/11/2026'); expect(p).toContain('insuffisante');
   });
   it('rendu PNG avec les polices du site', async () => {
     await initWasm(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'));
@@ -50,7 +50,7 @@ describe('bulletins du budget', () => {
   it('utilitaires', () => {
     expect(euro(1234567)).toBe('1 234 567 €');
     expect(esc('<a & "b">')).toBe('&lt;a &amp; &quot;b&quot;&gt;');
-    expect(weekLabel('2026-S48')).toBe('Semaine 48 · 23 nov. – 29 nov.');
+    expect(weekLabel('2026-S48')).toBe('Semaine 48 · 23/11/2026 – 29/11/2026');
     expect(wrapText('un deux trois quatre cinq', 10, 60).length).toBeGreaterThan(1);
   });
 });

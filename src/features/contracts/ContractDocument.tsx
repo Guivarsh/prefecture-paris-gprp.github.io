@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { buildContractPdf, type ContractDoc } from '@shared/contract.ts';
-import { buildContractFile, type FilledFile } from '@shared/contractFile.ts';
+import { buildContractFile, HAND_FONT, type FilledFile } from '@shared/contractFile.ts';
 import { supabase } from '@/lib/supabase';
 import { PdfViewer } from '@/components/ui/PdfViewer';
 import { OfficeViewer } from '@/components/ui/OfficeViewer';
@@ -13,6 +13,14 @@ export async function loadTemplateFile(path: string): Promise<Uint8Array> {
   const { data, error } = await supabase.storage.from('contract-templates').download(path);
   if (error || !data) throw new Error(`Modèle de contrat inaccessible : ${error?.message ?? path}`);
   return new Uint8Array(await data.arrayBuffer());
+}
+
+let handFont: Promise<Uint8Array | null> | null = null;
+/** Police manuscrite des signatures, intégrée aux contrats Word. */
+export function loadHandFont(): Promise<Uint8Array | null> {
+  handFont ??= fetch(`${import.meta.env.BASE_URL}fonts/${HAND_FONT.file}`)
+    .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null)).catch(() => null);
+  return handFont;
 }
 
 /** Affiche la version exacte d'un contrat, produite à partir de l'instantané
@@ -28,7 +36,7 @@ export function ContractDocument({ contract, version, signatures }: { contract: 
       template: version.template, content_hash: version.content_hash, signatures: signatures.filter((s) => s.version_id === version.id) };
     const file = version.template.file;
     const job: Promise<FilledFile> = file
-      ? loadTemplateFile(file.path).then((tpl) => buildContractFile(doc, tpl))
+      ? Promise.all([loadTemplateFile(file.path), loadHandFont()]).then(([tpl, font]) => buildContractFile(doc, tpl, { handFont: font }))
       : buildContractPdf(doc).then((bytes) => ({ bytes, format: 'pdf' as const, mime: 'application/pdf', fileName: `${contract.ref}-v${version.version}.pdf` }));
     job.then((r) => { if (!off) setOut(r); }).catch((e: Error) => !off && setError(e.message));
     return () => { off = true; };

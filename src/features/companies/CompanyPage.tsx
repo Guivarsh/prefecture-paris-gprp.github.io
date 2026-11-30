@@ -1,3 +1,4 @@
+import { frDate } from '@shared/dates.ts';
 import { useEffect, useState } from 'react';
 import { addWeeks } from '@/lib/period';
 import { useParams } from 'react-router-dom';
@@ -120,7 +121,7 @@ function DeclarationsTab({ data, reload }: TabProps) {
           <Button disabled={blocked || info.loading} onClick={() => setForm({})}>Nouvelle déclaration</Button>
         </div>
         {openDeclared && nextMonday && <span className="text-xs text-muted">
-          {formatPeriod(info.data!.period)} {waived.includes(info.data!.period) ? 'dispensée' : 'déjà déclarée'} · semaine en cours déclarable à partir du lundi {nextMonday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>}
+          {formatPeriod(info.data!.period)} {waived.includes(info.data!.period) ? 'dispensée' : 'déjà déclarée'} · semaine en cours déclarable à partir du lundi {frDate(nextMonday.toISOString().slice(0, 10))}</span>}
       </div>)}>
       <DataTable rows={data.declarations} rowKey={(d) => d.id} onRowClick={setOpen} empty="Aucune déclaration" columns={[
         { key: 'period', header: 'Période', value: (d) => d.period, render: (d) => formatPeriod(d.period) },

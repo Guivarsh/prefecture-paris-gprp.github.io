@@ -24,7 +24,7 @@ describe('Formulaire « Nouvel agent »', () => {
     render(<AgentForm grades={grades} services={services} agents={[]} onClose={() => undefined} onSaved={onSaved} />);
     await user.type(screen.getByLabelText(/^Nom/), 'Kader');
     await user.type(screen.getByLabelText(/^Prénom/), 'Amine');
-    await user.type(screen.getByLabelText(/Date de naissance/), '1999-12-10');
+    await user.type(screen.getByLabelText(/Date de naissance/), '10121999');
     await user.type(screen.getByLabelText(/Identifiant Discord/), '1416313787165704222');
     await user.type(screen.getByLabelText(/Téléphone/), '06 12 34 56 78');
     await user.type(screen.getByLabelText(/Adresse e-mail/), 'amine@exemple.fr');

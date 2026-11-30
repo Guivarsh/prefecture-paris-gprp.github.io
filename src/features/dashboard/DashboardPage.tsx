@@ -1,3 +1,4 @@
+import { frDate } from '@shared/dates.ts';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bell, Building2, CalendarClock, FileSpreadsheet, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -40,7 +41,7 @@ export function DashboardPage() {
       <section className="mb-6 flex flex-wrap items-center gap-4 overflow-hidden rounded-xl border border-border bg-surface p-6 shadow-card">
         <Avatar name={name} photoPath={profile?.photo_path} fallbackUrl={profile?.avatar_url} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-muted">{new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'Europe/Paris' }).format(new Date())}</p>
+          <p className="text-sm text-muted">{new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'Europe/Paris' }).format(new Date()).replace(/^./, (c) => c.toUpperCase())} {frDate(new Date())}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{greeting()}{name ? `, ${name}` : ''}</h1>
           <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved ? 'Grade non attribué' : 'Espace entreprise')}</p>
         </div>

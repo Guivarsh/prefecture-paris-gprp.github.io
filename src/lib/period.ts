@@ -1,3 +1,4 @@
+import { frDate } from '@shared/dates.ts';
 /** Semaines ISO au format « AAAA-Snn » (même convention que le serveur). */
 export function periodOf(date: Date): string {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -25,6 +26,5 @@ export function addWeeks(p: string, n: number): string {
 
 export function periodRange(p: string): string {
   const a = periodMonday(p); const b = new Date(a); b.setUTCDate(a.getUTCDate() + 6);
-  const f = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  return `du ${f.format(a)} au ${f.format(b)}`;
+  return `du ${frDate(a.toISOString().slice(0, 10))} au ${frDate(b.toISOString().slice(0, 10))}`;
 }

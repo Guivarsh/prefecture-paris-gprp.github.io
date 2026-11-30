@@ -3,7 +3,7 @@
 // d'écrasement ; en cas d'erreur l'élément reste « failed » et sera retenté.
 import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { buildContractPdf, contractPath, type ContractDoc } from '../_shared/contract.ts';
-import { buildContractFile } from '../_shared/contractFile.ts';
+import { buildContractFile, HAND_FONT } from '../_shared/contractFile.ts';
 import { buildPayslipPdf, payslipPath, type PayslipForPdf } from '../_shared/payslipPdf.ts';
 import { safeEqual } from '../_shared/discord.ts';
 
@@ -19,6 +19,16 @@ Deno.serve(async (req) => {
   };
   const result = { contracts: 0, payslips: 0, failed: 0 };
 
+  // Police manuscrite des signatures (servie par le site) ; sans elle, Word utilise une police de remplacement.
+  let handFont: Uint8Array | null | undefined;
+  const loadHandFont = async () => {
+    if (handFont !== undefined) return handFont;
+    const cfg = (await db.rpc('discord_config')).data as { site_url?: string } | null;
+    const site = (cfg?.site_url && /^https:\/\//.test(cfg.site_url) ? cfg.site_url : 'https://prefecture-paris-gprp.github.io').replace(/\/$/, '');
+    try { const r = await fetch(`${site}/fonts/${HAND_FONT.file}`); handFont = r.ok ? new Uint8Array(await r.arrayBuffer()) : null; } catch { handFont = null; }
+    return handFont;
+  };
+
   const contracts = await db.rpc('contract_pdf_pending', { p_limit: 10 });
   for (const c of (contracts.data ?? []) as PendingContract[]) {
     try {
@@ -29,7 +39,7 @@ Deno.serve(async (req) => {
         // Modèle fichier : le document rempli (Word, odt ou PDF) est archivé tel quel.
         const tpl = await db.storage.from('contract-templates').download(file.path);
         if (tpl.error || !tpl.data) throw new Error(`Modèle introuvable : ${tpl.error?.message ?? file.path}`);
-        const out = await buildContractFile(c, new Uint8Array(await tpl.data.arrayBuffer()));
+        const out = await buildContractFile(c, new Uint8Array(await tpl.data.arrayBuffer()), { handFont: file.format === 'docx' ? await loadHandFont() : null });
         path = contractPath(c.agent_id, c.ref, c.version, final, out.format);
         await store(path, out.bytes, out.mime);
       } else {

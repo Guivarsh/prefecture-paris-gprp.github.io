@@ -37,7 +37,7 @@ describe('modèles Word', () => {
     expect(xml).toContain('Agent &lt;sécurité&gt;');
     expect(xml).toContain('Taux : 3 300 €'.replace(' ', new Intl.NumberFormat('fr-FR').format(3300).slice(1, 2)));
     expect(xml).toContain('prime 200 €');
-    expect(xml).toContain('signé : Amine Kader (signature électronique RP) &amp; [[inconnu]]');
+    expect(xml).toContain('signé : </w:t></w:r><w:r><w:rPr><w:rFonts w:ascii="Dancing Script"'); expect(xml).toContain('>Amine Kader</w:t></w:r><w:r><w:t xml:space="preserve"> &amp; [[inconnu]]');
     expect(xml).toContain('Attestation de signature — CT-ABC');
     expect(xml.indexOf('Attestation')).toBeLessThan(xml.indexOf('<w:sectPr'));
     expect(strFromU8(unzipSync(out.bytes)['word/header1.xml']!)).toContain('Réf. CT-ABC');
