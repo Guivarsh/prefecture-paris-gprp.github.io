@@ -1,3 +1,4 @@
+import { AgentSignatureButton } from '@/features/signature/SignatureCard';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -65,7 +66,9 @@ export function AgentDetailPage() {
       return (
         <>
           <PageHeader title={fullName(agent)} subtitle={<><Link to="/rh/agents" className="underline">← Personnel</Link> · <span className="font-mono">{agent.matricule}</span></>}
-            actions={canWrite && <>
+            actions={<>
+              <AgentSignatureButton agent={agent} gradeName={grades.find((g) => g.id === agent.grade_id)?.name ?? null} />
+              {canWrite && <>
               <Button variant="secondary" onClick={() => setEdit(true)}>Modifier</Button>
               {agent.removed_at
                 ? <Button variant="secondary" onClick={async () => { try { unwrap(await supabase.rpc('rh_agent_restore', { p_id: agent.id })); await q.reload(); } catch (e) { toast('danger', errorMessage(e)); } }}>Remettre dans les listes</Button>
@@ -73,6 +76,7 @@ export function AgentDetailPage() {
                 ? <Button variant="secondary" onClick={() => setAction('retour')}>Enregistrer un retour</Button>
                 : <Button variant="danger" onClick={() => setAction('depart')}>Enregistrer un départ</Button>}
               {!agent.removed_at && <Button variant="ghost" onClick={() => setRemoving(true)}><Trash2 /> Supprimer</Button>}
+            </>}
             </>} />
           {agent.removed_at && <div className="mb-4"><Alert tone="info" title="Fiche retirée des listes">{agent.removed_reason}</Alert></div>}
           {agent.departure_date && <div className="mb-4"><Alert tone="warning" title={`Agent parti le ${formatDate(agent.departure_date)}`}>{agent.departure_reason}</Alert></div>}

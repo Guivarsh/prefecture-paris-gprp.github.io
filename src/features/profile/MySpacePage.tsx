@@ -1,3 +1,4 @@
+import { MySignatureCard } from '@/features/signature/SignatureCard';
 import { useRef, useState } from 'react';
 import { Camera, IdCard, KeyRound, Trash2, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -113,6 +114,7 @@ export function MySpacePage() {
             <dt className="text-muted">Accès accordé le</dt><dd>{formatDate(profile?.approved_at)}</dd>
           </dl>
         </Card>
+        {approved && <AsyncView state={q}>{(d) => <MySignatureCard agent={d.agent} profile={profile} gradeName={gradeName} />}</AsyncView>}
         {approved && (
           <AsyncView state={q}>{({ agent, perms }) => (<>
             <Card title="Ma fiche administrative" description="Tenue par les Ressources humaines." icon={<IdCard />}>
