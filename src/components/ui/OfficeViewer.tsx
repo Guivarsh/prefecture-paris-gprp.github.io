@@ -30,6 +30,8 @@ export function OfficeViewer({ bytes, format, mime, fileName }: { bytes: Uint8Ar
  *  par-dessus le texte et décalées de la marge. On les remet sous le texte,
  *  calées sur le bord de la page comme dans Word. */
 export function fixAnchoredImages(root: HTMLElement) {
+  // Le style de base du site limite les images à la largeur de leur conteneur (0 pour une image ancrée).
+  root.querySelectorAll<HTMLElement>('section.docx img').forEach((img) => { img.style.maxWidth = 'none'; });
   root.querySelectorAll<HTMLElement>('section.docx').forEach((sec) => { sec.style.position = 'relative'; sec.style.zIndex = '0'; sec.style.overflow = 'hidden'; });
   root.querySelectorAll<HTMLElement>('div').forEach((d) => {
     const img = d.querySelector<HTMLElement>(':scope > img');
