@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { buildContractPdf, type ContractDoc } from '@shared/contract.ts';
 import { buildContractFile, HAND_FONT, type FilledFile } from '@shared/contractFile.ts';
 import { supabase } from '@/lib/supabase';
+import { loadPdfText } from '@/lib/pdfjs';
 import { PdfViewer } from '@/components/ui/PdfViewer';
 import { OfficeViewer } from '@/components/ui/OfficeViewer';
 import { Spinner } from '@/components/ui/Spinner';
@@ -43,7 +44,8 @@ export function ContractDocument({ contract, version, signatures }: { contract: 
       template: version.template, content_hash: version.content_hash, signatures: signatures.filter((s) => s.version_id === version.id) };
     const file = version.template.file;
     const job: Promise<FilledFile> = file
-      ? Promise.all([loadTemplateFile(file.path), loadHandFont()]).then(([tpl, font]) => buildContractFile(doc, tpl, { handFont: font })).then(asPdf)
+      ? Promise.all([loadTemplateFile(file.path), loadHandFont(), file.format === 'pdf' ? loadPdfText() : null])
+        .then(([tpl, font, pdfText]) => buildContractFile(doc, tpl, { handFont: font, pdfText })).then(asPdf)
       : buildContractPdf(doc).then((bytes) => ({ bytes, format: 'pdf' as const, mime: 'application/pdf', fileName: `${contract.ref}-v${version.version}.pdf` }));
     job.then((r) => { if (!off) setOut(r); }).catch((e: Error) => !off && setError(e.message));
     return () => { off = true; };

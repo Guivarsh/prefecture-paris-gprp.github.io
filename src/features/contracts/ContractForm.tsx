@@ -12,7 +12,7 @@ import { Alert } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import type { Contract, ContractFileTemplate, ContractFileTemplateVersion } from '@/types/db';
-import { installOfficialTemplate, OFFICIAL_NAME } from './officialTemplate';
+import { installOfficialTemplate, OFFICIAL_FILE, OFFICIAL_NAME } from './officialTemplate';
 
 type Data = Record<string, string | number | null>;
 type Mode = { kind: 'create'; agentId: string; contractKind: Contract['kind']; parentId?: string } | { kind: 'draft'; contractId: string } | { kind: 'revise'; contractId: string };
@@ -129,12 +129,13 @@ export function ContractForm({ mode, initial, fileMapping, onClose, onSaved }: {
     if (mode.kind !== 'create') return;
     (async () => {
       let list = await loadFileTemplates();
-      // Un nouveau contrat part toujours du contrat de travail officiel (Word) :
-      // installé automatiquement la première fois.
+      // Un nouveau contrat part toujours du contrat de travail officiel (PDF) :
+      // installé automatiquement la première fois, mis à jour si l'ancienne
+      // version (Word) est encore en place. Les contrats existants gardent la leur.
       let official = list.find((t) => t.name === OFFICIAL_NAME);
-      if (!official && mode.contractKind === 'contrat' && can({ all: ['rh.contracts'] })) {
+      if ((!official || official.file_name !== OFFICIAL_FILE) && mode.contractKind === 'contrat' && can({ all: ['rh.contracts'] })) {
         setInstalling(true);
-        try { await installOfficialTemplate(); list = await loadFileTemplates(); official = list.find((t) => t.name === OFFICIAL_NAME); }
+        try { await installOfficialTemplate(official?.template_id ?? null); list = await loadFileTemplates(); official = list.find((t) => t.name === OFFICIAL_NAME); }
         catch (e) { toast('danger', `Installation du contrat de travail officiel impossible : ${errorMessage(e)}`); }
         finally { setInstalling(false); }
       }

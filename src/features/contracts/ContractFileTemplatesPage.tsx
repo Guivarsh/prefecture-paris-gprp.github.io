@@ -17,7 +17,8 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import type { ContractFileTemplate, ContractFileTemplateVersion, ContractTemplateVersion } from '@/types/db';
-import { loadTemplateFile } from './ContractDocument';
+import { loadHandFont, loadTemplateFile } from './ContractDocument';
+import { loadPdfText } from '@/lib/pdfjs';
 import { installOfficialTemplate, OFFICIAL_NAME } from './officialTemplate';
 
 type Row = ContractFileTemplate & { last: ContractFileTemplateVersion | undefined; versions: ContractFileTemplateVersion[] };
@@ -65,7 +66,7 @@ export function ContractFileTemplatesPage() {
           <Button onClick={() => setEdit('new')}><FileUp /> Nouveau modèle</Button></div>} />
       <div className="mb-4"><Alert tone="info" title="Balises reconnues">
         Dans un document Word ou odt, écrivez les balises sous la forme <code>{'{{nom}}'}</code>, <code>{'{nom}'}</code>, <code>«Nom»</code>, <code>{'<<Nom>>'}</code>, <code>[[nom]]</code>, <code>[NOM]</code> ou <code>[insérer …]</code>.
-        Pour un PDF, ce sont les champs de formulaire (texte ou case à cocher). Une page ou un paragraphe d’attestation de signature (signataires, dates, empreinte) est toujours ajouté au document.
+        Pour un PDF : les balises écrites dans le texte (mêmes formes, la valeur est écrite à leur place — laissez un peu d’espace après) ou les champs de formulaire (texte ou case à cocher). Une page ou un paragraphe d’attestation de signature (signataires, dates, empreinte) est toujours ajouté au document.
       </Alert></div>
       <AsyncView state={q}>{(rows) => {
         const list = rows.filter((r) => !!r.archived_at === archived);
@@ -105,7 +106,7 @@ async function sampleFile(bytes: Uint8Array, format: FileFormat, mapping: Record
   const sha = await sha256Hex(bytes);
   const doc: ContractDoc = { ref: 'CT-EXEMPLE', kind: 'contrat', version: 1, status: 'a_signer', content_hash: '0'.repeat(64), signatures: [],
     data: { ...SAMPLE, ...defaults }, template: { fields: await currentFields(), articles: [], file: { version_id: '', name: '', format, path: '', sha256: sha, mapping } } };
-  return buildContractFile(doc, bytes);
+  return buildContractFile(doc, bytes, { handFont: await loadHandFont(), pdfText: format === 'pdf' ? await loadPdfText() : null });
 }
 
 function FileView({ out }: { out: FilledFile }) {
@@ -142,7 +143,7 @@ function TemplateEditor({ row, onClose, onSaved }: { row: Row | null; onClose: (
     if (file.size > 10 * 1024 * 1024) { setPickError('Fichier trop volumineux (10 Mo maximum)'); return; }
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const found = await detectTags(bytes, fmt);
+      const found = await detectTags(bytes, fmt, { pdfText: fmt === 'pdf' ? await loadPdfText() : null });
       if (found.length === 0) {
         setPickError(fmt === 'pdf' ? 'Ce PDF ne contient aucun champ de formulaire : ajoutez des champs (Acrobat, LibreOffice…) ou utilisez un modèle Word / odt.'
           : 'Aucune balise trouvée dans le document (ex. {{nom}}, «Poste», [TAUX]).');

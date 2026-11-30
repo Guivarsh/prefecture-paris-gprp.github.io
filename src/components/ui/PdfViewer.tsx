@@ -3,6 +3,7 @@ import { Download, Minus, Plus } from 'lucide-react';
 import { Button } from './Button';
 import { Alert } from './Feedback';
 import { Spinner } from './Spinner';
+import { loadPdfjs } from '@/lib/pdfjs';
 
 /** Lecteur PDF intégré (pdf.js, chargé à la demande) : consultation dans la page,
  *  y compris sur mobile, sans téléchargement forcé. */
@@ -15,9 +16,7 @@ export function PdfViewer({ bytes, fileName }: { bytes: Uint8Array; fileName: st
     let cancelled = false;
     (async () => {
       try {
-        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-        const worker = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
-        pdfjs.GlobalWorkerOptions.workerSrc = worker;
+        const pdfjs = await loadPdfjs();
         const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
         const el = host.current;
         if (!el || cancelled) return;
