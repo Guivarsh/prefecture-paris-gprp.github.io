@@ -1,7 +1,7 @@
 import { TodoCard } from '@/features/mgmt/TasksPage';
 import { frDate } from '@shared/dates.ts';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Bell, Building2, CalendarClock, FileSpreadsheet, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Bell, Building2, CalendarClock, FileSpreadsheet, Siren, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { Card, StatCard } from '@/components/ui/Card';
 import { useQuery, unwrap } from '@/lib/useQuery';
@@ -34,6 +34,7 @@ export function DashboardPage() {
   const canHr = can({ any: ['rh.read'] });
   const pending = useQuery(async () => (canAdmin ? count(supabase.from('profiles').select('id', head).eq('status', 'pending')) : null), [canAdmin]);
   const toReview = useQuery(async () => (canReview ? count(supabase.from('tax_declarations').select('id', head).eq('status', 'submitted')) : null), [canReview]);
+  const graves = useQuery(async () => (canReview ? count(supabase.from('declaration_alerts').select('id', head).eq('level', 3).is('resolved_at', null)) : null), [canReview]);
   const staff = useQuery(async () => (canHr ? count(supabase.from('agents').select('id', head).is('departure_date', null)) : null), [canHr]);
   const name = profile?.rp_name ?? profile?.discord_username ?? '';
 
@@ -52,6 +53,7 @@ export function DashboardPage() {
         <Link to="/notifications" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Notifications non lues" value={unread} icon={<Bell />} /></Link>
         {pending.data != null && <Link to="/admin/comptes" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Comptes en attente" value={pending.data} icon={<UserPlus />} hint="À approuver" /></Link>}
         {staff.data != null && <Link to="/rh/agents" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Agents en poste" value={staff.data} icon={<Users />} /></Link>}
+        {graves.data != null && graves.data > 0 && <Link to="/fiscalite/declarations?alertes=1" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Alertes graves sur déclarations" value={<span className="text-red-700">{graves.data}</span>} icon={<Siren />} hint="À examiner" /></Link>}
         {toReview.data != null && <Link to="/fiscalite/declarations" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Déclarations à traiter" value={toReview.data} icon={<FileSpreadsheet />} /></Link>}
       </div>
 
