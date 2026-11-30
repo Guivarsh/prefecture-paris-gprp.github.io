@@ -45,6 +45,8 @@ import { MessagingPage } from '@/features/messaging/MessagingPage';
 import { DocumentsPage } from '@/features/documents/DocumentsPage';
 import { GeneratorPage } from '@/features/generator/GeneratorPage';
 import { OrgChartPage } from '@/features/org/OrgChartPage';
+import { RulesPage } from '@/features/rules/RulesPage';
+import { InfoDetailPage, InfoListPage } from '@/features/info/InfoPages';
 import { GeneratedDocPage } from '@/features/generator/GeneratedDocPage';
 
 export function AppRoutes() {
@@ -60,6 +62,9 @@ export function AppRoutes() {
           <Route path="notifications/reglages" element={<NotificationPreferencesPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
+          {/* Informations : Préfecture et entreprises ; la RLS choisit ce que chacun voit. */}
+          <Route path="informations" element={<InfoListPage />} />
+          <Route path="informations/:id" element={<InfoDetailPage />} />
           {/* Espace d'un service public (membre) ou des finances ; la RLS tranche. */}
           <Route path="budget/compte/:id" element={<AccountPage />} />
           <Route path="budget/demande/:id" element={<RequestPage />} />
@@ -74,6 +79,7 @@ export function AppRoutes() {
             <Route path="messagerie" element={<MessagingPage />} />
             <Route path="messagerie/:id" element={<MessagingPage />} />
             <Route path="organigramme" element={<OrgChartPage />} />
+            <Route path="reglement" element={<RulesPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['documents.read', 'documents.write'] }} />}>
             <Route path="documents" element={<DocumentsPage />} />
