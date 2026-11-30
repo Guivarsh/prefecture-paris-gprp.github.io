@@ -6,7 +6,8 @@ Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (31 migrations, RLS multi-comptes sur chaque module) | 559 assertions ✔ |
+| Tests SQL (32 migrations, RLS multi-comptes sur chaque module) | 566 assertions ✔ |
+| Signatures (Mon espace, fiche agent, Administration → Signatures) : bannière PNG générée avec photo, nom, fonction, e-mail et Discord ; textes de l’organisation, couleur, domaine e-mail et logos réglables | ✔ |
 | Règlement intérieur (/reglement) : catégories colorées et ordonnées, sommaire, éditeur mis en forme (police, taille, couleur, surlignage, gras, italique, souligné, barré, titres, puces, numérotation, citation, alignement, liens), historique des versions, impression | ✔ |
 | Espace informations (/informations) : informations et notes de service avec texte mis en forme, images et fichiers, destinataires Préfecture / entreprises / les deux, fenêtre à la prochaine connexion jusqu’à « J’ai lu », épinglage, date de fin, archivage, nombre de lecteurs | ✔ |
 | Organigramme (/organigramme) : services reliés par des flèches, étiquettes photo + nom + fonction, responsables, couleurs, zoom, vue liste sur téléphone, export image, édition (services, sous-services, personnes du personnel ou externes, photos), import depuis le personnel | ✔ |

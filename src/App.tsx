@@ -46,6 +46,7 @@ import { DocumentsPage } from '@/features/documents/DocumentsPage';
 import { GeneratorPage } from '@/features/generator/GeneratorPage';
 import { OrgChartPage } from '@/features/org/OrgChartPage';
 import { RulesPage } from '@/features/rules/RulesPage';
+import { SignatureSettingsPage } from '@/features/signature/SignatureSettingsPage';
 import { InfoDetailPage, InfoListPage } from '@/features/info/InfoPages';
 import { GeneratedDocPage } from '@/features/generator/GeneratedDocPage';
 
@@ -146,6 +147,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['admin.settings'] }} />}>
             <Route path="admin/referentiels" element={<ReferentialsPage />} />
             <Route path="admin/import" element={<ImportBackupPage />} />
+            <Route path="admin/signatures" element={<SignatureSettingsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['budget.read', 'budget.manage', 'budget.decide'] }} />}>
             <Route path="budget" element={<BudgetPage />} />

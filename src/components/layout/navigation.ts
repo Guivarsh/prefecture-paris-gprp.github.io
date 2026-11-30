@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Banknote, BookOpen, Megaphone, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
+  AlertOctagon, Banknote, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -55,6 +55,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/admin/permissions', label: 'Matrice des permissions', icon: ListChecks, check: { any: ['admin.permissions'] } },
     { to: '/admin/referentiels', label: 'Grades et services', icon: Network, check: { any: ['admin.settings'] } },
     { to: '/admin/import', label: 'Import de la sauvegarde', icon: Database, check: { any: ['admin.settings'] } },
+    { to: '/admin/signatures', label: 'Signatures', icon: PenLine, check: { any: ['admin.settings'] } },
     { to: '/admin/notifications', label: 'Notifications Discord', icon: Bell, check: { any: ['discord.manage'] } },
     { to: '/admin/discord', label: 'File Discord', icon: Send, check: { any: ['discord.manage'] } },
     { to: '/admin/audit', label: 'Journal d’audit', icon: ScrollText, check: { any: ['audit.read'] } },
