@@ -25,7 +25,7 @@ const head = { count: 'exact' as const, head: true };
 const greeting = () => { const h = new Date().getHours(); return h < 6 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 
 export function DashboardPage() {
-  const { profile, can, companies, gradeName, serviceName } = useAuth();
+  const { profile, can, companies, budgetAccounts, gradeName, serviceName } = useAuth();
   const { items, unread } = useNotifications(6);
   const approved = profile?.status === 'approved';
   const shortcuts = NAVIGATION.flatMap((g) => g.items).filter((i) => i.to !== '/' && i.check && can(i.check));
@@ -45,7 +45,7 @@ export function DashboardPage() {
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted">{new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'Europe/Paris' }).format(new Date()).replace(/^./, (c) => c.toUpperCase())} {frDate(new Date())}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{greeting()}{name ? `, ${name}` : ''}</h1>
-          <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved ? 'Grade non attribué' : 'Espace entreprise')}</p>
+          <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : 'Espace entreprise')}</p>
         </div>
       </section>
 

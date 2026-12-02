@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime, formatEuro } from '@/lib/format';
 import { dayKey, dayLabel, timeLabel } from '@/features/calendar/dates';
-import { DIRECTION, ORDER_STATUS, parisIso, type ConvoyOrder } from './api';
+import { DIRECTION, ORDER_STATUS, parisIso, type ConvoyOrder, type ScheduleOptions } from './api';
 
 export function OrderStatusBadge({ o }: { o: ConvoyOrder }) {
   const s = ORDER_STATUS[o.status];
@@ -46,51 +46,63 @@ export function OrderDetail({ o, onClose, footer }: { o: ConvoyOrder; onClose: (
   );
 }
 
-/** Prise (ou déplacement) d'un rendez-vous dans les plages du convoyeur. */
-export function BookModal({ o, lastPlace, onClose, onDone }: { o: ConvoyOrder; lastPlace?: string | null; onClose: () => void; onDone: () => Promise<void> }) {
+const STEP = 5 * 60_000;
+
+/** Le convoyeur fixe (ou déplace) l'heure du passage dans une disponibilité de l'entreprise. */
+export function ScheduleModal({ o, onClose, onDone }: { o: ConvoyOrder; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const q = useQuery(async () => unwrap(await supabase.rpc('convoy_available_times', { p_order: o.id })) as { slot: string; at: string; note: string | null }[], [o.id]);
-  const days = useMemo(() => {
-    const m = new Map<string, { slot: string; at: string; note: string | null }[]>();
-    for (const t of q.data ?? []) { const k = dayKey(new Date(t.at)); m.set(k, [...(m.get(k) ?? []), t]); }
-    return [...m.entries()];
-  }, [q.data]);
-  const [day, setDay] = useState('');
-  const [pick, setPick] = useState<{ slot: string; at: string } | null>(null);
-  const [place, setPlace] = useState(o.place ?? lastPlace ?? '');
+  const q = useQuery(async () => unwrap(await supabase.rpc('convoy_schedule_options', { p_order: o.id })) as ScheduleOptions, [o.id]);
+  const [win, setWin] = useState('');
+  const [at, setAt] = useState('');
   const [note, setNote] = useState(o.appointment_note ?? '');
   const [busy, setBusy] = useState(false);
-  const curDay = day || days[0]?.[0] || '';
-  const times = days.find(([k]) => k === curDay)?.[1] ?? [];
+  const windows = q.data?.windows ?? [];
+  const cur = windows.find((w) => w.id === win) ?? windows[0];
+  const times = useMemo(() => {
+    if (!cur) return [];
+    const taken = new Map((q.data?.busy ?? []).map((b) => [new Date(b.at).getTime(), b.company_name]));
+    const end = new Date(cur.ends_at).getTime();
+    const out: { iso: string; label: string; taken?: string }[] = [];
+    let t = Math.max(Math.ceil(new Date(cur.starts_at).getTime() / STEP) * STEP, Math.ceil((Date.now() + 60_000) / STEP) * STEP);
+    const multiDay = dayKey(new Date(cur.starts_at)) !== dayKey(new Date(end - 1));
+    for (; t < end && out.length < 300; t += STEP) {
+      const iso = new Date(t).toISOString();
+      out.push({ iso, label: (multiDay ? dayLabel(dayKey(new Date(t)), { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' : '') + timeLabel(iso), taken: taken.get(t) });
+    }
+    return out;
+  }, [cur, q.data]);
+  const pick = at && times.some((t) => t.iso === at && !t.taken) ? at : '';
   return (
-    <Modal open title={o.status === 'planifie' ? 'Déplacer le rendez-vous' : 'Prendre rendez-vous'} onClose={() => !busy && onClose()} footer={<>
+    <Modal open title={o.status === 'planifie' ? 'Déplacer le rendez-vous' : 'Fixer le rendez-vous'} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button loading={busy} disabled={!pick || place.trim().length < 2} onClick={async () => {
+      <Button loading={busy} disabled={!cur || !pick} onClick={async () => {
         setBusy(true);
         try {
-          unwrap(await supabase.rpc('convoy_book', { p_order: o.id, p_slot: pick!.slot, p_at: pick!.at, p_place: place.trim(), p_note: note.trim() || null }));
-          toast('success', 'Rendez-vous enregistré : le convoyeur est prévenu'); await onDone(); onClose();
+          unwrap(await supabase.rpc('convoy_schedule', { p_order: o.id, p_availability: cur!.id, p_at: pick, p_note: note.trim() || null }));
+          toast('success', 'Rendez-vous fixé : l’entreprise est prévenue'); await onDone(); onClose();
         } catch (e) { toast('danger', errorMessage(e)); setBusy(false); void q.reload(); }
       }}>Confirmer le rendez-vous</Button></>}>
-      <p className="text-sm">{o.label} — <strong>{formatEuro(o.amount)}</strong> {o.direction === 'recuperer' ? 'à remettre au convoyeur' : 'que le convoyeur vous remettra'}.</p>
-      {q.loading ? <p className="text-sm text-muted">Chargement des horaires…</p> : days.length === 0 ? (
-        <Alert tone="warning" title="Aucun horaire disponible">Le convoyeur n’a pas encore publié de plages horaires, ou elles sont toutes réservées. Vous serez notifié dès qu’il en ajoute ; réessayez plus tard.</Alert>
+      <p className="text-sm"><strong>{o.company_name}</strong> · {o.label} — <strong>{formatEuro(o.amount)}</strong> {DIRECTION[o.direction].toLowerCase()}.</p>
+      {q.loading ? <p className="text-sm text-muted">Chargement des disponibilités…</p> : windows.length === 0 ? (
+        <Alert tone="warning" title="Aucune disponibilité">L’entreprise n’a pas encore indiqué ses disponibilités (ou elles sont passées). Vous serez notifié dès qu’elle en publie.</Alert>
       ) : (<>
-        <SelectField label="Jour" value={curDay} onChange={(e) => { setDay(e.target.value); setPick(null); }}>
-          {days.map(([k, list]) => <option key={k} value={k}>{dayLabel(k, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })} — {list.length} horaire(s)</option>)}
-        </SelectField>
         <fieldset>
-          <legend className="field-label">Heure</legend>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-            {times.map((t) => (
-              <button key={t.at} type="button" onClick={() => setPick(t)}
-                className={`rounded-md border px-2 py-1.5 text-sm tabular-nums ${pick?.at === t.at ? 'border-primary bg-primary text-white' : 'border-border hover:border-primary'}`}>{timeLabel(t.at)}</button>))}
+          <legend className="field-label">Disponibilités de l’entreprise</legend>
+          <div className="space-y-2">
+            {windows.map((w) => (
+              <label key={w.id} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${cur?.id === w.id ? 'border-primary bg-primary-soft' : 'border-border'}`}>
+                <input type="radio" name="win" className="mt-1" checked={cur?.id === w.id} onChange={() => { setWin(w.id); setAt(''); }} />
+                <span><span className="font-medium capitalize">{dayLabel(dayKey(new Date(w.starts_at)), { weekday: 'long', day: '2-digit', month: '2-digit' })}</span> · {timeLabel(w.starts_at)} – {timeLabel(w.ends_at)}
+                  <span className="block text-xs text-muted">{w.place}{w.note && ` · ${w.note}`}</span></span>
+              </label>))}
           </div>
-          {times[0]?.note && <p className="mt-1 text-xs text-muted">{times[0].note}</p>}
         </fieldset>
+        <SelectField label="Heure du passage" required value={pick} onChange={(e) => setAt(e.target.value)}>
+          <option value="">Choisir…</option>
+          {times.map((t) => <option key={t.iso} value={t.iso} disabled={!!t.taken}>{t.label}{t.taken ? ` — déjà pris (${t.taken})` : ''}</option>)}
+        </SelectField>
       </>)}
-      <TextField label="Lieu du passage" required value={place} onChange={(e) => setPlace(e.target.value)} maxLength={200} placeholder="Adresse ou repère de l’entreprise" />
-      <TextArea label="Précisions (facultatif)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Interlocuteur, accès…" />
+      <TextArea label="Précisions pour l’entreprise (facultatif)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Fourgon, équipage, consignes…" />
     </Modal>
   );
 }
@@ -112,7 +124,7 @@ export function PassageModal({ o, onClose, onDone }: { o: ConvoyOrder; onClose: 
         setBusy(true);
         try {
           unwrap(await supabase.rpc('convoy_passage', { p_order: o.id, p_done: done, p_amount: done ? n : null, p_observations: obs.trim() || null }));
-          toast('success', done ? 'Passage validé' : 'Passage non effectué : l’entreprise doit reprendre rendez-vous'); await onDone(); onClose();
+          toast('success', done ? 'Passage validé' : 'Passage non effectué : fixez un nouveau rendez-vous'); await onDone(); onClose();
         } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
       }}>{done ? 'Valider le passage' : 'Enregistrer'}</Button></>}>
       <p className="text-sm">{o.ref} · {o.label} — <strong>{formatEuro(o.amount)}</strong> {DIRECTION[o.direction].toLowerCase()}
