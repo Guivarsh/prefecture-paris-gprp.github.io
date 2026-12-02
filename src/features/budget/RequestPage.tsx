@@ -9,11 +9,11 @@ import { AsyncView } from '@/components/ui/AsyncView';
 import { Alert, Badge } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
-import { SelectField, TextArea } from '@/components/ui/Field';
+import { TextArea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime, formatEuro } from '@/lib/format';
-import { kickDocuments, NATURE, REQUEST_STATUS, URGENCY, type AccountSummary, type BudgetDocument, type BudgetRequest, type RequestMessage } from './api';
+import { kickDocuments, NATURE, REQUEST_STATUS, URGENCY, type AccountSummary, type BudgetDocument, type BudgetRequest, type OverviewAccount, type RequestMessage } from './api';
 import { Amount, DocumentsList, UrgencyBadge } from './components';
 
 export function RequestPage() {
@@ -92,7 +92,9 @@ export function RequestPage() {
                 </div>
                 {r.justification && <div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Justification</p><p className="mt-1 whitespace-pre-wrap text-sm">{r.justification}</p></div>}
                 {r.decision_comment && <div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Observations des finances</p><p className="mt-1 whitespace-pre-wrap text-sm">{r.decision_comment}</p></div>}
-                {r.decided_by_name && <p className="mt-3 text-xs text-muted">Décision de {r.decided_by_name} le {formatDateTime(r.decided_at)}</p>}
+                {r.decided_by_name && <p className="mt-3 text-xs text-muted">Décision de {r.decided_by_name} le {formatDateTime(r.decided_at)}
+                  {!!r.amount_granted && <> · prélevé sur l’enveloppe {account.envelopes.find((e) => e.id === r.envelope_id)?.name ?? '—'}
+                    {r.paid_from_prefecture != null && (r.paid_from_prefecture ? ', versé par la Préfecture' : ', sans virement')}</>}</p>}
               </Card>
               <Card title="Bulletins" icon={<FileImage />}><DocumentsList docs={docs} /></Card>
             </div>
@@ -126,20 +128,23 @@ export function RequestPage() {
 function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; account: AccountSummary; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
   const [rows, setRows] = useState(r.lines.map((l) => ({ quantite: String(l.quantite), prix: String(l.prixUnitaire), motif: '' })));
-  const defaultEnv = account.envelopes.find((e) => e.kind === (r.nature === 'salaires' ? 'salaires' : 'moyens'))?.id ?? '';
-  const [env, setEnv] = useState(defaultEnv);
+  const envKind = r.nature === 'salaires' ? 'salaires' : 'moyens';
+  const env = account.envelopes.find((e) => e.kind === envKind && e.active !== false);
+  const [pay, setPay] = useState(account.kind === 'service');
+  const pref = useQuery(async () => (unwrap(await supabase.rpc('budget_overview')) as OverviewAccount[]).find((a) => a.kind === 'prefecture') ?? null, []);
   const [comment, setComment] = useState('');
   const [overdraft, setOverdraft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const parsed = rows.map((x) => ({ quantite: Number(x.quantite), prixUnitaire: Number(x.prix), motif: x.motif.trim() || null }));
   const total = parsed.reduce((s, l) => s + (Number.isFinite(l.quantite * l.prixUnitaire) ? l.quantite * l.prixUnitaire : 0), 0);
-  const available = env ? account.envelopes.find((e) => e.id === env)?.balance ?? 0 : account.unallocated;
+  const available = env?.balance ?? 0;
+  const prefBalance = pref.data?.total;
   const invalid = parsed.some((l, i) => !Number.isInteger(l.quantite) || l.quantite < 0 || l.quantite > r.lines[i]!.quantite || !Number.isInteger(l.prixUnitaire) || l.prixUnitaire < 0);
   const submit = async (lines: typeof parsed) => {
     setBusy(true); setErr(null);
     try {
-      const st = unwrap(await supabase.rpc('budget_request_decide', { p_request: r.id, p_lines: lines, p_comment: comment || null, p_envelope: env || null, p_allow_overdraft: overdraft })) as string;
+      const st = unwrap(await supabase.rpc('budget_request_decide', { p_request: r.id, p_lines: lines, p_comment: comment || null, p_envelope: null, p_allow_overdraft: overdraft, p_pay: pay })) as string;
       toast('success', st === 'refusee' ? 'Demande refusée' : st === 'partielle' ? 'Demande accordée en partie' : 'Demande accordée'); await onDone();
     } catch (e) { setErr(errorMessage(e)); setBusy(false); }
   };
@@ -158,12 +163,18 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
           <input aria-label={`Motif ${l.designation}`} className="field-input" placeholder="Motif (si réduit)" value={rows[i]!.motif} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, motif: e.target.value } : x)))} />
         </div>))}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Enveloppe débitée" value={env} onChange={(e) => setEnv(e.target.value)} hint={`Disponible : ${formatEuro(available)}`}>
-          <option value="">Non réparti</option>{account.envelopes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</SelectField>
-        <div className="flex items-end"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un solde négatif</label></div>
+      <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+        {env ? <p>Prélevé sur l’enveloppe <strong>{env.name}</strong> de {account.name} — disponible : <Amount value={available} /></p>
+          : <p className="text-danger">Le service n’a pas d’enveloppe {envKind === 'salaires' ? 'Salaires' : 'Moyens'} active.</p>}
+        {account.kind === 'service' && <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={pay} onChange={(e) => setPay(e.target.checked)} />
+          <span>Verser le montant accordé depuis le compte de la Préfecture vers le compte du service
+            <span className="block text-xs text-muted">{prefBalance != null ? `Compte Préfecture : ${formatEuro(prefBalance)}. ` : ''}Décoché : seule l’enveloppe est prélevée, aucun argent ne bouge.</span></span>
+        </label>}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un dépassement (enveloppe ou compte négatif)</label>
       </div>
-      {total > available && !overdraft && <Alert tone="warning">Le montant accordé dépasse le disponible de l’enveloppe : ajoutez des fonds, choisissez une autre enveloppe ou autorisez un solde négatif.</Alert>}
+      {total > available && !overdraft && <Alert tone="warning">Le montant accordé dépasse l’enveloppe : allouez-la depuis Budget → Enveloppes ou autorisez un dépassement.</Alert>}
+      {pay && prefBalance != null && total > prefBalance && !overdraft && <Alert tone="warning">Le compte de la Préfecture ne couvre pas ce montant.</Alert>}
       <TextArea label="Observations (obligatoire pour un refus ou un accord partiel sans motif par article)" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
       {err && <Alert tone="danger">{err}</Alert>}
     </Modal>

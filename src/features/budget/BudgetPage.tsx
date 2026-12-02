@@ -15,11 +15,12 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatEuro } from '@/lib/format';
 import { REQUEST_STATUS, URGENCY, type BudgetContract, type BudgetRequest, type Forecast, type OverviewAccount, type RequestStatus } from './api';
-import { Amount, EnvelopeBar, FundsModal, UrgencyBadge } from './components';
+import { Amount, EnvelopeCards, FundsModal, UrgencyBadge } from './components';
+import { EnvelopesTab } from './EnvelopesTab';
 
-const TABS = ['comptes', 'demandes', 'previsions', 'contrats', 'acces'] as const;
+const TABS = ['comptes', 'enveloppes', 'demandes', 'previsions', 'contrats', 'acces'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { comptes: 'Comptes', demandes: 'Demandes', previsions: 'Prévisions', contrats: 'Contrats', acces: 'Accès des services' };
+const TAB_LABEL: Record<Tab, string> = { comptes: 'Comptes', enveloppes: 'Enveloppes', demandes: 'Demandes', previsions: 'Prévisions', contrats: 'Contrats', acces: 'Accès des services' };
 const URG_ORDER = { urgente: 0, prioritaire: 1, normale: 2 } as const;
 
 /** Espace budget des finances : comptes, demandes, prévisions, contrats. */
@@ -48,6 +49,7 @@ export function BudgetPage() {
       </div>
       <AsyncView state={q}>{(d) => (
         tab === 'comptes' ? <AccountsTab accounts={d.accounts} reload={q.reload} />
+        : tab === 'enveloppes' ? <EnvelopesTab />
         : tab === 'demandes' ? <RequestsTab requests={d.requests} accounts={d.accounts} />
         : tab === 'previsions' ? <ForecastsTab accounts={d.accounts} reloadAccounts={q.reload} />
         : tab === 'contrats' ? <ContractsTab accounts={d.accounts} />
@@ -70,7 +72,7 @@ function AccountsTab({ accounts, reload }: { accounts: OverviewAccount[]; reload
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Compte Préfecture" icon={<Landmark />} value={pref ? formatEuro(pref.total) : '—'} hint={pref ? `dont ${formatEuro(pref.unallocated)} non répartis` : undefined} />
+        <StatCard label="Compte Préfecture" icon={<Landmark />} value={pref ? formatEuro(pref.total) : '—'} hint="Compte bancaire" />
         <StatCard label="Comptes des services" icon={<Wallet />} value={formatEuro(totalServices)} hint={`${services.length} service(s)`} />
         <StatCard label="Demandes à traiter" icon={<Inbox />} value={String(accounts.reduce((s, a) => s + a.pendingRequests, 0))}
           hint={accounts.some((a) => a.urgentRequests > 0) ? `${accounts.reduce((s, a) => s + a.urgentRequests, 0)} urgente(s)` : 'Aucune urgente'} />
@@ -79,7 +81,7 @@ function AccountsTab({ accounts, reload }: { accounts: OverviewAccount[]; reload
         <Card title="Compte Préfecture" icon={<Landmark />} actions={<div className="flex flex-wrap gap-2">
           {manage && <><Button size="sm" onClick={() => setFunds({ mode: 'add', account: pref })}><ArrowDownLeft /> Ajouter</Button>
             <Button size="sm" variant="secondary" onClick={() => setFunds({ mode: 'remove', account: pref })}><ArrowUpRight /> Retirer</Button>
-            <Button size="sm" variant="secondary" onClick={() => setFunds({ mode: 'transfer', account: pref })}>Transférer / répartir</Button></>}
+            <Button size="sm" variant="secondary" onClick={() => setFunds({ mode: 'transfer', account: pref })}>Transférer</Button></>}
           <Button size="sm" variant="ghost" onClick={() => navigate(`/budget/compte/${pref.id}`)}>Détail</Button></div>}>
           <AccountBody a={pref} />
         </Card>)}
@@ -93,12 +95,11 @@ function AccountsTab({ accounts, reload }: { accounts: OverviewAccount[]; reload
                 {a.pendingRequests > 0 && <span className={`rounded-full px-2 py-0.5 text-xs font-bold text-white ${a.urgentRequests ? 'bg-red-600' : 'bg-primary'}`}>{a.pendingRequests} demande{a.pendingRequests > 1 ? 's' : ''}</span>}
               </div>
               <p className="mt-2 text-2xl font-bold"><Amount value={a.total} /></p>
-              <dl className="mt-2 grid grid-cols-2 gap-1 text-xs">
-                <dt className="text-muted">Salaires</dt><dd className="text-right"><Amount value={env(a, 'salaires')} /></dd>
-                <dt className="text-muted">Moyens</dt><dd className="text-right"><Amount value={env(a, 'moyens')} /></dd>
-                {a.unallocated !== 0 && <><dt className="text-muted">Non réparti</dt><dd className="text-right"><Amount value={a.unallocated} /></dd></>}
+              <p className="text-xs text-muted">Compte bancaire</p>
+              <dl className="mt-2 grid grid-cols-2 gap-1 border-t border-border pt-2 text-xs">
+                <dt className="text-muted">Enveloppe Salaires</dt><dd className="text-right"><Amount value={env(a, 'salaires')} /></dd>
+                <dt className="text-muted">Enveloppe Moyens</dt><dd className="text-right"><Amount value={env(a, 'moyens')} /></dd>
               </dl>
-              <div className="mt-3"><EnvelopeBar envelopes={a.envelopes} unallocated={a.unallocated} /></div>
             </button>))}
           </div>)}
       </Card>
@@ -108,15 +109,18 @@ function AccountsTab({ accounts, reload }: { accounts: OverviewAccount[]; reload
   );
 }
 
-export function AccountBody({ a }: { a: { total: number; unallocated: number; envelopes: OverviewAccount['envelopes'] } }) {
+export function AccountBody({ a }: { a: { total: number; envelopes: OverviewAccount['envelopes'] } }) {
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-        <div><p className="text-xs uppercase tracking-wide text-muted">Solde total</p><p className="text-3xl font-bold"><Amount value={a.total} /></p></div>
-        {a.envelopes.map((e) => <div key={e.id}><p className="text-xs uppercase tracking-wide text-muted">{e.name}</p><p className="text-lg font-semibold"><Amount value={e.balance} /></p></div>)}
-        <div><p className="text-xs uppercase tracking-wide text-muted">Non réparti</p><p className="text-lg font-semibold"><Amount value={a.unallocated} /></p></div>
+    <div className="grid gap-4 md:grid-cols-[minmax(180px,1fr)_2fr]">
+      <div className="rounded-lg bg-surface-2 p-3">
+        <p className="text-xs uppercase tracking-wide text-muted">Compte bancaire</p>
+        <p className="text-3xl font-bold"><Amount value={a.total} /></p>
+        <p className="mt-1 text-xs text-muted">Argent réellement disponible sur le compte.</p>
       </div>
-      <EnvelopeBar envelopes={a.envelopes} unallocated={a.unallocated} />
+      <div>
+        <p className="mb-2 text-xs text-muted">Enveloppes : plafonds alloués par les finances, prélevés à chaque demande accordée.</p>
+        <EnvelopeCards envelopes={a.envelopes} />
+      </div>
     </div>
   );
 }
@@ -262,20 +266,17 @@ function ValidateForecast({ f, onClose, onDone }: { f: Forecast; onClose: () => 
 
 function ForecastForm({ accounts, onClose, onDone }: { accounts: OverviewAccount[]; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const [v, setV] = useState({ account: accounts.find((a) => a.kind === 'prefecture')?.id ?? '', envelope: '', label: '', amount: '', sens: 'recette', due: new Date().toLocaleDateString('sv-SE') });
-  const acc = accounts.find((a) => a.id === v.account);
+  const [v, setV] = useState({ account: accounts.find((a) => a.kind === 'prefecture')?.id ?? '', label: '', amount: '', sens: 'recette', due: new Date().toLocaleDateString('sv-SE') });
   const n = Number(v.amount.replace(/\s/g, ''));
   return (
     <Modal open title="Nouvelle prévision" onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       <Button disabled={!v.account || v.label.trim().length < 2 || !Number.isInteger(n) || n <= 0} onClick={async () => {
-        try { unwrap(await supabase.rpc('budget_forecast_add', { p_account: v.account, p_envelope: v.envelope || null, p_label: v.label.trim(), p_amount: v.sens === 'recette' ? n : -n, p_due: v.due })); toast('success', 'Prévision ajoutée'); await onDone(); }
+        try { unwrap(await supabase.rpc('budget_forecast_add', { p_account: v.account, p_envelope: null, p_label: v.label.trim(), p_amount: v.sens === 'recette' ? n : -n, p_due: v.due })); toast('success', 'Prévision ajoutée'); await onDone(); }
         catch (e) { toast('danger', errorMessage(e)); }
       }}>Ajouter</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Compte" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value, envelope: '' })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
-        <SelectField label="Enveloppe" value={v.envelope} onChange={(e) => setV({ ...v, envelope: e.target.value })}>
-          <option value="">Non réparti</option>{acc?.envelopes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</SelectField>
+        <SelectField label="Compte" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
         <SelectField label="Sens" value={v.sens} onChange={(e) => setV({ ...v, sens: e.target.value })}><option value="recette">Recette (entrée)</option><option value="depense">Dépense (sortie)</option></SelectField>
         <TextField label="Montant (€)" inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
         <TextField label="Échéance" type="date" value={v.due} onChange={(e) => setV({ ...v, due: e.target.value })} />
@@ -317,9 +318,8 @@ function ContractForm({ accounts, onClose, onDone }: { accounts: OverviewAccount
   const toast = useToast();
   const companies = useQuery(async () => unwrap(await supabase.from('companies').select('id, name').eq('active', true).order('name')) as { id: string; name: string }[], []);
   const pref = accounts.find((a) => a.kind === 'prefecture');
-  const [v, setV] = useState({ account: pref?.id ?? '', envelope: pref?.envelopes.find((e) => e.kind === 'moyens')?.id ?? '', company: '', counterparty: '', label: '', amount: '',
+  const [v, setV] = useState({ account: pref?.id ?? '', company: '', counterparty: '', label: '', amount: '',
     frequency: 'hebdomadaire', starts: new Date().toLocaleDateString('sv-SE'), ends: '' });
-  const acc = accounts.find((a) => a.id === v.account);
   const n = Number(v.amount.replace(/\s/g, ''));
   const ok = v.account && v.label.trim().length >= 2 && (v.company || v.counterparty.trim().length >= 2) && Number.isInteger(n) && n > 0 && v.starts && (!v.ends || v.ends >= v.starts);
   return (
@@ -327,7 +327,7 @@ function ContractForm({ accounts, onClose, onDone }: { accounts: OverviewAccount
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       <Button disabled={!ok} onClick={async () => {
         try {
-          unwrap(await supabase.rpc('budget_contract_save', { p_account: v.account, p_envelope: v.envelope || null, p_company: v.company || null, p_counterparty: v.counterparty || null,
+          unwrap(await supabase.rpc('budget_contract_save', { p_account: v.account, p_envelope: null, p_company: v.company || null, p_counterparty: v.counterparty || null,
             p_label: v.label.trim(), p_amount: n, p_frequency: v.frequency, p_starts: v.starts, p_ends: v.ends || null }));
           toast('success', 'Contrat enregistré : ses échéances sont dans les prévisions'); await onDone();
         } catch (e) { toast('danger', errorMessage(e)); }
@@ -339,9 +339,7 @@ function ContractForm({ accounts, onClose, onDone }: { accounts: OverviewAccount
         <TextField label="Objet" required value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} placeholder="Transport de fonds" />
         <TextField label="Montant (€)" required inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
         <SelectField label="Fréquence" value={v.frequency} onChange={(e) => setV({ ...v, frequency: e.target.value })}><option value="hebdomadaire">Chaque semaine</option><option value="mensuel">Chaque mois</option></SelectField>
-        <SelectField label="Compte débité" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value, envelope: '' })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
-        <SelectField label="Enveloppe" value={v.envelope} onChange={(e) => setV({ ...v, envelope: e.target.value })}>
-          <option value="">Non réparti</option>{acc?.envelopes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</SelectField>
+        <SelectField label="Compte débité" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
         <TextField label="Première échéance" type="date" required value={v.starts} onChange={(e) => setV({ ...v, starts: e.target.value })} />
         <TextField label="Fin (facultatif)" type="date" value={v.ends} onChange={(e) => setV({ ...v, ends: e.target.value })} />
       </div>

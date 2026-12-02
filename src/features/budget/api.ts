@@ -2,7 +2,11 @@ import { supabase } from '@/lib/supabase';
 
 export type Urgency = 'normale' | 'prioritaire' | 'urgente';
 export type RequestStatus = 'recue' | 'precisions' | 'accordee' | 'partielle' | 'refusee' | 'annulee';
-export interface Envelope { id: string; name: string; kind: 'salaires' | 'moyens' | 'autre'; active?: boolean; balance: number }
+export interface Envelope { id: string; name: string; kind: 'salaires' | 'moyens' | 'autre'; active?: boolean; balance: number;
+  allocated?: number; consumed?: number; pending?: number }
+export interface EnvelopeMovement { id: string; envelope_id: string; account_id: string; amount: number; kind: string; label: string;
+  request_id: string | null; created_by_name: string | null; created_at: string }
+export interface EnvelopesAccount { id: string; name: string; kind: 'prefecture' | 'service'; active: boolean; total: number; envelopes: Envelope[] }
 export interface AccountSummary {
   id: string; code: string; name: string; kind: 'prefecture' | 'service'; active: boolean; discordRoleId: string | null; hasWebhook: boolean;
   total: number; unallocated: number; envelopes: Envelope[]; pendingRequests: number;
@@ -15,7 +19,7 @@ export interface DecisionLine extends Line { quantiteDemandee: number; prixDeman
 export interface BudgetRequest {
   id: string; ref: string; account_id: string; requester_name: string; object: string; nature: string; urgency: Urgency; justification: string | null;
   lines: Line[]; amount: number; period: string; status: RequestStatus; decision_lines: DecisionLine[] | null; amount_granted: number | null;
-  decision_comment: string | null; envelope_id: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string;
+  decision_comment: string | null; envelope_id: string | null; paid_from_prefecture: boolean | null; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string;
 }
 export interface RequestMessage { id: string; request_id: string; author_name: string; from_finance: boolean; body: string; created_at: string }
 export interface Movement { id: string; account_id: string; envelope_id: string | null; amount: number; kind: string; label: string; ref: string | null;
@@ -41,6 +45,9 @@ export const NATURE: Record<string, string> = { equipement: 'Équipement & moyen
 export const MOVEMENT_KIND: Record<string, string> = {
   depot: 'Ajout de fonds', retrait: 'Retrait', transfert: 'Transfert', repartition: 'Répartition', demande: 'Demande accordée', contrat: 'Contrat',
   impots: 'Impôts encaissés', salaires: 'Salaires versés', prevision: 'Prévision validée', import: 'Reprise', correction: 'Correction',
+};
+export const ENVELOPE_MOVEMENT_KIND: Record<string, string> = {
+  allocation: 'Allocation', reduction: 'Réduction', demande: 'Demande accordée', salaires: 'Salaires versés', correction: 'Correction', reprise: 'Reprise',
 };
 export const lineTotal = (lines: Line[]) => lines.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
 
