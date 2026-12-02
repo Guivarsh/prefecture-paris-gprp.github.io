@@ -15,6 +15,7 @@ import { formatDateTime } from '@/lib/format';
 import type { AccessEvent, AccountStatus, PermissionRow, Profile } from '@/types/db';
 import { STATUS_LABEL } from './AccountsPage';
 import { useReferentials } from './useReferentials';
+import { ResetAccessDialog } from './ResetAccessDialog';
 
 type Action = { status: AccountStatus; title: string; label: string; tone: 'primary' | 'danger'; reason: 'required' | 'optional' };
 const ACTIONS: Record<AccountStatus, Action[]> = {
@@ -45,6 +46,7 @@ export function AccountDetailPage() {
   const toast = useToast();
   const refs = useReferentials();
   const [action, setAction] = useState<Action | null>(null);
+  const [resetting, setResetting] = useState(false);
   const q = useQuery(async () => {
     const [p, perms, catalogue, events, gp, sp] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', id).single(),
@@ -91,8 +93,9 @@ export function AccountDetailPage() {
                   : profile.status === 'pending' ? 'À l’approbation, la fiche RH est créée automatiquement : il ne restera qu’à attribuer un grade et un service ci-dessous.' : null}
               </Alert>
             </div>)}
-          <Card title="Identité et statut" actions={!isSelf && ACTIONS[profile.status].map((a) => (
-            <Button key={a.status} size="sm" variant={a.tone === 'danger' ? 'danger' : 'primary'} onClick={() => setAction(a)}>{a.label}</Button>))}>
+          <Card title="Identité et statut" actions={!isSelf && <>{ACTIONS[profile.status].map((a) => (
+            <Button key={a.status} size="sm" variant={a.tone === 'danger' ? 'danger' : 'primary'} onClick={() => setAction(a)}>{a.label}</Button>))}
+            {(profile.status !== 'pending' || profile.requested_at) && <Button size="sm" variant="secondary" onClick={() => setResetting(true)}>Retirer des effectifs</Button>}</>}>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <dt className="text-muted">Statut</dt><dd><Badge tone={STATUS_LABEL[profile.status].tone}>{STATUS_LABEL[profile.status].label}</Badge></dd>
               <dt className="text-muted">Pseudonyme Discord</dt><dd>{profile.discord_username ?? '—'}</dd>
@@ -148,6 +151,7 @@ export function AccountDetailPage() {
             </ul>
           </Card>
 
+          {resetting && <ResetAccessDialog userId={id} name={profile.rp_name ?? profile.discord_username ?? 'Ce compte'} onClose={() => setResetting(false)} onDone={q.reload} />}
           {action && (
             <ConfirmDialog open title={action.title} confirmLabel={action.label} tone={action.tone} reason={action.reason}
               message={<>Compte <strong>{profile.rp_name ?? profile.discord_username}</strong> ({profile.discord_id}).</>}
