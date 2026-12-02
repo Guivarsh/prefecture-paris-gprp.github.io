@@ -15,8 +15,10 @@ import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { SecurityNote, Visit, VisitItem } from '@/types/db';
 import { ITEM_STATUS } from './RegistryPage';
+import { VisitorPhoto } from './VisitorPhoto';
 
-interface Visitor { id: string; ref: string; last_name: string; first_name: string | null; birth_date: string | null; discord_id: string | null; organization: string | null; quality: string | null; merged_into: string | null; created_at: string }
+interface Visitor { id: string; ref: string; last_name: string; first_name: string | null; birth_date: string | null; discord_id: string | null; organization: string | null; quality: string | null; merged_into: string | null; created_at: string;
+  sex: string | null; nationality: string | null; height_cm: number | null; id_number: string | null; photo_path: string | null }
 
 /** Dossier visiteur centralisé (§26) : identité, passages, objets, notes, incidents. */
 export function VisitorPage() {
@@ -45,8 +47,11 @@ export function VisitorPage() {
       {visitor.merged_into && <div className="mb-4"><Alert tone="info">Fiche rapprochée de <Link className="underline" to={`/securite/visiteurs/${visitor.merged_into}`}>la fiche principale</Link>.</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card title="Identité enregistrée">
+          {visitor.photo_path && <div className="mb-3"><VisitorPhoto path={visitor.photo_path} className="h-40 w-32" /></div>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
             <dt className="text-muted">Naissance</dt><dd>{formatDate(visitor.birth_date)}</dd>
+            {visitor.id_number && <><dt className="text-muted">Pièce d’identité</dt><dd className="font-mono text-xs">{visitor.id_number}</dd></>}
+            {(visitor.sex || visitor.nationality || visitor.height_cm) && <><dt className="text-muted">Signalement</dt><dd>{[visitor.sex && `Sexe ${visitor.sex}`, visitor.nationality, visitor.height_cm && `${visitor.height_cm} cm`].filter(Boolean).join(' · ')}</dd></>}
             <dt className="text-muted">Discord</dt><dd className="font-mono text-xs">{visitor.discord_id ?? '—'}</dd>
             <dt className="text-muted">Organisme</dt><dd>{visitor.organization ?? '—'}</dd>
             <dt className="text-muted">Qualité</dt><dd>{visitor.quality ?? '—'}</dd>
