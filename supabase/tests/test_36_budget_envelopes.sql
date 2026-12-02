@@ -1,6 +1,7 @@
 -- Enveloppes budgétaires séparées des comptes bancaires
 create temp table u as select tests.create_user('Finances', '100000000000000001') as fin, tests.create_user('Policier', '600000000000000001') as cop;
 grant select on u to authenticated;
+insert into public.settings_versions(key, version, value) values ('budget.double_validation', 99, '{"actif": false, "seuil": 0}');
 select tests.approve((select fin from u), array['budget.read', 'budget.manage', 'budget.decide']);
 create temp table k(pref uuid, pn uuid, mo uuid, sa uuid, r1 uuid, r2 uuid, r3 uuid); grant all on k to authenticated, service_role;
 

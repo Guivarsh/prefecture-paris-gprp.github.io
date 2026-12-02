@@ -2,6 +2,7 @@
 create temp table u as select tests.create_user('Finances', '100000000000000001') as fin, tests.create_user('Policier', '600000000000000001') as cop,
   tests.create_user('Gendarme', '600000000000000002') as gend, tests.create_user('Paie', '100000000000000003') as pay;
 grant select on u to authenticated;
+insert into public.settings_versions(key, version, value) values ('budget.double_validation', 99, '{"actif": false, "seuil": 0}');
 select tests.approve((select fin from u), array['budget.read', 'budget.manage', 'budget.decide', 'rh.write']);
 select tests.approve((select pay from u), array['paie.hours', 'paie.validate', 'paie.pay', 'rh.write']);
 create temp table k(pref uuid, pn uuid, gd uuid, req uuid, ctr uuid, fc uuid, ag uuid); grant all on k to authenticated, service_role;

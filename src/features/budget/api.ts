@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
 export type Urgency = 'normale' | 'prioritaire' | 'urgente';
-export type RequestStatus = 'recue' | 'precisions' | 'accordee' | 'partielle' | 'refusee' | 'annulee';
+export type RequestStatus = 'recue' | 'precisions' | 'a_valider' | 'accordee' | 'partielle' | 'refusee' | 'annulee';
 export interface Envelope { id: string; name: string; kind: 'salaires' | 'moyens' | 'autre'; active?: boolean; balance: number;
   allocated?: number; consumed?: number; pending?: number }
 export interface EnvelopeMovement { id: string; envelope_id: string; account_id: string; amount: number; kind: string; label: string;
@@ -19,7 +19,8 @@ export interface DecisionLine extends Line { quantiteDemandee: number; prixDeman
 export interface BudgetRequest {
   id: string; ref: string; account_id: string; requester_name: string; object: string; nature: string; urgency: Urgency; justification: string | null;
   lines: Line[]; amount: number; period: string; status: RequestStatus; decision_lines: DecisionLine[] | null; amount_granted: number | null;
-  decision_comment: string | null; envelope_id: string | null; paid_from_prefecture: boolean | null; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string;
+  decision_comment: string | null; envelope_id: string | null; paid_from_prefecture: boolean | null;
+  pending_status: 'accordee' | 'partielle' | 'refusee' | null; decision_pay: boolean | null; first_decision_by: string | null; first_decision_by_name: string | null; first_decision_at: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string;
 }
 export interface RequestMessage { id: string; request_id: string; author_name: string; from_finance: boolean; body: string; created_at: string }
 export interface Movement { id: string; account_id: string; envelope_id: string | null; amount: number; kind: string; label: string; ref: string | null;
@@ -38,7 +39,7 @@ export const URGENCY: Record<Urgency, { label: string; dot: string; badge: strin
   urgente: { label: 'Urgente', dot: 'bg-red-600', badge: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-200 dark:border-red-800', row: 'border-l-4 border-l-red-600' },
 };
 export const REQUEST_STATUS: Record<RequestStatus, { label: string; tone: 'info' | 'warning' | 'success' | 'danger' | 'neutral' }> = {
-  recue: { label: 'À traiter', tone: 'info' }, precisions: { label: 'Précisions demandées', tone: 'warning' }, accordee: { label: 'Accordée', tone: 'success' },
+  recue: { label: 'À traiter', tone: 'info' }, precisions: { label: 'Précisions demandées', tone: 'warning' }, a_valider: { label: 'Seconde validation', tone: 'warning' }, accordee: { label: 'Accordée', tone: 'success' },
   partielle: { label: 'Accordée en partie', tone: 'warning' }, refusee: { label: 'Refusée', tone: 'danger' }, annulee: { label: 'Annulée', tone: 'neutral' },
 };
 export const NATURE: Record<string, string> = { equipement: 'Équipement & moyens', vehicule: 'Véhicules', salaires: 'Salaires', autre: 'Autre' };
@@ -49,6 +50,8 @@ export const MOVEMENT_KIND: Record<string, string> = {
 export const ENVELOPE_MOVEMENT_KIND: Record<string, string> = {
   allocation: 'Allocation', reduction: 'Réduction', demande: 'Demande accordée', salaires: 'Salaires versés', correction: 'Correction', reprise: 'Reprise',
 };
+export interface BudgetSettings { doubleValidation: { actif: boolean; seuil: number } }
+export const OPEN_STATUSES: RequestStatus[] = ['recue', 'precisions', 'a_valider'];
 export const lineTotal = (lines: Line[]) => lines.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
 
 /** Lance tout de suite la production des bulletins (sinon : tâche planifiée chaque minute). */

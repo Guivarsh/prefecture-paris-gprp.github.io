@@ -14,7 +14,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatEuro } from '@/lib/format';
-import { REQUEST_STATUS, URGENCY, type BudgetContract, type BudgetRequest, type Forecast, type OverviewAccount, type RequestStatus } from './api';
+import { OPEN_STATUSES, REQUEST_STATUS, URGENCY, type BudgetSettings, type BudgetContract, type BudgetRequest, type Forecast, type OverviewAccount, type RequestStatus } from './api';
 import { Amount, EnvelopeCards, FundsModal, UrgencyBadge } from './components';
 import { EnvelopesTab } from './EnvelopesTab';
 
@@ -35,7 +35,7 @@ export function BudgetPage() {
     const ch = supabase.channel(`budget-${crypto.randomUUID()}`).on('postgres_changes', { event: '*', schema: 'public', table: 'budget_requests' }, () => void q.reload()).subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pending = (q.data?.requests ?? []).filter((r) => r.status === 'recue' || r.status === 'precisions');
+  const pending = (q.data?.requests ?? []).filter((r) => OPEN_STATUSES.includes(r.status));
   return (
     <>
       <PageHeader eyebrow="Finances publiques" title="Budget des services publics" subtitle="Comptes de la Préfecture et des services, enveloppes, demandes de moyens, prévisions et contrats." />
@@ -152,15 +152,17 @@ function RequestsTab({ requests, accounts }: { requests: BudgetRequest[]; accoun
   const [status, setStatus] = useState<'open' | RequestStatus | ''>('open');
   const [account, setAccount] = useState('');
   const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? '—';
-  const rows = requests.filter((r) => (status === 'open' ? r.status === 'recue' || r.status === 'precisions' : !status || r.status === status) && (!account || r.account_id === account))
+  const rows = requests.filter((r) => (status === 'open' ? OPEN_STATUSES.includes(r.status) : !status || r.status === status) && (!account || r.account_id === account))
     .sort((a, b) => (status === 'open' ? URG_ORDER[a.urgency] - URG_ORDER[b.urgency] || a.created_at.localeCompare(b.created_at) : b.created_at.localeCompare(a.created_at)));
   return (
+    <div className="space-y-4">
+    <DoubleValidationCard />
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-muted">
         {(['urgente', 'prioritaire', 'normale'] as const).map((u) => <span key={u} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${URGENCY[u].dot}`} />{URGENCY[u].label}</span>)}
       </div>
       <DataTable rows={rows} rowKey={(r) => r.id} onRowClick={(r) => navigate(`/budget/demande/${r.id}`)} empty="Aucune demande"
-        rowClassName={(r) => (r.status === 'recue' || r.status === 'precisions' ? URGENCY[r.urgency].row : '')}
+        rowClassName={(r) => (OPEN_STATUSES.includes(r.status) ? URGENCY[r.urgency].row : '')}
         toolbar={<div className="flex flex-wrap gap-2">
           <select aria-label="Statut" className="field-input w-auto" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
             <option value="open">À traiter</option><option value="">Toutes</option>
@@ -179,6 +181,39 @@ function RequestsTab({ requests, accounts }: { requests: BudgetRequest[]; accoun
           { key: 'd', header: 'Reçue', value: (r) => r.created_at, render: (r) => <span className="whitespace-nowrap text-xs">{formatDateTime(r.created_at)}</span> },
         ]} />
     </Card>
+    </div>
+  );
+}
+
+/** Réglage de la double validation (budget.manage). */
+function DoubleValidationCard() {
+  const { can } = useAuth();
+  const toast = useToast();
+  const manage = can({ all: ['budget.manage'] });
+  const q = useQuery(async () => unwrap(await supabase.rpc('budget_settings')) as BudgetSettings, []);
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState({ actif: true, seuil: '', reason: '' });
+  const dv = q.data?.doubleValidation;
+  if (!dv) return null;
+  const n = Number(v.seuil.replace(/[\s\u202f\u00a0]/g, ''));
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-3 text-sm">
+      <KeyRound className="h-4 w-4 text-primary" />
+      <span className="flex-1">{dv.actif
+        ? <>Double validation <strong>active</strong> : une décision de plus de <strong>{formatEuro(dv.seuil)}</strong> doit être validée par une seconde personne avant tout prélèvement.</>
+        : <>Double validation <strong>désactivée</strong> : chaque décision est appliquée immédiatement.</>}</span>
+      {manage && <Button size="sm" variant="secondary" onClick={() => { setV({ actif: dv.actif, seuil: String(dv.seuil), reason: '' }); setEdit(true); }}>Modifier</Button>}
+      {edit && <Modal open title="Double validation des demandes" onClose={() => setEdit(false)} footer={<>
+        <Button variant="secondary" onClick={() => setEdit(false)}>Annuler</Button>
+        <Button disabled={!Number.isInteger(n) || n < 0 || v.reason.trim().length < 2} onClick={async () => {
+          try { unwrap(await supabase.rpc('budget_double_validation_save', { p_active: v.actif, p_threshold: n, p_reason: v.reason.trim() })); toast('success', 'Réglage enregistré'); setEdit(false); await q.reload(); }
+          catch (e) { toast('danger', errorMessage(e)); }
+        }}>Enregistrer</Button></>}>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.actif} onChange={(e) => setV({ ...v, actif: e.target.checked })} /> Activer la double validation</label>
+        <TextField label="Seuil (€)" inputMode="numeric" value={v.seuil} onChange={(e) => setV({ ...v, seuil: e.target.value })} hint="Au-delà de ce montant accordé, une autre personne ayant le droit de décider doit valider." />
+        <TextField label="Motif de la modification" required value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+      </Modal>}
+    </div>
   );
 }
 
