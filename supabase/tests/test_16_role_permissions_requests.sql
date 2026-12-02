@@ -63,7 +63,7 @@ select tests.ok((select count(*) from public.notifications where user_id = (sele
 select tests.login((select manager from u));
 select tests.ok((select count(*) from public.company_access_requests() where company_name = 'Garage Morel') = 1, 'demande visible par la gestion des entreprises');
 select public.company_create('Garage Morel', 'Garage', '500000000000000011', 'Jean MOREL', 'aucune', null, 'Demande d''accès');
-select tests.ok((select count(*) from public.company_access_requests()) = 0, 'la demande disparaît une fois l''entreprise créée');
+select tests.ok((select (companies->0->>'name') = 'Garage Morel' and (companies->0->>'leader')::boolean from public.company_access_requests()), 'la demande indique l''entreprise dont la personne est déjà dirigeante');
 select tests.logout();
 select tests.login((select boss from u));
 select tests.ok((select count(*) from public.my_companies()) = 1, 'le dirigeant accède à son entreprise');
