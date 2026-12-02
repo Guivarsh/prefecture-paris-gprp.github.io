@@ -51,7 +51,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else setError(null);
     setProfile((p.data as Profile | null) ?? null);
     setPermissions(new Set(((perms.data as string[] | null) ?? []).map(String)));
-    setCompanies((comps.data as MyCompany[] | null) ?? []);
+    const myComps = (comps.data as MyCompany[] | null) ?? [];
+    if (myComps.length > 0) {
+      // Entreprises désignées convoyeurs de fonds (colonne absente avant la migration : ignoré).
+      const cv = await supabase.from('companies').select('id').eq('convoyeur', true).in('id', myComps.map((c) => c.company_id));
+      const ids = new Set(((cv.error ? [] : cv.data) as { id: string }[] | null ?? []).map((c) => c.id));
+      for (const c of myComps) c.convoyeur = ids.has(c.company_id);
+    }
+    setCompanies(myComps);
     // Migration du budget absente : aucune erreur, simplement aucun compte.
     setBudgetAccounts((budgets.error ? null : (budgets.data as MyBudgetAccount[] | null)) ?? []);
     const prof = p.data as Profile | null;

@@ -22,12 +22,12 @@ const PRIO = { normale: { l: 'Normale', t: 'neutral' }, haute: { l: 'Haute', t: 
 const STATUS = { a_faire: 'À faire', en_cours: 'En cours', faite: 'Faite', annulee: 'Annulée' } as const;
 
 /** Carte « À faire » du tableau de bord : éléments calculés + tâches. */
-export function TodoCard() {
+export function TodoCard({ tasksLink = true }: { tasksLink?: boolean }) {
   const [items, setItems] = useState<TodoItem[] | null>(null);
   useEffect(() => { supabase.rpc('my_todo').then(({ data }) => setItems((data ?? []) as TodoItem[])); }, []);
   if (!items) return null;
   return (
-    <Card title="À faire" icon={<ListTodo />} actions={<Link to="/taches" className="text-sm font-medium text-primary hover:underline">Mes tâches</Link>}>
+    <Card title="À faire" icon={<ListTodo />} actions={tasksLink && <Link to="/taches" className="text-sm font-medium text-primary hover:underline">Mes tâches</Link>}>
       {items.length === 0 ? <p className="flex items-center gap-2 text-sm text-muted"><CheckCircle2 className="h-4 w-4 text-success" /> Rien en attente.</p> : (
         <ul className="-my-1 divide-y divide-border">{items.map((i) => (
           <li key={i.cle}><Link to={i.lien} className="flex items-center gap-3 py-2.5 text-sm hover:underline">

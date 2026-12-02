@@ -1,7 +1,7 @@
 import { AnnouncementPopup } from '@/features/info/AnnouncementPopup';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-react';
+import { Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { NAVIGATION } from './navigation';
 import { useNotifications } from '@/features/notifications/useNotifications';
@@ -128,6 +128,10 @@ export function AppShell() {
               {companies.map((c) => (
                 <NavLink key={c.company_id} to={`/entreprise/${c.company_id}`} className={linkCls}>
                   <Building2 className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{c.name}</span>
+                </NavLink>))}
+              {companies.filter((c) => c.convoyeur).map((c) => (
+                <NavLink key={`cv-${c.company_id}`} to={`/convoyage/${c.company_id}`} className={linkCls}>
+                  <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage de fonds</span>
                 </NavLink>))}
             </div>
           </div>

@@ -1,7 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users,
-} from 'lucide-react';
+  AlertOctagon, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; check?: PermissionCheck; approvedOnly?: boolean }
@@ -54,6 +53,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/fiscalite/alertes', label: 'Alertes des déclarations', icon: Siren, check: { any: ['finance.read', 'finance.declarations', 'finance.rules'] } },
     { to: '/fiscalite/regles', label: 'Règles fiscales', icon: Scale, check: { any: ['finance.read', 'finance.rules'] } },
     { to: '/fiscalite/controles', label: 'Contrôles fiscaux', icon: SearchCheck, check: { any: ['finance.controls'] } },
+    { to: '/fiscalite/convoyage', label: 'Convoyage de fonds', icon: Truck, check: { any: ['convoy.manage', 'finance.read'] } },
     { to: '/classement', label: 'Classement des entreprises', icon: Trophy, check: { any: ['finance.read', 'finance.rules'] } },
   ] },
   { label: 'Budget', items: [

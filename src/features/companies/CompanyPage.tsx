@@ -1,7 +1,7 @@
 import { frDate } from '@shared/dates.ts';
 import { useEffect, useState } from 'react';
 import { addWeeks } from '@/lib/period';
-import { useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -22,12 +22,14 @@ import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
 import { FinancesTab } from './FinancesTab';
 import { TaxOverview } from './TaxOverview';
 import { CompanyControlsTab } from '@/features/mgmt/FinanceExtraPages';
+import { CompanyCollectTab } from '@/features/convoy/CompanyCollectTab';
+import { listOrders } from '@/features/convoy/api';
 
-const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'controles', 'acces'] as const;
+const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'controles', 'collecte', 'acces'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
   synthese: 'Synthèse', imposition: 'Imposition', declarations: 'Déclarations', finances: 'Charges et compte', bulletins: 'Bulletins et paiements', salaries: 'Salariés',
-  dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', controles: 'Contrôles', acces: 'Accès et déclarants',
+  dirigeants: 'Dirigeants', sanctions: 'Sanctions et litiges', controles: 'Contrôles', collecte: 'Collecte de fonds', acces: 'Accès et déclarants',
 };
 
 /** Espace entreprise unique, partagé par le dirigeant actuel et les agents
@@ -36,12 +38,18 @@ export function CompanyPage() {
   const { id = '' } = useParams();
   const { can, companies } = useAuth();
   const isLeader = companies.some((c) => c.company_id === id);
-  const [tab, setTab] = useState<Tab>(isLeader ? 'imposition' : 'synthese');
+  const [params] = useSearchParams();
+  const asked = params.get('onglet') as Tab | null;
+  const [tab, setTab] = useState<Tab>(asked && TABS.includes(asked) ? asked : isLeader ? 'imposition' : 'synthese');
+  useEffect(() => { if (asked && TABS.includes(asked)) setTab(asked); }, [asked]);
   const q = useQuery(() => loadCompany(id), [id]);
   const staff = can({ any: ['companies.manage'] });
   const myRole = companies.find((c) => c.company_id === id)?.role;
   const leaderNow = myRole === 'dirigeant';
-  const visibleTabs = TABS.filter((t) => t !== 'acces' || staff || leaderNow);
+  const convoyStaff = can({ any: ['convoy.manage', 'finance.read'] });
+  // L'onglet « Collecte de fonds » n'apparaît que s'il y a des collectes (ou pour la Préfecture).
+  const collects = useQuery(async () => { try { return (await listOrders(null, id)).length; } catch { return 0; } }, [id]);
+  const visibleTabs = TABS.filter((t) => (t !== 'acces' || staff || leaderNow) && (t !== 'collecte' || convoyStaff || (collects.data ?? 0) > 0 || tab === 'collecte'));
   const canBooks = isLeader || can({ any: ['companies.manage', 'finance.declarations'] });
 
   return (
@@ -52,6 +60,7 @@ export function CompanyPage() {
         <PageHeader title={data.company.name} subtitle={<>
           <span className="font-mono">{data.company.code}</span> · {data.company.activity ?? 'Activité non renseignée'}
           {!data.company.active && <> · <Badge>Inactive</Badge></>}
+          {data.company.convoyeur && <> · <Badge tone="info">Convoyeur de fonds</Badge>{(isLeader || convoyStaff) && <> <Link className="text-primary hover:underline" to={`/convoyage/${data.company.id}`}>Espace convoyage</Link></>}</>}
         </>} />
         <div role="tablist" aria-label="Rubriques" className="mb-4 flex flex-wrap gap-1 border-b border-border">
           {visibleTabs.map((t) => (
@@ -68,6 +77,7 @@ export function CompanyPage() {
         {tab === 'dirigeants' && <LeadersTab data={data} reload={q.reload} />}
         {tab === 'sanctions' && <SanctionsTab data={data} reload={q.reload} />}
         {tab === 'controles' && <CompanyControlsTab companyId={data.company.id} />}
+        {tab === 'collecte' && <CompanyCollectTab companyId={data.company.id} canBook={isLeader || can({ any: ['convoy.manage'] })} />}
         {tab === 'finances' && <FinancesTab data={data} canEdit={canBooks} reload={q.reload} />}
         {tab === 'acces' && (staff || leaderNow) && <AccessTab data={data} reload={q.reload} staff={staff} />}
       </>
