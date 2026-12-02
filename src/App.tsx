@@ -23,6 +23,8 @@ import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { CompanyPage } from '@/features/companies/CompanyPage';
+import { ConvoyPage } from '@/features/convoy/ConvoyPage';
+import { ConvoyAdminPage } from '@/features/convoy/ConvoyAdminPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
 import { DeclarationAlertsPage } from '@/features/fiscal/DeclarationAlerts';
 import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
@@ -71,6 +73,7 @@ export function AppRoutes() {
           <Route path="notifications/reglages" element={<NotificationPreferencesPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
+          <Route path="convoyage/:id" element={<ConvoyPage />} />
           {/* Informations : Préfecture et entreprises ; la RLS choisit ce que chacun voit. */}
           <Route path="informations" element={<InfoListPage />} />
           <Route path="informations/:id" element={<InfoDetailPage />} />
@@ -185,6 +188,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['rh.evaluations'] }} />}>
             <Route path="rh/entretiens" element={<EvaluationsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['convoy.manage', 'finance.read'] }} />}>
+            <Route path="fiscalite/convoyage" element={<ConvoyAdminPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['finance.controls'] }} />}>
             <Route path="fiscalite/controles" element={<ControlsPage />} />

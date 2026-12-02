@@ -71,7 +71,7 @@ export function DashboardPage() {
             </ul>)}
         </Card>
         <div className="space-y-6">
-          {approved && <TodoCard />}
+          {(approved || companies.length > 0) && <TodoCard tasksLink={approved} />}
           {companies.length > 0 && <MyCompaniesCard />}
           {approved && (
             <Card title="Accès rapides" icon={<ArrowRight />}>

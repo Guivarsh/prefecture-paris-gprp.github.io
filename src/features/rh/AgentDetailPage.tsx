@@ -10,6 +10,7 @@ import { AsyncView } from '@/components/ui/AsyncView';
 import { Alert, Badge } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
+import { ResetAccessDialog } from '@/features/admin/ResetAccessDialog';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { Agent, AgentHistory, Contract } from '@/types/db';
@@ -34,12 +35,13 @@ const ACTION_LABEL: Record<AgentHistory['action'], string> = {
 
 export function AgentDetailPage() {
   const { id = '' } = useParams();
-  const { can } = useAuth();
+  const { can, session } = useAuth();
   const toast = useToast();
   const [edit, setEdit] = useState(false);
   const [action, setAction] = useState<'depart' | 'retour' | null>(null);
   const [newContract, setNewContract] = useState<Record<string, string | number | null> | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const navigate = useNavigate();
   const q = useQuery(async () => {
     const [a, h, all, refs, cts] = await Promise.all([
@@ -79,6 +81,8 @@ export function AgentDetailPage() {
                 : <Button variant="danger" onClick={() => setAction('depart')}>Enregistrer un départ</Button>}
               {!agent.removed_at && <Button variant="ghost" onClick={() => setRemoving(true)}><Trash2 /> Supprimer</Button>}
             </>}
+            {agent.profile_id && agent.profile_id !== session?.user.id && can({ all: ['admin.users'] }) && !agent.removed_at
+              && <Button variant="secondary" onClick={() => setResetting(true)}>Retirer des effectifs</Button>}
             </>} />
           {agent.removed_at && <div className="mb-4"><Alert tone="info" title="Fiche retirée des listes">{agent.removed_reason}</Alert></div>}
           {agent.departure_date && <div className="mb-4"><Alert tone="warning" title={`Agent parti le ${formatDate(agent.departure_date)}`}>{agent.departure_reason}</Alert></div>}
@@ -137,6 +141,7 @@ export function AgentDetailPage() {
             onClose={() => setEdit(false)} onSaved={() => q.reload()} />}
           {newContract && <ContractForm mode={{ kind: 'create', agentId: agent.id, contractKind: 'contrat' }} initial={newContract}
             onClose={() => setNewContract(null)} onSaved={(cid) => navigate(`/rh/contrats/${cid}`)} />}
+          {resetting && agent.profile_id && <ResetAccessDialog userId={agent.profile_id} name={fullName(agent)} onClose={() => setResetting(false)} onDone={() => navigate('/rh/agents')} />}
           {removing && <ConfirmDialog open title="Supprimer la fiche" tone="danger" reason="required" confirmLabel="Supprimer"
             message={<>Si {fullName(agent)} n’a aucun historique (contrat, paie, absence, rendez-vous…), la fiche est supprimée définitivement.
               Sinon, elle est retirée des listes et de l’annuaire mais conservée avec son historique.</>}

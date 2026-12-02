@@ -1,12 +1,14 @@
 # État d'avancement
 
-Mis à jour le 29/11/2026 (tous les modules du cahier des charges). « Terminé » signifie implémenté **et** couvert par des tests automatisés qui passent.
+Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé » signifie implémenté **et** couvert par des tests automatisés qui passent.
 
 ## Vérifications automatisées
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (35 migrations, RLS multi-comptes sur chaque module) | 629 assertions ✔ |
+| Tests SQL (37 migrations, RLS multi-comptes sur chaque module) | 695 assertions ✔ |
+| Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
+| Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, plages horaires et prise de rendez-vous par les entreprises, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Cartes professionnelles (Mon espace, fiche agent) : image PNG avec photo, nom, prénom, grade, poste, matricule et date de prise de fonctions ; textes réglables | ✔ |
 | Tableau de direction (`direction.read`) : effectif, masse salariale, impôts émis / encaissés, impayés, budget, visiteurs, graphiques sur 4 à 26 semaines | ✔ |
 | Tâches et « À faire » : liste personnelle sur le tableau de bord (contrats à signer, entretiens, habilitations, déclarations, demandes…), tâches assignées à une personne ou à un service, retards visibles | ✔ |

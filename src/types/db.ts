@@ -37,11 +37,14 @@ export interface Notification {
   body: string | null; link: string | null; read_at: string | null; created_at: string;
 }
 
-export interface MyCompany { company_id: string; code: string; name: string; role: 'dirigeant' | 'acces_exceptionnel'; valid_until: string | null }
+export interface MyCompany { company_id: string; code: string; name: string; role: 'dirigeant' | 'acces_exceptionnel'; valid_until: string | null;
+  /** Entreprise désignée convoyeur de fonds (chargé côté client). */
+  convoyeur?: boolean }
 
 export interface Company {
   id: string; code: string; legacy_id: string | null; name: string; activity: string | null; aliases: string[];
   exemption_mode: 'auto' | 'accordee' | 'aucune'; activity_start_period: string | null; active: boolean; created_at: string;
+  convoyeur?: boolean; convoyeur_id?: string | null;
 }
 
 export interface CompanyLeader {
