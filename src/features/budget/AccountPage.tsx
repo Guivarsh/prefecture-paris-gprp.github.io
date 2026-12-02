@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, FileImage, Inbox, Landmark, PiggyBank, Plus, Settings2, Users, Webhook } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -48,6 +48,13 @@ export function AccountPage() {
     return { s: unwrap(s) as AccountSummary, movements: unwrap(m) as Movement[], requests: unwrap(r) as BudgetRequest[], docs: unwrap(d) as BudgetDocument[],
       accounts: (unwrap(o) as OverviewAccount[] | null) ?? [], envMoves: unwrap(em) as EnvelopeMovement[] };
   }, [id]);
+
+  useEffect(() => {
+    const ch = supabase.channel(`acc-${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'budget_envelope_movements', filter: `account_id=eq.${id}` }, () => void q.reload())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'budget_movements', filter: `account_id=eq.${id}` }, () => void q.reload()).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [id, q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <AsyncView state={q}>{({ s, movements, requests, docs, accounts, envMoves }) => {

@@ -84,7 +84,7 @@ export function EnvelopeAdjustModal({ envelope, accountName, mode, onClose, onDo
         setBusy(true); setErr(null);
         try {
           unwrap(await supabase.rpc('budget_envelope_adjust', { p_envelope: envelope.id, p_amount: mode === 'add' ? n : -n, p_label: label.trim() || null }));
-          toast('success', mode === 'add' ? 'Enveloppe allouée' : 'Enveloppe réduite'); await onDone(); onClose();
+          toast('success', `${mode === 'add' ? 'Ajouté' : 'Retiré'} : ${formatEuro(n)} sur l’enveloppe ${envelope.name}`); onClose(); await onDone();
         } catch (e) { setErr(errorMessage(e)); setBusy(false); }
       }}>Valider</Button></>}>
       <TextField label="Montant (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)}

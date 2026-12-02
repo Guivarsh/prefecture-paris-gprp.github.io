@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Landmark, PiggyBank, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -25,6 +25,12 @@ export function EnvelopesTab() {
     ]);
     return { accounts: unwrap(o) as EnvelopesAccount[], movements: unwrap(m) as EnvelopeMovement[] };
   }, []);
+  // Mise à jour en direct : une autre personne peut allouer au même moment.
+  useEffect(() => {
+    const ch = supabase.channel(`env-${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'budget_envelope_movements' }, () => void q.reload()).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <AsyncView state={q}>{({ accounts, movements }) => {
       const all = accounts.flatMap((a) => a.envelopes.map((e) => ({ ...e, account: a })));
