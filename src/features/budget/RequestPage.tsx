@@ -13,14 +13,15 @@ import { TextArea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime, formatEuro } from '@/lib/format';
-import { kickDocuments, NATURE, REQUEST_STATUS, URGENCY, type AccountSummary, type BudgetDocument, type BudgetRequest, type OverviewAccount, type RequestMessage } from './api';
+import { kickDocuments, NATURE, REQUEST_STATUS, URGENCY, type AccountSummary, type BudgetDocument, type BudgetRequest, type BudgetSettings, type OverviewAccount, type RequestMessage } from './api';
 import { Amount, DocumentsList, UrgencyBadge } from './components';
 
 export function RequestPage() {
   const { id = '' } = useParams();
-  const { can, budgetAccounts } = useAuth();
+  const { can, budgetAccounts, profile } = useAuth();
   const toast = useToast();
   const [decide, setDecide] = useState(false);
+  const [reject, setReject] = useState(false);
   const [ask, setAsk] = useState(false);
   const [cancel, setCancel] = useState(false);
   const [reply, setReply] = useState('');
@@ -49,6 +50,15 @@ export function RequestPage() {
       const open = r.status === 'recue' || r.status === 'precisions';
       const isMember = budgetAccounts.some((b) => b.account_id === r.account_id);
       const canDecide = can({ all: ['budget.decide'] });
+      const awaiting = r.status === 'a_valider';
+      const canValidate = awaiting && canDecide && r.first_decision_by !== profile?.id;
+      const validate = async () => {
+        setBusy(true);
+        try {
+          const st = unwrap(await supabase.rpc('budget_request_validate', { p_request: r.id, p_approve: true, p_comment: null })) as string;
+          toast('success', st === 'refusee' ? 'Refus validé' : 'Décision validée : prélèvement effectué'); void kickDocuments(); await q.reload();
+        } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+      };
       const rows = r.decision_lines ?? r.lines.map((l) => ({ ...l, quantiteDemandee: l.quantite, prixDemande: l.prixUnitaire, motif: null }));
       const send = async () => {
         setBusy(true);
@@ -69,6 +79,15 @@ export function RequestPage() {
           <div className={`mb-4 rounded-xl border p-4 ${URGENCY[r.urgency].badge}`}>
             <p className="text-sm"><strong>Priorité {URGENCY[r.urgency].label.toLowerCase()}</strong> · {NATURE[r.nature] ?? r.nature} · demandée par {r.requester_name} le {formatDateTime(r.created_at)}</p>
           </div>
+          {awaiting && <div className="mb-4"><Alert tone="warning" title="Seconde validation requise">
+            {r.first_decision_by_name} propose d’accorder <strong>{formatEuro(r.amount_granted ?? 0)}</strong> le {formatDateTime(r.first_decision_at)}
+            {' '}(enveloppe {account.envelopes.find((e) => e.id === r.envelope_id)?.name ?? '—'}, {r.decision_pay ? 'virement depuis la Préfecture' : 'sans virement'}).
+            {' '}Rien n’est prélevé tant qu’une autre personne n’a pas validé.
+            {canValidate && <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" loading={busy} onClick={() => void validate()}><CheckCircle2 /> Valider la décision</Button>
+              <Button size="sm" variant="secondary" onClick={() => setReject(true)}><XCircle /> Rejeter</Button></div>}
+            {awaiting && canDecide && !canValidate && <p className="mt-2 text-xs">Vous êtes l’auteur de cette décision : la validation revient à une autre personne.</p>}
+          </Alert></div>}
           {r.status === 'precisions' && isMember && <div className="mb-4"><Alert tone="warning" title="Les finances demandent des précisions">Répondez ci-dessous : la demande leur sera renvoyée.</Alert></div>}
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
             <div className="space-y-6">
@@ -115,6 +134,9 @@ export function RequestPage() {
             </Card>
           </div>
           {decide && <DecideModal r={r} account={account} onClose={() => setDecide(false)} onDone={async () => { setDecide(false); void kickDocuments(); await q.reload(); }} />}
+          {reject && <ConfirmDialog open title="Rejeter la décision" tone="danger" confirmLabel="Rejeter" reason="required"
+            message={<>La décision proposée par {r.first_decision_by_name} est annulée et la demande revient « à traiter ». L’auteur est prévenu.</>}
+            onClose={() => setReject(false)} onConfirm={async (msg) => { unwrap(await supabase.rpc('budget_request_validate', { p_request: r.id, p_approve: false, p_comment: msg })); toast('success', 'Décision rejetée'); await q.reload(); }} />}
           {ask && <ConfirmDialog open title="Demander des précisions" confirmLabel="Envoyer" reason="required" message={<>Le service <strong>{account.name}</strong> est notifié (site et Discord) et pourra répondre.</>}
             onClose={() => setAsk(false)} onConfirm={async (msg) => { unwrap(await supabase.rpc('budget_request_ask', { p_request: r.id, p_message: msg })); toast('success', 'Précisions demandées'); await q.reload(); }} />}
           {cancel && <ConfirmDialog open title="Annuler la demande" tone="danger" confirmLabel="Annuler la demande" reason="optional" message="La demande est close sans décision ; elle reste dans l’historique."
@@ -132,6 +154,8 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
   const env = account.envelopes.find((e) => e.kind === envKind && e.active !== false);
   const [pay, setPay] = useState(account.kind === 'service');
   const pref = useQuery(async () => (unwrap(await supabase.rpc('budget_overview')) as OverviewAccount[]).find((a) => a.kind === 'prefecture') ?? null, []);
+  const settings = useQuery(async () => unwrap(await supabase.rpc('budget_settings')) as BudgetSettings, []);
+  const dv = settings.data?.doubleValidation;
   const [comment, setComment] = useState('');
   const [overdraft, setOverdraft] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -145,7 +169,7 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
     setBusy(true); setErr(null);
     try {
       const st = unwrap(await supabase.rpc('budget_request_decide', { p_request: r.id, p_lines: lines, p_comment: comment || null, p_envelope: null, p_allow_overdraft: overdraft, p_pay: pay })) as string;
-      toast('success', st === 'refusee' ? 'Demande refusée' : st === 'partielle' ? 'Demande accordée en partie' : 'Demande accordée'); await onDone();
+      toast('success', st === 'a_valider' ? 'Décision enregistrée : en attente de seconde validation' : st === 'refusee' ? 'Demande refusée' : st === 'partielle' ? 'Demande accordée en partie' : 'Demande accordée'); await onDone();
     } catch (e) { setErr(errorMessage(e)); setBusy(false); }
   };
   return (
@@ -174,6 +198,7 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
         <label className="flex items-center gap-2"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un dépassement (enveloppe ou compte négatif)</label>
       </div>
       {total > available && !overdraft && <Alert tone="warning">Le montant accordé dépasse l’enveloppe : allouez-la depuis Budget → Enveloppes ou autorisez un dépassement.</Alert>}
+      {dv?.actif && total > dv.seuil && <Alert tone="info">Montant supérieur à {formatEuro(dv.seuil)} : une seconde personne devra valider cette décision avant tout prélèvement.</Alert>}
       {pay && prefBalance != null && total > prefBalance && !overdraft && <Alert tone="warning">Le compte de la Préfecture ne couvre pas ce montant.</Alert>}
       <TextArea label="Observations (obligatoire pour un refus ou un accord partiel sans motif par article)" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
       {err && <Alert tone="danger">{err}</Alert>}

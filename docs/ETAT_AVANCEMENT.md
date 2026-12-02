@@ -6,11 +6,12 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (41 migrations, RLS multi-comptes sur chaque module) | 753 assertions ✔ |
+| Tests SQL (42 migrations, RLS multi-comptes sur chaque module) | 768 assertions ✔ |
 | Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
 | Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, disponibilités (créneaux + lieu) publiées par les entreprises et rendez-vous fixé par le convoyeur, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Accueil : lecture de la carte d’identité (capture collée, déposée ou photographiée) dans le navigateur — nom, prénoms, date de naissance, sexe, nationalité, taille, n° du document pré-remplis, cadre de la carte détecté et ajustable, photo d’identité conservée (stockage privé) sur la fiche visiteur et le passage | ✔ |
 | Budget : enveloppes des services séparées des comptes bancaires (registre propre, page Enveloppes, allocation/réduction à la main) ; demande accordée prélevée sur l’enveloppe Salaires ou Moyens, avec ou sans virement depuis le compte de la Préfecture | ✔ |
+| Budget : double validation des demandes (seuil réglable, 50 000 € par défaut) — au-delà, une seconde personne valide ou rejette avant tout prélèvement | ✔ |
 | Cartes professionnelles (Mon espace, fiche agent) : image PNG avec photo, nom, prénom, grade, poste, matricule et date de prise de fonctions ; textes réglables | ✔ |
 | Tableau de direction (`direction.read`) : effectif, masse salariale, impôts émis / encaissés, impayés, budget, visiteurs, graphiques sur 4 à 26 semaines | ✔ |
 | Tâches et « À faire » : liste personnelle sur le tableau de bord (contrats à signer, entretiens, habilitations, déclarations, demandes…), tâches assignées à une personne ou à un service, retards visibles | ✔ |
