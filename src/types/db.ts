@@ -74,6 +74,7 @@ export interface Declaration {
   salaries: { nom: string; salaire: number }[];
   exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; fin: string };
   declarant_name: string; note: string | null; submitted_at: string; deadline: string; review_note: string | null;
+  late_waived_amount?: number | null; late_waived_at?: string | null; late_waived_by_name?: string | null; late_waived_reason?: string | null;
 }
 
 export interface Assessment {

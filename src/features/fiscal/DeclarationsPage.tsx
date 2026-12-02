@@ -79,7 +79,7 @@ export function DeclarationsPage() {
             <Button variant="danger" onClick={() => setReview({ d: open, accept: false })}>Rejeter</Button>
             <Button onClick={() => setReview({ d: open, accept: true })}>Valider et émettre le bulletin</Button></>}
           <Button variant="secondary" onClick={close}>Fermer</Button></>}>
-          <div className="space-y-4"><AlertsPanel declarationId={open.id} onChange={() => void q.reload()} /><DeclarationSummary d={open} /></div>
+          <div className="space-y-4"><AlertsPanel declarationId={open.id} onChange={() => void q.reload()} /><DeclarationSummary d={open} onChanged={async () => { close(); await q.reload(); }} /></div>
         </Modal>)}
       {review && <ConfirmDialog open title={review.accept ? 'Valider la déclaration' : 'Rejeter la déclaration'} tone={review.accept ? 'primary' : 'danger'}
         reason={review.accept ? 'optional' : 'required'} confirmLabel={review.accept ? 'Valider' : 'Rejeter'}

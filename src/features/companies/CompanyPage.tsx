@@ -148,7 +148,7 @@ function DeclarationsTab({ data, reload }: TabProps) {
           {canDeclare && (open.status === 'submitted' || open.status === 'validated') &&
             <Button variant="secondary" onClick={() => { setForm({ rectifies: open }); setOpen(null); }}>Déposer une rectificative</Button>}
           <Button onClick={() => setOpen(null)}>Fermer</Button></>}>
-          <DeclarationSummary d={open} />
+          <DeclarationSummary d={open} onChanged={async () => { setOpen(null); await reload(); }} />
         </Modal>)}
       {data.waivers.length > 0 && (
         <div className="mt-4">
