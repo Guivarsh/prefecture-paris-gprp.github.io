@@ -22,6 +22,8 @@ export interface NotificationEvent {
 }
 
 const MENTION: Record<NotificationEvent['mention_mode'], string> = { aucune: 'Aucune mention', destinataire: 'Personne concernée', role: 'Rôle Discord' };
+const MENTION_COMPANY: Record<NotificationEvent['mention_mode'], string> = {
+  aucune: 'Aucune mention (un message par entreprise)', destinataire: 'Chaque dirigeant, un par un', role: 'Un rôle Discord (un seul message groupé)' };
 
 /** Aperçu local du message, avec des valeurs d'exemple. */
 export function previewMessage(template: string, variables: string[], mention: NotificationEvent['mention_mode']): string {
@@ -58,6 +60,7 @@ export function NotificationSettingsPage() {
                 <Button type="submit" disabled={site === null}>Enregistrer</Button>
               </form>
             </Card>
+            {groups.Entreprises && <CompanyMentionCard events={groups.Entreprises} onDone={q.reload} />}
             {Object.entries(groups).map(([cat, list]) => (
               <Card key={cat} title={cat}>
                 <ul className="divide-y divide-border">
@@ -69,7 +72,7 @@ export function NotificationSettingsPage() {
                       </div>
                       <Badge tone={e.enabled ? 'success' : 'neutral'}>{e.enabled ? 'Activé' : 'Désactivé'}</Badge>
                       <Badge tone={e.has_webhook ? 'info' : 'neutral'}>{e.has_webhook ? `Webhook ${e.webhook_hint}` : 'Salon du bot'}</Badge>
-                      <Badge>{MENTION[e.mention_mode]}</Badge>
+                      <Badge>{e.category === 'Entreprises' ? MENTION_COMPANY[e.mention_mode] : MENTION[e.mention_mode]}</Badge>
                       {e.has_document && <Badge tone={e.attach_document ? 'info' : 'neutral'}>{e.attach_document ? 'Bulletin PNG joint' : 'Sans bulletin'}{e.document_template ? ' · personnalisé' : ''}</Badge>}
                       <Button size="sm" variant="secondary" onClick={() => setEdit(e)}>Configurer</Button>
                     </li>
@@ -139,10 +142,13 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Mention" value={mention} onChange={(e) => setMention(e.target.value as NotificationEvent['mention_mode'])}>
-            {Object.entries(MENTION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(MENTION).map(([k, v]) => <option key={k} value={k}>{event.category === 'Entreprises' ? MENTION_COMPANY[k as NotificationEvent['mention_mode']] : v}</option>)}
           </SelectField>
           {mention === 'role' && <TextField label="Identifiant du rôle" inputMode="numeric" value={role} onChange={(e) => setRole(e.target.value.trim())} error={errors.role} />}
         </div>
+        {event.category === 'Entreprises' && <p className="text-xs text-muted">{mention === 'role'
+          ? 'Les entreprises concernées au même moment sont réunies dans un seul message qui mentionne le rôle une fois ; {entreprise} devient la liste des entreprises.'
+          : mention === 'destinataire' ? 'Un message par entreprise, qui mentionne son dirigeant.' : 'Un message par entreprise, sans mention.'}</p>}
         <div>
           <TextArea label="Message" rows={4} value={template} onChange={(e) => setTemplate(e.target.value)} error={errors.template}
             hint={<>Variables : {[...new Set(['mention', 'lien', ...event.variables])].map((v) => <code key={v} className="mr-1">{`{${v}}`}</code>)}</>} />
@@ -156,5 +162,41 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
         {mention === 'destinataire' && <Alert tone="info">Seule la personne concernée est mentionnée (dirigeant actuel, agent destinataire…). Les mentions @everyone et @here sont toujours bloquées.</Alert>}
       </div>
     </Modal>
+  );
+}
+
+/** Réglage global : comment mentionner les entreprises (tous les événements d'entreprise). */
+function CompanyMentionCard({ events, onDone }: { events: NotificationEvent[]; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const modes = new Set(events.map((e) => e.mention_mode));
+  const current = modes.size === 1 ? events[0]!.mention_mode : null;
+  const [mode, setMode] = useState<NotificationEvent['mention_mode']>(current ?? 'destinataire');
+  const [role, setRole] = useState(events.find((e) => e.role_id)?.role_id ?? '');
+  const [busy, setBusy] = useState(false);
+  const roleOk = /^[0-9]{5,25}$/.test(role);
+  const OPTS: { v: NotificationEvent['mention_mode']; t: string; d: string }[] = [
+    { v: 'destinataire', t: 'Chaque dirigeant, un par un', d: 'Un message par entreprise, qui mentionne son PDG.' },
+    { v: 'role', t: 'Un rôle Discord', d: 'Un seul message groupé avec la liste des entreprises ; le rôle est mentionné une fois.' },
+    { v: 'aucune', t: 'Aucune mention', d: 'Un message par entreprise, sans mention.' },
+  ];
+  return (
+    <Card title="Mention des entreprises" description={current ? `Réglage actuel : ${MENTION_COMPANY[current]}.` : 'Réglage actuel : différent selon les événements (voir ci-dessous).'}>
+      <div className="grid gap-2 sm:grid-cols-3">{OPTS.map((o) => (
+        <label key={o.v} className={`flex cursor-pointer gap-2 rounded-lg border p-3 text-sm ${mode === o.v ? 'border-primary bg-primary-soft' : 'border-border'}`}>
+          <input type="radio" name="mention-entreprises" className="mt-1" checked={mode === o.v} onChange={() => setMode(o.v)} />
+          <span><span className="font-medium">{o.t}</span><span className="block text-xs text-muted">{o.d}</span></span>
+        </label>))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        {mode === 'role' && <div className="min-w-[240px]"><TextField label="Identifiant du rôle" inputMode="numeric" value={role} onChange={(e) => setRole(e.target.value.trim())}
+          error={role && !roleOk ? 'Identifiant numérique (clic droit sur le rôle → Copier l’identifiant)' : null} /></div>}
+        <Button loading={busy} disabled={mode === 'role' && !roleOk} onClick={async () => {
+          setBusy(true);
+          try { const n = unwrap(await supabase.rpc('notification_company_mention_set', { p_mode: mode, p_role: mode === 'role' ? role : null })) as number; toast('success', `Appliqué aux ${n} événements d’entreprise`); await onDone(); }
+          catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+        }}>Appliquer à tous les événements d’entreprise</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted">Chaque événement reste réglable un par un avec « Configurer ». Les messages déjà en file gardent leur format.</p>
+    </Card>
   );
 }
