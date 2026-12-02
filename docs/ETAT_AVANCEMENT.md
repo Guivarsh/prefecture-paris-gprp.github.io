@@ -6,7 +6,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (38 migrations, RLS multi-comptes sur chaque module) | 710 assertions ✔ |
+| Tests SQL (39 migrations, RLS multi-comptes sur chaque module) | 726 assertions ✔ |
 | Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
 | Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, disponibilités (créneaux + lieu) publiées par les entreprises et rendez-vous fixé par le convoyeur, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Cartes professionnelles (Mon espace, fiche agent) : image PNG avec photo, nom, prénom, grade, poste, matricule et date de prise de fonctions ; textes réglables | ✔ |
