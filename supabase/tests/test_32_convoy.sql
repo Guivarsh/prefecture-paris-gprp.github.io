@@ -39,37 +39,70 @@ select tests.ok((select direction = 'recuperer' and convoy_id = (select v from k
   and amount = (select amount from public.tax_assessments where declaration_id = (select d from k)) from tests.orders() where id = (select o1 from k)), 'ordre de collecte créé au montant du bulletin');
 select tests.logout();
 select tests.ok((select count(*) from public.notifications where user_id = (select convoy from u) and title like 'Collecte à effectuer : Garage Ouest%') = 1, 'convoyeur notifié');
-select tests.ok((select count(*) from public.notifications where user_id = (select boss from u) and title like 'Collecte de fonds : prenez rendez-vous%') = 1, 'entreprise invitée à prendre rendez-vous');
-
--- Plages horaires
-select tests.login((select convoy from u));
-select tests.ok(public.convoy_slot_create((select v from k), date_trunc('hour', now()) + interval '1 day', date_trunc('hour', now()) + interval '1 day 1 hour', 15, 'Tournée du soir', 2) = 2, 'plages créées sur 2 semaines');
-select tests.throws($$select public.convoy_slot_create((select v from k), now() + interval '2 hours', now() + interval '1 hour', 15)$$, 'plage incohérente refusée', '22023');
-update k set slot = (public.convoy_slots_list((select v from k)) -> 0 ->> 'id')::uuid;
-update k set t1 = (public.convoy_slots_list((select v from k)) -> 0 ->> 'starts_at')::timestamptz + interval '15 minutes';
-select tests.logout();
+select tests.ok((select count(*) from public.notifications where user_id = (select boss from u) and title like 'Collecte de fonds : indiquez vos disponibilités%') = 1, 'entreprise invitée à donner ses disponibilités');
 select tests.login((select boss from u));
-select tests.throws($$select public.convoy_slot_create((select v from k), now() + interval '1 day', now() + interval '25 hours', 15)$$, 'seul le convoyeur publie des plages', '42501');
+select tests.ok(exists (select 1 from jsonb_array_elements(public.my_todo()) e where e ->> 'cle' like 'collecte-%'), 'à faire entreprise : disponibilités à indiquer');
+select tests.logout();
+select tests.login((select convoy from u));
+select tests.ok(not exists (select 1 from jsonb_array_elements(public.my_todo()) e where e ->> 'cle' like 'rdv-%'), 'convoyeur : rien à fixer sans disponibilité');
+select tests.ok(jsonb_array_length(public.convoy_schedule_options((select o1 from k)) -> 'windows') = 0, 'aucune disponibilité proposée');
+select tests.logout();
 
--- Rendez-vous
+-- Disponibilités de l'entreprise
+select tests.login((select boss from u));
+select tests.ok(public.convoy_availability_add((select c from k), date_trunc('hour', now()) + interval '1 day', date_trunc('hour', now()) + interval '1 day 2 hours', 'Garage, rue de la Gare', 'Sonner à l''atelier', 2) = 2, 'disponibilités créées sur 2 semaines');
+select tests.throws($$select public.convoy_availability_add((select c from k), now() + interval '2 hours', now() + interval '1 hour', 'Garage')$$, 'créneau incohérent refusé', '22023');
+select tests.throws($$select public.convoy_availability_add((select c from k), now() + interval '1 hour', now() + interval '2 hours', '')$$, 'lieu obligatoire', '22023');
+update k set slot = (public.convoy_availability_list((select c from k)) -> 0 ->> 'id')::uuid;
+update k set t1 = (public.convoy_availability_list((select c from k)) -> 0 ->> 'starts_at')::timestamptz + interval '15 minutes';
 select tests.ok(jsonb_array_length(public.convoy_orders_list(null, (select c from k))) = 1, 'l''entreprise voit sa collecte');
 select tests.throws($$select public.convoy_orders_list((select v from k))$$, 'mais pas la liste du convoyeur', '42501');
-select tests.ok(jsonb_array_length(public.convoy_available_times((select o1 from k))) = 8, '8 horaires disponibles (2 plages × 4)');
-select tests.throws($$select public.convoy_book((select o1 from k), (select slot from k), (select t1 from k) + interval '7 minutes', 'Garage')$$, 'horaire hors grille refusé', '22023');
-select tests.throws($$select public.convoy_book((select o1 from k), (select slot from k), (select t1 from k), '')$$, 'lieu obligatoire', '22023');
-select public.convoy_book((select o1 from k), (select slot from k), (select t1 from k), 'Garage, rue de la Gare', 'Sonner à l''atelier');
-select tests.ok((select status = 'planifie' and place = 'Garage, rue de la Gare' from tests.orders() where id = (select o1 from k)), 'rendez-vous pris');
-select tests.ok(jsonb_array_length(public.convoy_available_times((select o1 from k))) = 8, 'son propre horaire reste proposé (pour le déplacer)');
+select tests.throws($$select public.convoy_schedule((select o1 from k), (select slot from k), (select t1 from k))$$, 'l''entreprise ne fixe pas l''horaire', '42501');
+select tests.ok(not exists (select 1 from jsonb_array_elements(public.my_todo()) e where e ->> 'cle' like 'collecte-%'), 'à faire entreprise levé');
 select tests.logout();
-select tests.ok((select count(*) from public.notifications where user_id = (select convoy from u) and title like 'Rendez-vous de collecte : Garage Ouest%') = 1, 'convoyeur prévenu du rendez-vous');
+select tests.ok((select count(*) from public.notifications where user_id = (select convoy from u) and title like 'Disponibilités publiées : Garage Ouest%') = 1, 'convoyeur prévenu des disponibilités');
+select tests.login((select agent from u));
+select tests.throws($$select public.convoy_availability_add((select c from k), now() + interval '1 day', now() + interval '25 hours', 'Garage')$$, 'un tiers ne publie pas de disponibilités', '42501');
+select tests.logout();
 
--- Ordre manuel (somme à remettre) : l'horaire déjà pris est refusé
+-- Le convoyeur fixe le rendez-vous
+select tests.login((select convoy from u));
+select tests.ok(exists (select 1 from jsonb_array_elements(public.my_todo()) e where e ->> 'cle' like 'rdv-%'), 'à faire convoyeur : rendez-vous à fixer');
+select tests.ok(jsonb_array_length(public.convoy_schedule_options((select o1 from k)) -> 'windows') = 2, 'deux disponibilités proposées');
+select tests.ok(jsonb_array_length(public.convoy_availability_list((select c from k))) = 2, 'le convoyeur voit les disponibilités de l''entreprise');
+select tests.throws($$select public.convoy_schedule((select o1 from k), (select slot from k), (select t1 from k) + interval '7 minutes')$$, 'horaire hors pas de 5 min refusé', '22023');
+select tests.throws($$select public.convoy_schedule((select o1 from k), (select slot from k), (select t1 from k) + interval '3 hours')$$, 'horaire hors disponibilité refusé', '22023');
+select public.convoy_schedule((select o1 from k), (select slot from k), (select t1 from k), 'Fourgon n°1');
+select tests.ok((select status = 'planifie' and place = 'Garage, rue de la Gare' and appointment_at = (select t1 from k) from tests.orders() where id = (select o1 from k)), 'rendez-vous fixé avec le lieu de l''entreprise');
+select tests.ok(jsonb_array_length(public.convoy_availability_list((select c from k)) -> 0 -> 'booked') = 1, 'rendez-vous visible sur la disponibilité');
+select tests.logout();
+select tests.ok((select count(*) from public.notifications where user_id = (select boss from u) and title like 'Rendez-vous de collecte fixé : Fourgons Sûrs passe le%') = 1, 'entreprise prévenue du rendez-vous');
+
+-- Ordre manuel (somme à remettre) : le convoyeur ne peut pas avoir deux rendez-vous à la même heure
 select tests.login((select admin from u));
 update k set o2 = public.convoy_order_create((select c from k), 'remettre', 10000, 'Aide au démarrage');
 select tests.logout();
+select tests.login((select convoy from u));
+select tests.ok(jsonb_array_length(public.convoy_schedule_options((select o2 from k)) -> 'busy') = 1, 'horaire déjà pris signalé');
+select tests.throws($$select public.convoy_schedule((select o2 from k), (select slot from k), (select t1 from k))$$, 'double rendez-vous refusé', '23505');
+select public.convoy_schedule((select o2 from k), (select slot from k), (select t1 from k) + interval '30 minutes');
+select public.convoy_unbook((select o2 from k), 'Fourgon indisponible');
+select tests.ok((select status from tests.orders() where id = (select o2 from k)) = 'a_planifier', 'rendez-vous annulé par le convoyeur');
+select public.convoy_schedule((select o2 from k), (select slot from k), (select t1 from k) + interval '30 minutes');
+select tests.logout();
+select tests.ok((select count(*) from public.notifications where user_id = (select boss from u) and title like 'Rendez-vous de collecte annulé par Fourgons Sûrs%') = 1, 'entreprise prévenue de l''annulation');
+-- L'entreprise retire une disponibilité : les rendez-vous qu'elle contient sont annulés
 select tests.login((select boss from u));
-select tests.ok(jsonb_array_length(public.convoy_available_times((select o2 from k))) = 7, 'horaire déjà réservé retiré');
-select tests.throws($$select public.convoy_book((select o2 from k), (select slot from k), (select t1 from k), 'Garage')$$, 'double réservation refusée', '23505');
+select tests.throws($$select public.convoy_availability_cancel((select slot from k), '')$$, 'motif obligatoire', '22023');
+select tests.ok(public.convoy_availability_cancel((select slot from k), 'Fermeture exceptionnelle') = 2, 'deux rendez-vous annulés');
+select tests.logout();
+select tests.ok((select count(*) from tests.orders() where status = 'a_planifier') = 2, 'collectes remises à fixer');
+select tests.ok((select count(*) from public.notifications where user_id = (select convoy from u) and title like 'Rendez-vous annulé par Garage Ouest%') = 2, 'convoyeur prévenu');
+select tests.login((select convoy from u));
+update k set slot = (public.convoy_schedule_options((select o1 from k)) -> 'windows' -> 0 ->> 'id')::uuid;
+update k set t1 = (public.convoy_schedule_options((select o1 from k)) -> 'windows' -> 0 ->> 'starts_at')::timestamptz;
+select public.convoy_schedule((select o1 from k), (select slot from k), (select t1 from k));
+select public.convoy_schedule((select o2 from k), (select slot from k), (select t1 from k) + interval '5 minutes');
 select tests.logout();
 
 -- Passages
@@ -119,7 +152,7 @@ update k set d2 = public.declaration_submit((select c from k), private.period_ad
 select tests.logout();
 select tests.login((select admin from u)); select public.declaration_review((select d2 from k), true); select tests.logout();
 select tests.login((select boss from u));
-select tests.ok(exists (select 1 from jsonb_array_elements(public.my_todo()) e where e ->> 'cle' like 'collecte-%'), 'à faire : rendez-vous à prendre');
+select tests.ok(not exists (select 1 from jsonb_array_elements(public.my_todo()) e where e ->> 'cle' like 'collecte-%'), 'disponibilités déjà publiées : rien à indiquer');
 update k set d2 = public.declaration_submit((select c from k), private.period_add((select p from k), -1), 350000, 20000, '[]', 'Jean OUEST', null, false, (select d2 from k), null);
 select tests.logout();
 select tests.ok((select status from tests.orders() where label like 'Bulletin%' and status <> 'effectue' order by created_at limit 1) = 'annule', 'collecte du bulletin remplacé annulée');

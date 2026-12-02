@@ -7,7 +7,7 @@ export type Direction = 'recuperer' | 'remettre';
 
 export interface ConvoyOrder {
   id: string; ref: string; convoy_id: string; company_id: string; assessment_id: string | null; direction: Direction; amount: number; label: string;
-  status: OrderStatus; slot_id: string | null; appointment_at: string | null; place: string | null; appointment_note: string | null; booked_by_name: string | null;
+  status: OrderStatus; availability_id: string | null; has_availability: boolean; appointment_at: string | null; place: string | null; appointment_note: string | null; booked_by_name: string | null;
   passage_at: string | null; passage_amount: number | null; observations: string | null; passage_by_name: string | null;
   deposit_id: string | null; cancel_reason: string | null; created_at: string;
   company_name: string; company_code: string; convoy_name: string; deposit_ref: string | null; deposit_status: DepositStatus | null; deposit_at: string | null;
@@ -22,13 +22,19 @@ export interface ConvoyDeposit {
   orders: { ref: string; company_name: string; direction: Direction; amount: number; passage_amount: number | null; passage_at: string | null; observations: string | null }[];
 }
 
-export interface ConvoySlot {
-  id: string; convoy_id: string; starts_at: string; ends_at: string; step_minutes: number; note: string | null; cancelled_at: string | null; cancel_reason: string | null;
-  capacity: number; booked: { order: string; ref: string; at: string; company_name: string; place: string | null }[];
+/** Disponibilité publiée par une entreprise : le convoyeur y fixe l'heure du passage. */
+export interface ConvoyAvailability {
+  id: string; company_id: string; starts_at: string; ends_at: string; place: string; note: string | null; cancelled_at: string | null; cancel_reason: string | null;
+  created_by_name: string | null; booked: { order: string; ref: string; at: string; convoy_name: string }[];
+}
+
+export interface ScheduleOptions {
+  windows: { id: string; starts_at: string; ends_at: string; place: string; note: string | null }[];
+  busy: { at: string; company_name: string }[];
 }
 
 export const ORDER_STATUS: Record<OrderStatus, { l: string; t: 'warning' | 'info' | 'success' | 'neutral' }> = {
-  a_planifier: { l: 'Rendez-vous à prendre', t: 'warning' }, planifie: { l: 'Rendez-vous pris', t: 'info' },
+  a_planifier: { l: 'Rendez-vous à fixer', t: 'warning' }, planifie: { l: 'Rendez-vous fixé', t: 'info' },
   effectue: { l: 'Passage validé', t: 'success' }, annule: { l: 'Annulé', t: 'neutral' },
 };
 export const DEPOSIT_STATUS: Record<DepositStatus, { l: string; t: 'warning' | 'success' | 'danger' }> = {
@@ -40,7 +46,8 @@ export const listOrders = async (convoy?: string | null, company?: string | null
   unwrap(await supabase.rpc('convoy_orders_list', { p_convoy: convoy ?? null, p_company: company ?? null })) as ConvoyOrder[];
 export const listDeposits = async (convoy?: string | null) =>
   unwrap(await supabase.rpc('convoy_deposits_list', { p_convoy: convoy ?? null })) as ConvoyDeposit[];
-export const listSlots = async (convoy: string) => unwrap(await supabase.rpc('convoy_slots_list', { p_convoy: convoy })) as ConvoySlot[];
+export const listAvailability = async (company: string) =>
+  unwrap(await supabase.rpc('convoy_availability_list', { p_company: company })) as ConvoyAvailability[];
 
 /** Saisie « jour + heure » (heure de Paris) → instant ISO. */
 export const parisIso = (day: string, time: string) => parisInstant(day, time).toISOString();
