@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDownLeft, ArrowUpRight, FileImage, Inbox, Plus, Settings2, Users, Webhook } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, FileImage, Inbox, Landmark, PiggyBank, Plus, Settings2, Users, Webhook } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -14,9 +14,9 @@ import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { MOVEMENT_KIND, REQUEST_STATUS, type AccountSummary, type BudgetDocument, type BudgetRequest, type Movement, type OverviewAccount } from './api';
-import { Amount, DocumentsList, FundsModal, RequestForm, UrgencyBadge } from './components';
-import { AccountBody, AccountForm } from './BudgetPage';
+import { ENVELOPE_MOVEMENT_KIND, MOVEMENT_KIND, REQUEST_STATUS, type AccountSummary, type Envelope, type EnvelopeMovement, type BudgetDocument, type BudgetRequest, type Movement, type OverviewAccount } from './api';
+import { Amount, DocumentsList, EnvelopeAdjustModal, EnvelopeCards, FundsModal, RequestForm, UrgencyBadge } from './components';
+import { AccountForm } from './BudgetPage';
 
 /** Compte d'un service (ou de la Préfecture) : budget, répartition, mouvements,
  *  demandes et bulletins. Même page pour les finances et pour le service. */
@@ -32,24 +32,26 @@ export function AccountPage() {
   const [newRequest, setNewRequest] = useState(false);
   const [settings, setSettings] = useState(false);
   const [envelope, setEnvelope] = useState(false);
+  const [adjust, setAdjust] = useState<{ e: Envelope; mode: 'add' | 'remove' } | null>(null);
   const [webhook, setWebhook] = useState(false);
   const [addMember, setAddMember] = useState(false);
   const [removeMember, setRemoveMember] = useState<string | null>(null);
   const q = useQuery(async () => {
-    const [s, m, r, d, o] = await Promise.all([
+    const [s, m, r, d, o, em] = await Promise.all([
       supabase.rpc('budget_account_summary', { p_account: id }),
       supabase.from('budget_movements').select('*').eq('account_id', id).order('created_at', { ascending: false }).limit(300),
       supabase.from('budget_requests').select('*').eq('account_id', id).order('created_at', { ascending: false }).limit(200),
       supabase.from('budget_documents').select('id, ref, kind, account_id, request_id, period, status, path, error, created_at').eq('account_id', id).order('created_at', { ascending: false }).limit(60),
       finance ? supabase.rpc('budget_overview') : Promise.resolve({ data: [], error: null }),
+      supabase.from('budget_envelope_movements').select('*').eq('account_id', id).order('created_at', { ascending: false }).limit(200),
     ]);
     return { s: unwrap(s) as AccountSummary, movements: unwrap(m) as Movement[], requests: unwrap(r) as BudgetRequest[], docs: unwrap(d) as BudgetDocument[],
-      accounts: (unwrap(o) as OverviewAccount[] | null) ?? [] };
+      accounts: (unwrap(o) as OverviewAccount[] | null) ?? [], envMoves: unwrap(em) as EnvelopeMovement[] };
   }, [id]);
 
   return (
-    <AsyncView state={q}>{({ s, movements, requests, docs, accounts }) => {
-      const envName = (eid: string | null) => (eid ? s.envelopes.find((e) => e.id === eid)?.name ?? '—' : 'Non réparti');
+    <AsyncView state={q}>{({ s, movements, requests, docs, accounts, envMoves }) => {
+      const envName = (eid: string | null) => s.envelopes.find((e) => e.id === eid)?.name ?? '—';
       const asOverview: OverviewAccount = { id: s.id, code: s.code, name: s.name, kind: s.kind, active: s.active, total: s.total, unallocated: s.unallocated,
         envelopes: s.envelopes.filter((e) => e.active !== false), pendingRequests: s.pendingRequests, urgentRequests: 0 };
       const canRequest = !!member || can({ any: ['budget.manage', 'budget.decide'] });
@@ -57,19 +59,35 @@ export function AccountPage() {
       return (
         <>
           <PageHeader eyebrow={s.kind === 'prefecture' ? 'Budget' : 'Service public'} title={s.name}
-            subtitle={finance ? <Link className="underline" to="/budget">← Budget des services publics</Link> : 'Budget du service, répartition et demandes de moyens.'}
+            subtitle={finance ? <Link className="underline" to="/budget">← Budget des services publics</Link> : 'Compte du service, enveloppes et demandes de moyens.'}
             actions={<div className="flex flex-wrap gap-2">
               {canRequest && s.kind === 'service' && <Button onClick={() => setNewRequest(true)}><Plus /> Nouvelle demande de moyens</Button>}
               {manage && <Button variant="secondary" onClick={() => setSettings(true)}><Settings2 /> Réglages</Button>}
             </div>} />
           {!s.active && <div className="mb-4"><Alert tone="warning">Ce compte est désactivé.</Alert></div>}
           <div className="space-y-6">
-            <Card title="Budget et répartition" actions={manage && <div className="flex flex-wrap gap-2">
+            <Card title="Compte bancaire" icon={<Landmark />} actions={manage && <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => setFunds('add')}><ArrowDownLeft /> Ajouter</Button>
               <Button size="sm" variant="secondary" onClick={() => setFunds('remove')}><ArrowUpRight /> Retirer</Button>
-              <Button size="sm" variant="secondary" onClick={() => setFunds('transfer')}>Transférer / répartir</Button>
-              <Button size="sm" variant="ghost" onClick={() => setEnvelope(true)}><Plus /> Enveloppe</Button></div>}>
-              <AccountBody a={asOverview} />
+              <Button size="sm" variant="secondary" onClick={() => setFunds('transfer')}>Transférer</Button></div>}>
+              <p className="text-3xl font-bold"><Amount value={s.total} /></p>
+              <p className="mt-1 text-xs text-muted">Argent réellement disponible sur le compte du service.</p>
+            </Card>
+
+            <Card title="Enveloppes" icon={<PiggyBank />} description="Plafonds alloués par les finances : chaque demande accordée est prélevée sur l’enveloppe Salaires ou Moyens."
+              actions={manage && <Button size="sm" variant="ghost" onClick={() => setEnvelope(true)}><Plus /> Nouvelle enveloppe</Button>}>
+              <EnvelopeCards envelopes={s.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, mode }) : undefined} />
+              {envMoves.length > 0 && (
+                <details className="mt-4">
+                  <summary className="cursor-pointer text-sm font-medium">Historique des enveloppes ({envMoves.length})</summary>
+                  <ul className="mt-2 divide-y divide-border text-sm">{envMoves.map((m) => (
+                    <li key={m.id} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
+                      <span className="w-28 text-xs text-muted">{formatDateTime(m.created_at)}</span>
+                      <Badge>{ENVELOPE_MOVEMENT_KIND[m.kind] ?? m.kind}</Badge>
+                      <span className="flex-1">{envName(m.envelope_id)} — {m.request_id ? <Link className="underline" to={`/budget/demande/${m.request_id}`}>{m.label}</Link> : m.label}</span>
+                      <Amount value={m.amount} className={m.amount > 0 ? 'text-success' : ''} />
+                    </li>))}</ul>
+                </details>)}
             </Card>
 
             <Card title="Demandes de moyens" icon={<Inbox />}>
@@ -88,7 +106,7 @@ export function AccountPage() {
                 { key: 'd', header: 'Date', value: (m) => m.created_at, render: (m) => <span className="whitespace-nowrap text-xs">{formatDate(m.effective_on)}</span> },
                 { key: 'k', header: 'Opération', value: (m) => MOVEMENT_KIND[m.kind] ?? m.kind, render: (m) => <Badge>{MOVEMENT_KIND[m.kind] ?? m.kind}</Badge> },
                 { key: 'l', header: 'Libellé', value: (m) => m.label, render: (m) => <>{m.request_id ? <Link className="underline" to={`/budget/demande/${m.request_id}`}>{m.label}</Link> : m.label}
-                  <span className="block text-xs text-muted">{envName(m.envelope_id)}{m.created_by_name ? ` · ${m.created_by_name}` : ''}</span></> },
+                  {m.created_by_name && <span className="block text-xs text-muted">{m.created_by_name}</span>}</> },
                 { key: 'a', header: 'Montant', value: (m) => m.amount, render: (m) => <Amount value={m.amount} className={m.amount > 0 ? 'text-success' : ''} />, className: 'text-right' },
               ]} />
             </Card>
@@ -113,6 +131,7 @@ export function AccountPage() {
           {newRequest && <RequestForm accountId={s.id} accountName={s.name} onClose={() => setNewRequest(false)} onDone={(rid) => navigate(`/budget/demande/${rid}`)} />}
           {settings && <SettingsModal s={s} onWebhook={() => { setSettings(false); setWebhook(true); }} onClose={() => setSettings(false)} onDone={async () => { setSettings(false); await q.reload(); }} />}
           {envelope && <EnvelopeModal accountId={s.id} onClose={() => setEnvelope(false)} onDone={async () => { setEnvelope(false); await q.reload(); }} />}
+          {adjust && <EnvelopeAdjustModal envelope={adjust.e} accountName={s.name} mode={adjust.mode} onClose={() => setAdjust(null)} onDone={q.reload} />}
           {webhook && <WebhookModal s={s} onClose={() => setWebhook(false)} onDone={async () => { setWebhook(false); await q.reload(); }} />}
           {addMember && <MemberModal accountId={s.id} canResponsable={manage} onClose={() => setAddMember(false)} onDone={async () => { setAddMember(false); await q.reload(); }} />}
           {removeMember && <ConfirmDialog open title="Retirer l’accès" tone="danger" confirmLabel="Retirer" message="La personne n’aura plus accès à l’espace de ce service." onClose={() => setRemoveMember(null)}
@@ -160,7 +179,7 @@ function EnvelopeModal({ accountId, onClose, onDone }: { accountId: string; onCl
       }}>Créer</Button></>}>
       <TextField label="Nom" required value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="Véhicules, Formation, Réserve…" maxLength={60} />
       <SelectField label="Type" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value })}><option value="autre">Autre</option><option value="moyens">Moyens</option><option value="salaires">Salaires</option></SelectField>
-      <p className="text-xs text-muted">Alimentez-la ensuite avec « Transférer / répartir ».</p>
+      <p className="text-xs text-muted">Allouez-la ensuite avec « Allouer ».</p>
     </Modal>
   );
 }

@@ -22,52 +22,76 @@ export function Amount({ value, className = '' }: { value: number; className?: s
   return <span className={`tabular font-mono ${value < 0 ? 'text-danger' : ''} ${className}`}>{formatEuro(value)}</span>;
 }
 
-/** Ajouter / retirer des fonds, transférer vers un autre compte, répartir entre enveloppes. */
+/** Ajouter / retirer des fonds sur le compte bancaire, ou transférer vers un autre compte. */
 export function FundsModal({ mode, account, accounts, onClose, onDone }: {
   mode: 'add' | 'remove' | 'transfer'; account: OverviewAccount; accounts: OverviewAccount[]; onClose: () => void; onDone: () => Promise<void>;
 }) {
   const toast = useToast();
-  const [from, setFrom] = useState('');
-  const [toAcc, setToAcc] = useState(account.id);
-  const [to, setTo] = useState('');
+  const others = accounts.filter((a) => a.id !== account.id);
+  const [toAcc, setToAcc] = useState(others[0]?.id ?? '');
   const [amount, setAmount] = useState('');
   const [label, setLabel] = useState('');
   const [overdraft, setOverdraft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const target = accounts.find((a) => a.id === toAcc) ?? account;
-  const envOptions = (a: OverviewAccount) => [<option key="" value="">Non réparti</option>, ...a.envelopes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)];
-  const balanceOf = (a: OverviewAccount, env: string) => (env ? a.envelopes.find((e) => e.id === env)?.balance ?? 0 : a.unallocated);
   const n = toInt(amount);
-  const valid = Number.isInteger(n) && n > 0 && (mode === 'transfer' || label.trim().length >= 2);
-  const title = mode === 'add' ? `Ajouter des fonds — ${account.name}` : mode === 'remove' ? `Retirer des fonds — ${account.name}` : `Transférer / répartir — ${account.name}`;
+  const valid = Number.isInteger(n) && n > 0 && (mode === 'transfer' ? !!toAcc : label.trim().length >= 2);
+  const title = mode === 'add' ? `Ajouter des fonds — ${account.name}` : mode === 'remove' ? `Retirer des fonds — ${account.name}` : `Transférer — ${account.name}`;
   return (
     <Modal open title={title} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       <Button loading={busy} disabled={!valid} onClick={async () => {
         setBusy(true); setErr(null);
         try {
-          if (mode === 'transfer') unwrap(await supabase.rpc('budget_transfer', { p_from_account: account.id, p_from_envelope: from || null, p_to_account: toAcc, p_to_envelope: to || null,
+          if (mode === 'transfer') unwrap(await supabase.rpc('budget_transfer', { p_from_account: account.id, p_from_envelope: null, p_to_account: toAcc, p_to_envelope: null,
             p_amount: n, p_label: label.trim() || null, p_allow_overdraft: overdraft }));
-          else unwrap(await supabase.rpc('budget_adjust', { p_account: account.id, p_envelope: from || null, p_amount: mode === 'add' ? n : -n, p_label: label.trim(), p_allow_overdraft: overdraft }));
+          else unwrap(await supabase.rpc('budget_adjust', { p_account: account.id, p_envelope: null, p_amount: mode === 'add' ? n : -n, p_label: label.trim(), p_allow_overdraft: overdraft }));
           toast('success', 'Mouvement enregistré'); await onDone(); onClose();
         } catch (e) { setErr(errorMessage(e)); setBusy(false); }
       }}>Valider</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label={mode === 'add' ? 'Vers l’enveloppe' : 'Depuis l’enveloppe'} value={from} onChange={(e) => setFrom(e.target.value)}
-          hint={mode !== 'add' ? `Disponible : ${formatEuro(balanceOf(account, from))}` : undefined}>{envOptions(account)}</SelectField>
-        <TextField label="Montant (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <TextField label="Montant (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)}
+          hint={mode !== 'add' ? `Solde du compte : ${formatEuro(account.total)}` : undefined} />
+        {mode === 'transfer' && (
+          <SelectField label="Vers le compte" value={toAcc} onChange={(e) => setToAcc(e.target.value)}>
+            {others.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </SelectField>)}
       </div>
-      {mode === 'transfer' && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField label="Vers le compte" value={toAcc} onChange={(e) => { setToAcc(e.target.value); setTo(''); }}>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.id === account.id ? ' (même compte : répartition)' : ''}</option>)}
-          </SelectField>
-          <SelectField label="Enveloppe de destination" value={to} onChange={(e) => setTo(e.target.value)}>{envOptions(target)}</SelectField>
-        </div>)}
       <TextField label={mode === 'transfer' ? 'Libellé (facultatif)' : 'Libellé'} required={mode !== 'transfer'} value={label} onChange={(e) => setLabel(e.target.value)}
-        placeholder={mode === 'add' ? 'Dotation, recette exceptionnelle…' : mode === 'remove' ? 'Dépense, reprise de crédits…' : 'Enveloppe de décembre…'} maxLength={200} />
+        placeholder={mode === 'add' ? 'Dotation, recette exceptionnelle…' : mode === 'remove' ? 'Dépense, reprise de crédits…' : 'Fonds de décembre…'} maxLength={200} />
+      <p className="text-xs text-muted">Seul le compte bancaire change : les enveloppes se gèrent depuis Budget → Enveloppes.</p>
       {mode !== 'add' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un solde négatif</label>}
+      {err && <Alert tone="danger">{err}</Alert>}
+    </Modal>
+  );
+}
+
+/** Allouer ou réduire une enveloppe (budget.manage). */
+export function EnvelopeAdjustModal({ envelope, accountName, mode, onClose, onDone }: {
+  envelope: Envelope; accountName: string; mode: 'add' | 'remove'; onClose: () => void; onDone: () => Promise<void>;
+}) {
+  const toast = useToast();
+  const [amount, setAmount] = useState('');
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const n = toInt(amount);
+  const valid = Number.isInteger(n) && n > 0 && (mode === 'add' || n <= envelope.balance);
+  return (
+    <Modal open title={`${mode === 'add' ? 'Allouer' : 'Réduire'} — ${accountName} · ${envelope.name}`} onClose={() => !busy && onClose()} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!valid} onClick={async () => {
+        setBusy(true); setErr(null);
+        try {
+          unwrap(await supabase.rpc('budget_envelope_adjust', { p_envelope: envelope.id, p_amount: mode === 'add' ? n : -n, p_label: label.trim() || null }));
+          toast('success', mode === 'add' ? 'Enveloppe allouée' : 'Enveloppe réduite'); await onDone(); onClose();
+        } catch (e) { setErr(errorMessage(e)); setBusy(false); }
+      }}>Valider</Button></>}>
+      <TextField label="Montant (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)}
+        hint={`Enveloppe actuelle : ${formatEuro(envelope.balance)}`} error={mode === 'remove' && Number.isInteger(n) && n > envelope.balance ? 'Une enveloppe ne descend pas sous 0' : null} />
+      <TextField label="Libellé (facultatif)" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={200}
+        placeholder={mode === 'add' ? 'Enveloppe de décembre…' : 'Ajustement, reprise…'} />
+      <p className="text-xs text-muted">L’enveloppe est un plafond de dépenses : aucun argent ne bouge sur le compte bancaire.</p>
       {err && <Alert tone="danger">{err}</Alert>}
     </Modal>
   );
@@ -170,19 +194,23 @@ export function DocumentsList({ docs }: { docs: BudgetDocument[] }) {
   );
 }
 
-export function EnvelopeBar({ envelopes, unallocated }: { envelopes: Envelope[]; unallocated: number }) {
-  const parts = [...envelopes.filter((e) => e.balance > 0).map((e) => ({ name: e.name, v: e.balance, kind: e.kind })), ...(unallocated > 0 ? [{ name: 'Non réparti', v: unallocated, kind: 'none' }] : [])];
-  const total = parts.reduce((s, p) => s + p.v, 0);
-  if (total <= 0) return null;
-  const color = (k: string, i: number) => (k === 'salaires' ? 'bg-sky-500' : k === 'moyens' ? 'bg-emerald-500' : k === 'none' ? 'bg-slate-300 dark:bg-slate-600' : ['bg-violet-500', 'bg-amber-500', 'bg-pink-500'][i % 3]);
+/** Enveloppes d'un compte : solde, consommé, demandes en attente. */
+export function EnvelopeCards({ envelopes, onAdjust }: { envelopes: Envelope[]; onAdjust?: (e: Envelope, mode: 'add' | 'remove') => void }) {
+  if (envelopes.length === 0) return <p className="text-sm text-muted">Aucune enveloppe.</p>;
+  const tone = (k: string) => (k === 'salaires' ? 'border-l-sky-500' : k === 'moyens' ? 'border-l-emerald-500' : 'border-l-violet-500');
   return (
-    <div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-surface-2" role="img" aria-label="Répartition du budget">
-        {parts.map((p, i) => <div key={p.name} className={color(p.kind, i)} style={{ width: `${(p.v / total) * 100}%` }} title={`${p.name} : ${formatEuro(p.v)}`} />)}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">{parts.map((p, i) => (
-        <span key={p.name} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${color(p.kind, i)}`} />{p.name} <span className="text-muted">{Math.round((p.v / total) * 100)} %</span></span>))}
-      </div>
+    <div className="grid gap-3 sm:grid-cols-2">{envelopes.map((e) => (
+      <div key={e.id} className={`rounded-lg border border-border border-l-4 ${tone(e.kind)} p-3 ${e.active === false ? 'opacity-60' : ''}`}>
+        <p className="text-xs uppercase tracking-wide text-muted">Enveloppe {e.name}{e.active === false ? ' (désactivée)' : ''}</p>
+        <p className="text-xl font-bold"><Amount value={e.balance} /></p>
+        <dl className="mt-1 grid grid-cols-2 gap-x-2 text-xs">
+          {e.consumed != null && <><dt className="text-muted">Consommé</dt><dd className="text-right"><Amount value={e.consumed} /></dd></>}
+          {!!e.pending && <><dt className="text-muted">Demandes en attente</dt><dd className={`text-right ${e.pending > e.balance ? 'font-semibold text-warning' : ''}`}><Amount value={e.pending} /></dd></>}
+        </dl>
+        {onAdjust && e.active !== false && <div className="mt-2 flex gap-2">
+          <Button size="sm" onClick={() => onAdjust(e, 'add')}><Plus /> Allouer</Button>
+          <Button size="sm" variant="secondary" disabled={e.balance <= 0} onClick={() => onAdjust(e, 'remove')}>Réduire</Button></div>}
+      </div>))}
     </div>
   );
 }
