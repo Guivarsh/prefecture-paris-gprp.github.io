@@ -154,6 +154,7 @@ export interface Visit {
   reason: string; requested_agent_id: string | null; requested_service_id: string | null; appointment_id: string | null; expected_visitor_id: string | null;
   arrived_at: string; registered_by_name: string | null; notes: string | null; match_status: 'aucun' | 'a_verifier' | 'confirme' | null;
   alert_entry_id: string | null; departed_at: string | null; departed_by_name: string | null; exit_observations: string | null; cancel_reason: string | null;
+  sex?: string | null; nationality?: string | null; height_cm?: number | null; id_number?: string | null; photo_path?: string | null;
 }
 export interface ExpectedVisitor {
   id: string; appointment_id: string | null; visitor_last_name: string; visitor_first_name: string | null; visitor_birth_date: string | null;

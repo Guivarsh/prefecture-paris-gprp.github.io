@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { CalendarClock, DoorOpen, LogIn, PackagePlus, Search, ShieldAlert, Users } from 'lucide-react';
+import { CalendarClock, DoorOpen, LogIn, PackagePlus, ScanLine, Search, ShieldAlert, Users, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -13,10 +13,12 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import type { ExpectedVisitor, LookupResult, Service, Visit, VisitItem } from '@/types/db';
 import type { DirectoryAgent } from '@/features/calendar/AppointmentModals';
 import { AlertPanel } from './AlertPanel';
+import { IdCardReader } from './idcard/IdCardReader';
+import { VisitorPhoto } from './VisitorPhoto';
 
 type Tab = 'accueil' | 'presents' | 'attendus' | 'historique';
 export const ITEM_STATUS: Record<VisitItem['status'], { label: string; tone: 'info' | 'success' | 'warning' | 'danger' | 'neutral' }> = {
@@ -99,7 +101,8 @@ function VisitCard({ v, items, onOpen }: { v: Visit; items: VisitItem[]; onOpen:
   return (
     <button type="button" onClick={onOpen} className={`rounded-xl border bg-surface p-4 text-left shadow-card transition hover:-translate-y-0.5 ${v.match_status === 'confirme' ? 'border-2 border-red-600' : 'border-border'}`}>
       <div className="flex items-start justify-between gap-2">
-        <div><p className="font-semibold">{v.first_name} {v.last_name}</p><p className="text-xs text-muted">{v.ref} · arrivé(e) {formatDateTime(v.arrived_at)}</p></div>
+        <VisitorPhoto path={v.photo_path} className="h-14 w-11" />
+        <div className="min-w-0 flex-1"><p className="font-semibold">{v.first_name} {v.last_name}</p><p className="text-xs text-muted">{v.ref} · arrivé(e) {formatDateTime(v.arrived_at)}</p></div>
         {v.match_status === 'confirme' ? <Badge tone="danger">Alerte</Badge> : v.match_status === 'a_verifier' ? <Badge tone="warning">À vérifier</Badge> : <Badge tone="success">Présent</Badge>}
       </div>
       <p className="mt-2 text-sm">{v.reason}</p>
@@ -110,8 +113,12 @@ function VisitCard({ v, items, onOpen }: { v: Visit; items: VisitItem[]; onOpen:
 
 function ArrivalForm({ agents, services, prefill, onDone }: { agents: DirectoryAgent[]; services: Service[]; prefill: ExpectedVisitor | null; onDone: (id: string) => Promise<void> }) {
   const toast = useToast();
-  const empty = { last_name: '', first_name: '', birth_date: '', discord_id: '', organization: '', quality: '', reason: '', requested_agent_id: '', requested_service_id: '', notes: '', expected_visitor_id: '' };
+  const empty = { last_name: '', first_name: '', birth_date: '', discord_id: '', organization: '', quality: '', reason: '', requested_agent_id: '', requested_service_id: '', notes: '', expected_visitor_id: '',
+    sex: '', nationality: '', height_cm: '', id_number: '' };
   const [v, setV] = useState(empty);
+  const [scan, setScan] = useState(false);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
   const [res, setRes] = useState<LookupResult | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -139,15 +146,35 @@ function ArrivalForm({ agents, services, prefill, onDone }: { agents: DirectoryA
       <Card title="Enregistrer une arrivée" icon={<LogIn />} actions={<Button loading={busy} disabled={invalid} onClick={async () => {
         setBusy(true);
         try {
-          const r = unwrap(await supabase.rpc('security_register_arrival', { p_data: v })) as { visit_id: string; ref: string };
-          toast('success', `Entrée ${r.ref} enregistrée`); setV(empty); setRes(null); await onDone(r.visit_id);
+          let photo_path = '';
+          if (photo) {
+            photo_path = `${crypto.randomUUID()}.jpg`;
+            const up = await supabase.storage.from('visitor-photos').upload(photo_path, photo.blob, { contentType: 'image/jpeg' });
+            if (up.error) throw up.error;
+          }
+          const r = unwrap(await supabase.rpc('security_register_arrival', { p_data: { ...v, photo_path } })) as { visit_id: string; ref: string };
+          toast('success', `Entrée ${r.ref} enregistrée`); setV(empty); setPhoto(null); setRes(null); await onDone(r.visit_id);
         } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
       }}>Enregistrer l’entrée</Button>}>
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-border p-3">
+          {photo ? <img src={photo.url} alt="Photo d’identité" className="h-20 w-16 rounded object-cover" /> : <ScanLine className="h-6 w-6 text-primary" />}
+          <p className="min-w-0 flex-1 text-sm">{photo ? <>Informations lues sur la carte d’identité{v.id_number && <> · n° <span className="font-mono">{v.id_number}</span></>}. Vérifiez-les avant d’enregistrer.</>
+            : 'Gagnez du temps : lisez la carte d’identité du visiteur (capture d’écran ou photo).'}</p>
+          <Button size="sm" variant="secondary" onClick={() => setScan(true)}><ScanLine /> {photo ? 'Relire une carte' : 'Lire une carte d’identité'}</Button>
+          {photo && <Button size="sm" variant="ghost" onClick={() => { setPhoto(null); setV({ ...v, sex: '', nationality: '', height_cm: '', id_number: '' }); }}><X /> Retirer</Button>}
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Nom" required value={v.last_name} onChange={set('last_name')} autoComplete="off" />
           <TextField label="Prénom" value={v.first_name} onChange={set('first_name')} autoComplete="off" />
           <TextField label="Date de naissance" type="date" value={v.birth_date} onChange={set('birth_date')} />
           <TextField label="Identifiant Discord (facultatif)" inputMode="numeric" value={v.discord_id} onChange={set('discord_id')} />
+          {(photo || v.id_number || v.sex || v.nationality || v.height_cm) && (<>
+            <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:grid-cols-[2fr_1fr_2fr_1fr]">
+              <TextField label="N° de la pièce d’identité" value={v.id_number} onChange={set('id_number')} />
+              <SelectField label="Sexe" value={v.sex} onChange={set('sex')}><option value="">—</option><option value="M">M</option><option value="F">F</option><option value="X">X</option></SelectField>
+              <TextField label="Nationalité" value={v.nationality} onChange={set('nationality')} />
+              <TextField label="Taille (cm)" inputMode="numeric" value={v.height_cm} onChange={set('height_cm')} />
+            </div></>)}
           <TextField label="Entreprise / organisme" value={v.organization} onChange={set('organization')} />
           <TextField label="Fonction ou qualité" value={v.quality} onChange={set('quality')} />
           <SelectField label="Agent demandé" value={v.requested_agent_id} onChange={set('requested_agent_id')}>
@@ -164,6 +191,11 @@ function ArrivalForm({ agents, services, prefill, onDone }: { agents: DirectoryA
             <option value="">— Aucun (visiteur spontané) —</option>
             {res.appointments.map((a) => <option key={a.expected_visitor_id} value={a.expected_visitor_id}>{formatDateTime(a.expected_at)} · {a.visitor} · {a.host_name ?? a.service_name}</option>)}
           </SelectField></div>)}
+        {scan && <IdCardReader onClose={() => setScan(false)} onUse={({ fields, photo: blob }) => {
+          setScan(false);
+          setPhoto({ blob, url: URL.createObjectURL(blob) });
+          setV((x) => ({ ...x, ...fields }));
+        }} />}
       </Card>
       <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
         <Card title="Contrôle d’entrée" icon={<Search />}>{res ? <AlertPanel r={res} /> : <p className="text-sm text-muted">Saisissez le nom du visiteur : rendez-vous et signalements sont vérifiés automatiquement.</p>}</Card>
@@ -217,7 +249,11 @@ function VisitModal({ visitId, onClose, onChanged }: { visitId: string; onClose:
         {v.match_status === 'confirme' && <div className="rounded-lg bg-red-600 p-3 font-bold text-white">ALERTE ROUGE — PERSONNE SIGNALÉE</div>}
         {v.match_status === 'a_verifier' && <Alert tone="warning" title="Correspondance à vérifier">Une décision doit être prise dans « Signalements ».</Alert>}
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><p className="text-lg font-semibold">{v.first_name} {v.last_name}</p><p className="text-xs text-muted">{v.ref} · <Link className="underline" to={`/securite/visiteurs/${v.visitor_id}`}>fiche visiteur</Link></p></div>
+          <div className="flex items-start gap-3"><VisitorPhoto path={v.photo_path} className="h-24 w-20" />
+          <div><p className="text-lg font-semibold">{v.first_name} {v.last_name}</p>
+            {(v.birth_date || v.id_number) && <p className="text-sm">{v.birth_date && <>Né(e) le {formatDate(v.birth_date)}</>}{v.birth_date && v.id_number && ' · '}{v.id_number && <>pièce n° <span className="font-mono">{v.id_number}</span></>}</p>}
+            {(v.sex || v.nationality || v.height_cm) && <p className="text-xs text-muted">{[v.sex && `Sexe ${v.sex}`, v.nationality, v.height_cm && `${v.height_cm} cm`].filter(Boolean).join(' · ')}</p>}
+            <p className="text-xs text-muted">{v.ref} · <Link className="underline" to={`/securite/visiteurs/${v.visitor_id}`}>fiche visiteur</Link></p></div></div>
           <Badge tone={VISIT_STATUS[v.status].tone}>{VISIT_STATUS[v.status].label}</Badge>
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-sm">
