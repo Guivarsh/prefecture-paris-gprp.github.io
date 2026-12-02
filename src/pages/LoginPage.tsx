@@ -26,6 +26,7 @@ export function LoginPage() {
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#2a4aa8]/30 blur-3xl" aria-hidden />
         <Brand />
         <div className="relative max-w-lg">
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Logo du Grand Paris" width={112} height={112} className="mb-8 h-28 w-28 rounded-full bg-white shadow-lg" />
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sidebar-muted">République française · Jeu de rôle</p>
           <h1 className="mt-3 text-4xl font-semibold leading-tight text-white">Préfecture de Police de Paris</h1>
           <p className="mt-4 text-base text-sidebar-ink/80">Espace de gestion administrative des agents, des entreprises et des Finances publiques.</p>

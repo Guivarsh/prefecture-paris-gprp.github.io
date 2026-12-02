@@ -19,9 +19,7 @@ function useTheme() {
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex h-9 w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-white/15" aria-hidden>
-        <span className="w-1/3 bg-[#1f3a8a]" /><span className="w-1/3 bg-white" /><span className="w-1/3 bg-tricolor" />
-      </span>
+      <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" aria-hidden width={40} height={40} className="h-10 w-10 shrink-0 rounded-full bg-white" />
       {!compact && (
         <span className="leading-tight">
           <span className="block text-[13px] font-semibold">Préfecture de Police</span>
