@@ -22,6 +22,8 @@ export interface NotificationEvent {
 }
 
 const MENTION: Record<NotificationEvent['mention_mode'], string> = { aucune: 'Aucune mention', destinataire: 'Personne concernée', role: 'Rôle Discord' };
+const MENTION_COMPANY: Record<NotificationEvent['mention_mode'], string> = {
+  aucune: 'Aucune mention (un message par entreprise)', destinataire: 'Chaque dirigeant, un par un', role: 'Un rôle Discord (un seul message groupé)' };
 
 /** Aperçu local du message, avec des valeurs d'exemple. */
 export function previewMessage(template: string, variables: string[], mention: NotificationEvent['mention_mode']): string {
@@ -69,7 +71,7 @@ export function NotificationSettingsPage() {
                       </div>
                       <Badge tone={e.enabled ? 'success' : 'neutral'}>{e.enabled ? 'Activé' : 'Désactivé'}</Badge>
                       <Badge tone={e.has_webhook ? 'info' : 'neutral'}>{e.has_webhook ? `Webhook ${e.webhook_hint}` : 'Salon du bot'}</Badge>
-                      <Badge>{MENTION[e.mention_mode]}</Badge>
+                      <Badge>{e.category === 'Entreprises' ? MENTION_COMPANY[e.mention_mode] : MENTION[e.mention_mode]}</Badge>
                       {e.has_document && <Badge tone={e.attach_document ? 'info' : 'neutral'}>{e.attach_document ? 'Bulletin PNG joint' : 'Sans bulletin'}{e.document_template ? ' · personnalisé' : ''}</Badge>}
                       <Button size="sm" variant="secondary" onClick={() => setEdit(e)}>Configurer</Button>
                     </li>
@@ -139,10 +141,13 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Mention" value={mention} onChange={(e) => setMention(e.target.value as NotificationEvent['mention_mode'])}>
-            {Object.entries(MENTION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(MENTION).map(([k, v]) => <option key={k} value={k}>{event.category === 'Entreprises' ? MENTION_COMPANY[k as NotificationEvent['mention_mode']] : v}</option>)}
           </SelectField>
           {mention === 'role' && <TextField label="Identifiant du rôle" inputMode="numeric" value={role} onChange={(e) => setRole(e.target.value.trim())} error={errors.role} />}
         </div>
+        {event.category === 'Entreprises' && <p className="text-xs text-muted">{mention === 'role'
+          ? 'Les entreprises concernées au même moment sont réunies dans un seul message qui mentionne le rôle une fois ; {entreprise} devient la liste des entreprises.'
+          : mention === 'destinataire' ? 'Un message par entreprise, qui mentionne son dirigeant.' : 'Un message par entreprise, sans mention.'}</p>}
         <div>
           <TextArea label="Message" rows={4} value={template} onChange={(e) => setTemplate(e.target.value)} error={errors.template}
             hint={<>Variables : {[...new Set(['mention', 'lien', ...event.variables])].map((v) => <code key={v} className="mr-1">{`{${v}}`}</code>)}</>} />
