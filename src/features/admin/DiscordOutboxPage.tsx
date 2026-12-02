@@ -6,6 +6,9 @@ import { AsyncView } from '@/components/ui/AsyncView';
 import { DataTable } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { SelectField, TextField } from '@/components/ui/Field';
+import { Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
@@ -18,6 +21,7 @@ const LABEL: Record<string, string> = { sent: 'Envoyé', pending: 'En attente', 
 export function DiscordOutboxPage() {
   const toast = useToast();
   const [status, setStatus] = useState('');
+  const [purge, setPurge] = useState(false);
   const q = useQuery(async () => {
     let r = supabase.from('discord_outbox').select('*').order('created_at', { ascending: false }).limit(500);
     if (status) r = r.eq('status', status);
@@ -25,7 +29,8 @@ export function DiscordOutboxPage() {
   }, [status]);
   return (
     <>
-      <PageHeader title="File d’envoi Discord" subtitle="Notifications aux dirigeants : tentatives, erreurs et relances. Le dirigeant est résolu au moment de l’envoi." />
+      <PageHeader title="File d’envoi Discord" subtitle="Notifications aux dirigeants : tentatives, erreurs et relances. Le dirigeant est résolu au moment de l’envoi."
+        actions={<Button variant="danger" onClick={() => setPurge(true)}><Trash2 /> Vider la file</Button>} />
       <Card>
         <AsyncView state={q}>{(rows) => (
           <DataTable rows={rows} rowKey={(r) => r.id} empty="File vide"
@@ -44,6 +49,32 @@ export function DiscordOutboxPage() {
             ]} />
         )}</AsyncView>
       </Card>
+      {purge && <PurgeModal types={[...new Set((q.data ?? []).filter((r) => r.status !== 'sent').map((r) => r.event_type))].sort()}
+        waiting={(q.data ?? []).filter((r) => r.status !== 'sent').length} onClose={() => setPurge(false)} onDone={async (n) => { toast('success', `${n} message(s) supprimé(s) de la file`); setPurge(false); await q.reload(); }} />}
     </>
+  );
+}
+
+function PurgeModal({ types, waiting, onClose, onDone }: { types: string[]; waiting: number; onClose: () => void; onDone: (n: number) => Promise<void> }) {
+  const [type, setType] = useState('');
+  const [dead, setDead] = useState(true);
+  const [reason, setReason] = useState('Remise à zéro pour les tests');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <Modal open title="Vider la file d’envoi Discord" onClose={() => !busy && onClose()} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button variant="danger" loading={busy} disabled={reason.trim().length < 2} onClick={async () => {
+        setBusy(true); setErr(null);
+        try { await onDone(unwrap(await supabase.rpc('discord_outbox_purge', { p_event_type: type || null, p_include_dead: dead, p_reason: reason.trim() })) as number); }
+        catch (e) { setErr(errorMessage(e)); setBusy(false); }
+      }}><Trash2 /> Supprimer</Button></>}>
+      <p className="text-sm">Les messages <strong>non envoyés</strong> sont supprimés définitivement et ne partiront jamais ({waiting} affiché(s) actuellement). Les messages déjà envoyés restent dans l’historique. L’opération est tracée dans le journal.</p>
+      <SelectField label="Événements" value={type} onChange={(e) => setType(e.target.value)}>
+        <option value="">Tous les événements</option>{types.map((t) => <option key={t} value={t}>{t}</option>)}</SelectField>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={dead} onChange={(e) => setDead(e.target.checked)} /> Inclure les messages abandonnés</label>
+      <TextField label="Motif" required value={reason} onChange={(e) => setReason(e.target.value)} />
+      {err && <p className="text-sm text-danger">{err}</p>}
+    </Modal>
   );
 }
