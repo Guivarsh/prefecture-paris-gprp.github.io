@@ -40,3 +40,19 @@ begin
     'keys', (payload -> 'keys') || to_jsonb(p_key), 'nombre', jsonb_array_length(v_list))
   where id = g.id;
 end $$;
+
+-- Réglage global : mention de tous les événements d'entreprise en une fois.
+create or replace function public.notification_company_mention_set(p_mode text, p_role text default null)
+returns int language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  perform private.require_perm('discord.manage');
+  if p_mode not in ('aucune', 'destinataire', 'role') then raise exception 'Mode de mention invalide' using errcode = '22023'; end if;
+  if p_mode = 'role' and coalesce(p_role, '') !~ '^[0-9]{5,25}$' then raise exception 'Identifiant numérique du rôle attendu' using errcode = '22023'; end if;
+  update public.notification_events set mention_mode = p_mode, role_id = case when p_mode = 'role' then p_role end, updated_by = auth.uid(), updated_at = now()
+  where category = 'Entreprises';
+  get diagnostics n = row_count;
+  perform private.audit('notification_company_mention', 'notification_events', 'Entreprises', null, jsonb_build_object('mode', p_mode, 'role', p_role), 'discord');
+  return n;
+end $$;
+grant execute on function public.notification_company_mention_set(text, text) to authenticated;

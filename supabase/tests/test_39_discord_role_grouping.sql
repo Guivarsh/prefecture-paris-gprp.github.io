@@ -20,3 +20,16 @@ select tests.ok((select mention_mode = 'role' and role_id = '1205629589515276359
 reset role;
 select private.enqueue_discord('periode_ouverte', 'open-a', (select a from k), 'Période ouverte.', '/entreprise/a');
 select tests.ok((select count(*) from public.discord_outbox) = 1, 'déjà annoncée : pas de nouveau message');
+-- Réglage global
+select tests.approve(tests.create_user('Admin', '100000000000000001'), array['discord.manage']);
+create temp table n(v int); grant all on n to authenticated;
+select tests.login((select id from public.profiles where discord_id = '100000000000000001'));
+select tests.throws($$select public.notification_company_mention_set('role', 'abc')$$, 'rôle numérique requis', '22023');
+insert into n select public.notification_company_mention_set('role', '1205629589515276359');
+select tests.logout();
+select tests.ok((select v from n) = (select count(*) from public.notification_events where category = 'Entreprises'), 'tous les événements d''entreprise passent au rôle');
+select tests.ok((select bool_and(mention_mode = 'role' and role_id = '1205629589515276359') from public.notification_events where category = 'Entreprises'), 'rôle enregistré partout');
+select tests.login((select id from public.profiles where discord_id = '100000000000000001'));
+select public.notification_company_mention_set('destinataire');
+select tests.logout();
+select tests.ok((select bool_and(mention_mode = 'destinataire' and role_id is null) from public.notification_events where category = 'Entreprises'), 'retour aux dirigeants un par un');
