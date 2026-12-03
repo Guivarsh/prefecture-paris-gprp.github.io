@@ -12,7 +12,7 @@ describe('avis d’imposition', () => {
     const s = avisSvg(SAMPLE_AVIS);
     expect(s).toContain('AVIS D’IMPOSITION'); expect(s).toContain('À PAYER'); expect(s).toContain('22 099 €'); expect(s).toContain('Taxi G7');
     expect(s).toContain('Cotisations · John Garcia (salaire 60 908 €)'); expect(s).toContain('Impôt · de 20 000 € à 100 000 € à 17 %');
-    expect(s).toContain('Impôt sur le bénéfice (14,26 % effectif)'); expect(s).toContain('avant le 26/11/2026');
+    expect(s).toContain('Impôt sur le bénéfice (14,26 % effectif)'); expect(s).toContain('au plus tard le dimanche'); expect(s).toContain('29/11/2026 à 23:59 (heure de Paris)');
     const paid = avisSvg({ ...SAMPLE_AVIS, status: 'payee', paid_at: '2026-11-25T10:00:00Z' });
     expect(paid).toContain('PAYÉ'); expect(paid).not.toContain('À PAYER'); expect(paid).toContain('Réglé le 25/11/2026');
     expect(avisPath('c1', 'BI-1', 'payee')).toBe('c1/avis/BI-1-payee.png');

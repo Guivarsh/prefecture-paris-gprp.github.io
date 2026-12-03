@@ -2,6 +2,7 @@
 // (jamais recalculé), converti en PNG (resvg) pour Discord, et affiché tel quel
 // dans l'espace entreprise avec le tampon « À PAYER » ou « PAYÉ ».
 // La hauteur suit le nombre de lignes (tranches, salariés).
+import { frDateTime } from './dates.ts';
 import { C, emblem, euro, field, frame, header, longDate, rule, stamp, text, weekLabel, wrapText } from './budgetDocs.ts';
 
 export interface AvisTranche { de: number; a: number | null; base?: number; taux: number; libelle?: string; montant: number }
@@ -21,6 +22,9 @@ export interface AvisDoc {
   ref: string; version: number; amount: number; status: string; issued_at: string; due_at: string; paid_at: string | null; snapshot: AvisSnapshot;
 }
 
+const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'Europe/Paris' });
+/** « dimanche 06/12/2026 à 23:59 » (heure de Paris). */
+const dueLabel = (iso: string) => `${WEEKDAY.format(new Date(iso))} ${frDateTime(iso)}`;
 const pct = (n: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n)} %`;
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 function trancheLabel(t: AvisTranche): string {
@@ -91,7 +95,7 @@ export function avisSvg(a: AvisDoc): string {
   const foot = paid
     ? `Réglé le ${longDate(a.paid_at)} auprès de la Préfecture de police, Direction des impôts et cotisations. Merci, aucun montant n’est plus dû au titre de cette période.`
     : a.status === 'a_payer'
-      ? `À régler auprès de la Préfecture de police, Direction des impôts et cotisations, avant le ${longDate(a.due_at)}. Un retard de paiement peut entraîner une pénalité.`
+      ? `À régler auprès de la Préfecture de police, Direction des impôts et cotisations, au plus tard le ${dueLabel(a.due_at)} (heure de Paris). Un retard de paiement peut entraîner une pénalité.`
       : 'Cet avis n’est plus en vigueur : consultez le dernier avis dans votre espace entreprise.';
   for (const l of wrapText(foot, 14.5, inner)) { y += 24; els.push(text(M, y, l, { size: 14.5, fill: C.muted })); }
   y += 34;
@@ -104,7 +108,7 @@ export function avisSvg(a: AvisDoc): string {
 export const avisPath = (companyId: string, ref: string, status: string) => `${companyId}/avis/${ref}-${status}.png`;
 
 export const SAMPLE_AVIS: AvisDoc = {
-  ref: 'BI-EXEMPLE', version: 1, amount: 22099, status: 'a_payer', issued_at: '2026-11-24T10:00:00Z', due_at: '2026-11-26T10:00:00Z', paid_at: null,
+  ref: 'BI-EXEMPLE', version: 1, amount: 22099, status: 'a_payer', issued_at: '2026-11-24T10:00:00Z', due_at: '2026-11-29T22:59:59Z', paid_at: null,
   snapshot: {
     company: { name: 'Taxi G7' },
     declaration: {
