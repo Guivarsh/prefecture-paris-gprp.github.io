@@ -6,6 +6,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { NAVIGATION } from './navigation';
+import { GlobalSearch, type SearchPage } from '@/components/search/GlobalSearch';
 import { useNotifications } from '@/features/notifications/useNotifications';
 import { Avatar } from '@/components/ui/Avatar';
 
@@ -98,6 +99,14 @@ export function AppShell() {
     ...g, items: g.items.filter((i) => (i.check ? can(i.check) : i.approvedOnly ? approved : true)),
   })).filter((g) => g.items.length > 0);
 
+  const searchPages: SearchPage[] = [
+    ...groups.flatMap((g) => g.items.map((i) => ({ to: i.to, label: i.label, group: g.label, icon: i.icon }))),
+    ...companies.map((c) => ({ to: `/entreprise/${c.company_id}`, label: c.name, group: 'Mes entreprises', icon: Building2 })),
+    ...budgetAccounts.map((b) => ({ to: `/budget/compte/${b.account_id}`, label: b.name, group: 'Mes services publics', icon: Landmark })),
+    { to: '/citoyens', label: 'Espace citoyen (public)', group: 'Citoyens', icon: Landmark },
+    { to: '/citoyens/arretes', label: 'Arrêtés en vigueur', group: 'Citoyens', icon: Landmark },
+  ];
+
   const linkCls = ({ isActive }: { isActive: boolean }) =>
     `group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive ? 'bg-sidebar-active text-white shadow-sm' : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-white'}`;
@@ -168,6 +177,7 @@ export function AppShell() {
         </button>
         <span className="lg:hidden"><Brand compact /></span>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <GlobalSearch pages={searchPages} placeholder="Rechercher partout…" />
           <button type="button" onClick={() => setDark((d) => !d)} className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink"
             aria-label={dark ? 'Passer au thème clair' : 'Passer au thème sombre'} title={dark ? 'Thème clair' : 'Thème sombre'}>
             {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
