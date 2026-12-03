@@ -3,7 +3,7 @@ import { GyroBanner } from '@/features/security/GyroBanner';
 import { usePresence } from './usePresence';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
+import { BookOpen, Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { NAVIGATION } from './navigation';
 import { GlobalSearch, type SearchPage } from '@/components/search/GlobalSearch';
@@ -103,6 +103,8 @@ export function AppShell() {
     ...groups.flatMap((g) => g.items.map((i) => ({ to: i.to, label: i.label, group: g.label, icon: i.icon }))),
     ...companies.map((c) => ({ to: `/entreprise/${c.company_id}`, label: c.name, group: 'Mes entreprises', icon: Building2 })),
     ...budgetAccounts.map((b) => ({ to: `/budget/compte/${b.account_id}`, label: b.name, group: 'Mes services publics', icon: Landmark })),
+    ...(budgetAccounts.length > 0 || can({ any: ['budget.read', 'budget.manage', 'budget.decide'] })
+      ? [{ to: '/budget/manuel', label: 'Manuel des services publics', group: 'Aide', icon: BookOpen }] : []),
     { to: '/citoyens', label: 'Espace citoyen (public)', group: 'Citoyens', icon: Landmark },
     { to: '/citoyens/arretes', label: 'Arrêtés en vigueur', group: 'Citoyens', icon: Landmark },
   ];
@@ -154,6 +156,9 @@ export function AppShell() {
                 <NavLink key={b.account_id} to={`/budget/compte/${b.account_id}`} className={linkCls}>
                   <Landmark className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{b.name}</span>
                 </NavLink>))}
+              <NavLink to="/budget/manuel" className={linkCls}>
+                <BookOpen className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Manuel du service</span>
+              </NavLink>
             </div>
           </div>
         )}

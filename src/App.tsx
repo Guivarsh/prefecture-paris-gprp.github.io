@@ -21,6 +21,7 @@ import { ActivityPage } from '@/features/admin/ActivityPage';
 import { BudgetPage } from '@/features/budget/BudgetPage';
 import { AccountPage } from '@/features/budget/AccountPage';
 import { RequestPage } from '@/features/budget/RequestPage';
+import { ManualPage as BudgetManualPage } from '@/features/budget/ManualPage';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
@@ -114,6 +115,7 @@ export function AppRoutes() {
           {/* Espace d'un service public (membre) ou des finances ; la RLS tranche. */}
           <Route path="budget/compte/:id" element={<AccountPage />} />
           <Route path="budget/demande/:id" element={<RequestPage />} />
+          <Route path="budget/manuel" element={<BudgetManualPage />} />
           <Route path="autorisations" element={<LicencesPage />} />
           <Route path="autorisations/:id" element={<LicencePage />} />
           <Route path="classement" element={<RankingPage />} />
