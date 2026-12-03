@@ -48,3 +48,17 @@ describe('rappel de déclaration', () => {
     if (process.env.RAPPEL_OUT) writeFileSync(process.env.RAPPEL_OUT, png);
   });
 });
+
+describe('avis de retard', () => {
+  it('majoration automatique', async () => {
+    const { rappelSvg, SAMPLE_RETARD } = await import('./avisDoc');
+    const s = rappelSvg(SAMPLE_RETARD);
+    expect(s).toContain('DÉCLARATION EN RETARD'); expect(s).toContain('MAJORATION'); expect(s).toContain('+ 10 %');
+    expect(s).toContain('majoration automatique'); expect(s).not.toContain('À DÉCLARER');
+    expect(rappelSvg({ ...SAMPLE_RETARD, majorationPct: 0 })).toContain('signalée comme manquante');
+    await initWasm(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm')).catch(() => undefined);
+    const fontBuffers = FONT_FILES.map((f) => new Uint8Array(readFileSync(`public/fonts/${f}`)));
+    const png = new Resvg(s, { font: { fontBuffers, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
+    if (process.env.RETARD_OUT) writeFileSync(process.env.RETARD_OUT, png);
+  });
+});

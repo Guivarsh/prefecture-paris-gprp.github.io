@@ -123,11 +123,13 @@ export const SAMPLE_AVIS: AvisDoc = {
 };
 
 // ---------------------------------------------------------------------------
-// Rappel de déclaration (veille de l'échéance), même présentation que l'avis.
+// Rappel de déclaration (2 h avant l'échéance) et avis de retard, même présentation que l'avis.
 // ---------------------------------------------------------------------------
 export interface RappelDoc {
   ref: string; company: string; period: string; deadline: string; issuedAt: string; majorationPct: number;
   lastPeriod: string | null; delaiJours: number | null;
+  /** 'retard' : déclaration non déposée à l'échéance, la majoration automatique s'applique. */
+  kind?: 'rappel' | 'retard';
 }
 
 const dateTime = (iso: string) => {
@@ -137,6 +139,7 @@ const dateTime = (iso: string) => {
 };
 
 export function rappelSvg(r: RappelDoc): string {
+  if (r.kind === 'retard') return retardSvg(r);
   const W = 1000, M = 64, inner = W - 2 * M;
   const end = new Date(new Date(r.deadline).getTime() - 60_000).toISOString();
   const { els, y: y0 } = header(W, { embleme: 'GRAND PARIS', entete: 'PRÉFECTURE DE POLICE · IMPÔTS ET COTISATIONS' }, 'RAPPEL DE DÉCLARATION', r.ref,
@@ -181,7 +184,58 @@ export function rappelSvg(r: RappelDoc): string {
   return frame(W, y + 66, els);
 }
 
+// Déclaration non déposée dans le délai : la majoration automatique s'applique.
+function retardSvg(r: RappelDoc): string {
+  const W = 1000, M = 64, inner = W - 2 * M;
+  const end = new Date(new Date(r.deadline).getTime() - 60_000).toISOString();
+  const maj = r.majorationPct ? `+ ${pct(r.majorationPct)}` : 'Aucune';
+  const { els, y: y0 } = header(W, { embleme: 'GRAND PARIS', entete: 'PRÉFECTURE DE POLICE · IMPÔTS ET COTISATIONS' }, 'DÉCLARATION EN RETARD', r.ref,
+    `Émis le ${longDate(r.issuedAt)}`, M);
+  let y = y0 + 44;
+  const half = inner / 2;
+  const f1 = field(M, y, 'Entreprise', r.company, half - 20), f2 = field(M + half, y, 'Période non déclarée', weekLabel(r.period), half - 20);
+  els.push(...f1.els, ...f2.els); y += Math.max(f1.h, f2.h) + 14;
+  const f3 = field(M, y, 'Date limite dépassée', `${dateTime(end)} (heure de Paris)`, half - 20), f4 = field(M + half, y, 'Statut', 'Non déposée dans le délai', half - 20);
+  els.push(...f3.els, ...f4.els); y += Math.max(f3.h, f4.h) + 10;
+
+  els.push(rule(M, y, W - M));
+  const row = (label: string, value: string, color: string = C.ink, bold = false) => {
+    y += 36;
+    els.push(text(M, y, label, { size: 17, weight: bold ? 700 : 400, fill: bold ? C.ink : C.muted }));
+    els.push(text(W - M, y, value, { size: 17, weight: bold ? 700 : 400, anchor: 'end', fill: color }));
+    y += 16; els.push(rule(M, y, W - M));
+  };
+  row('Dernière déclaration déposée', r.lastPeriod ? weekLabel(r.lastPeriod) : 'Aucune');
+  if (r.delaiJours != null) row('Délai de dépôt', `${r.delaiJours} jour${r.delaiJours > 1 ? 's' : ''} après la fin de la semaine`);
+  row('Majoration automatique', r.majorationPct ? `${pct(r.majorationPct)} du montant dû` : 'Aucune', r.majorationPct ? C.red : C.ink, true);
+  row('Dépôt', 'À faire sans attendre, onglet « Déclarations »');
+
+  y += 34;
+  const boxH = 100;
+  els.push(`<rect x="${M}" y="${y}" width="${inner}" height="${boxH}" fill="none" stroke="${C.red}" stroke-width="2.5"/>`);
+  els.push(text(M + 26, y + boxH / 2 - 6, 'Majoration appliquée', { size: 20, weight: 700 }));
+  els.push(text(M + 26, y + boxH / 2 + 22, 'dépôt après la date limite', { size: 14, fill: C.muted }));
+  els.push(stamp(M + inner * 0.47, y + boxH / 2, 'MAJORATION', C.red, 24));
+  els.push(text(W - M - 26, y + boxH / 2 + 12, maj, { size: 30, weight: 700, mono: true, anchor: 'end', fill: r.majorationPct ? C.red : C.ink }));
+  y += boxH + 34;
+
+  els.push(rule(M, y, W - M, 2));
+  const foot = `Votre déclaration ${weekLabel(r.period)} n’a pas été déposée avant la date limite du ${dateTime(end)}. `
+    + (r.majorationPct
+      ? `La majoration automatique de ${pct(r.majorationPct)} s’applique donc au montant dû pour cette période, quel que soit le jour du dépôt. `
+      : 'La déclaration est signalée comme manquante. ')
+    + 'Déposez-la dès que possible depuis votre espace entreprise, onglet « Déclarations ». En l’absence de dépôt, les Finances publiques peuvent procéder à une taxation d’office.';
+  for (const l of wrapText(foot, 14.5, inner)) { y += 24; els.push(text(M, y, l, { size: 14.5, fill: C.muted })); }
+  y += 34;
+  els.push(text(M, y, 'Référence de l’avis de retard', { size: 14.5, weight: 700 }));
+  y += 26; els.push(text(M, y, r.ref, { size: 18, weight: 700, mono: true }));
+  els.push(emblem(W - M - 34, y - 18, 30));
+  return frame(W, y + 66, els);
+}
+
 export const SAMPLE_RAPPEL: RappelDoc = {
   ref: 'RD-2026S48-EXEMPLE', company: 'Taxi G7', period: '2026-S48', deadline: '2026-12-02T23:00:00Z', issuedAt: '2026-12-01T17:00:00Z',
   majorationPct: 10, lastPeriod: '2026-S47', delaiJours: 2,
 };
+
+export const SAMPLE_RETARD: RappelDoc = { ...SAMPLE_RAPPEL, kind: 'retard', ref: 'DR-2026S48-EXEMPLE', issuedAt: '2026-12-02T23:05:00Z' };

@@ -34,17 +34,21 @@ select tests.ok((public.fiscal_tick('2026-11-24 23:05:00+00') ->> 'missing')::in
 reset role;
 select tests.ok((select count(*) from public.notifications n join public.profiles p on p.id = n.user_id where p.discord_id = '500000000000000001') = 3,
   'le dirigeant actuel reçoit aussi les 3 notifications dans l''application');
-select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c)) = 2
-  and (select count(*) from public.company_notices where company_id = (select id from c) and kind = 'rappel' and status = 'pending') = 1,
-  'ouverture et manquante en file, rappel en image à produire');
-select tests.ok((select data ->> 'period' = '2026-S47' and (data ->> 'majorationPct')::numeric >= 0 and ref like 'RD-2026S47-%' from public.company_notices where company_id = (select id from c)),
+select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c)) = 1
+  and (select count(*) from public.company_notices where company_id = (select id from c) and kind in ('rappel', 'retard') and status = 'pending') = 2,
+  'ouverture en file, rappel et avis de retard en image à produire');
+select tests.ok((select data ->> 'period' = '2026-S47' and (data ->> 'majorationPct')::numeric >= 0 and ref like 'RD-2026S47-%' from public.company_notices where company_id = (select id from c) and kind = 'rappel'),
   'rappel : période, majoration et référence');
+select tests.ok((select data ->> 'kind' = 'retard' and ref like 'DR-2026S47-%' and message like '%majoration automatique%' from public.company_notices where company_id = (select id from c) and kind = 'retard'),
+  'retard : majoration automatique annoncée');
 set role service_role;
-select tests.ok((select count(*) from public.company_notices_pending(5)) = 1, 'rappel remis à l''Edge Function');
-select public.company_notice_result(id, 'x/rappels/r.png', null) from public.company_notices where company_id = (select id from c);
+select tests.ok((select count(*) from public.company_notices_pending(5)) = 2, 'rappel et retard remis à l''Edge Function');
+select public.company_notice_result(id, 'x/' || kind || '/r.png', null) from public.company_notices where company_id = (select id from c);
 reset role;
 select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c) and event_type = 'rappel_echeance'
-  and payload -> 'attachment' ->> 'path' = 'x/rappels/r.png') = 1, 'Discord : rappel avec l''image jointe');
+  and payload -> 'attachment' ->> 'path' = 'x/rappel/r.png') = 1, 'Discord : rappel avec l''image jointe');
+select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c) and event_type = 'declaration_manquante'
+  and payload -> 'attachment' ->> 'path' = 'x/retard/r.png' and message like '%majoration automatique%') = 1, 'Discord : déclaration en retard avec l''image « majoration »');
 select tests.login((select admin from u));
 select tests.throws($$select public.fiscal_tick()$$, 'la tâche planifiée n''est pas appelable par un utilisateur', '42501');
 select tests.logout();

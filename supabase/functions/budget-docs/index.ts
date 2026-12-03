@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
       for (const a of avis.data as { id: string }[]) await db.rpc('assessment_image_result', { p_id: a.id, p_path: null, p_error: (e as Error).message });
     }
   }
-  // Rappels de déclaration (veille de l'échéance), joints au message Discord.
+  // Rappels de déclaration (2 h avant l'échéance) et avis de retard, joints au message Discord.
   const notices = await db.rpc('company_notices_pending', { p_limit: 10 });
   if ((notices.data ?? []).length) {
     try {
@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
       for (const n of notices.data as { id: string; company_id: string; ref: string; data: RappelDoc }[]) {
         try {
           const png = new Resvg(rappelSvg(n.data), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
-          const path = `${n.company_id}/rappels/${n.ref}-${n.id.slice(0, 8)}.png`;
+          const path = `${n.company_id}/${n.data.kind === 'retard' ? 'retards' : 'rappels'}/${n.ref}-${n.id.slice(0, 8)}.png`;
           const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
           if (up.error) throw up.error;
           await db.rpc('company_notice_result', { p_id: n.id, p_path: path, p_error: null });
