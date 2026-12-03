@@ -1,17 +1,32 @@
 // Edge Function : vide la file discord_outbox. Appelée périodiquement
-// (Supabase Cron) avec l'en-tête Authorization: Bearer <CRON_SECRET>.
+// (Supabase Cron) avec l'en-tête Authorization: Bearer <CRON_SECRET>, ou par le
+// site (utilisateur connecté) pour un envoi immédiat, par exemple un test.
 // Secrets (supabase secrets set) : CRON_SECRET ; DISCORD_BOT_TOKEN seulement si des
 // événements sans webhook doivent partir dans le salon du bot.
 import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { buildPayload, safeEqual, sendToDiscord, type DiscordConfig, type OutboxItem } from '../_shared/discord.ts';
 
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const res = await handle(req);
+  for (const [k, v] of Object.entries(CORS)) res.headers.set(k, v);
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
   const secret = Deno.env.get('CRON_SECRET') ?? '';
   const auth = req.headers.get('authorization') ?? '';
-  if (!secret || !safeEqual(auth, `Bearer ${secret}`)) return new Response('Non autorisé', { status: 401 });
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  if (!secret || !safeEqual(auth, `Bearer ${secret}`)) {
+    // Utilisateur connecté du site : il ne fait que déclencher la file (rien d'autre n'est exposé).
+    const jwt = auth.replace(/^Bearer\s+/i, '');
+    const { data } = jwt ? await db.auth.getUser(jwt) : { data: { user: null } };
+    if (!data.user) return new Response('Non autorisé', { status: 401 });
+  }
 
   const token = Deno.env.get('DISCORD_BOT_TOKEN');
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: cfg } = await db.rpc('discord_config');
   const config = (cfg ?? {}) as DiscordConfig;
   if (config.enabled === false) {
@@ -42,4 +57,4 @@ Deno.serve(async (req) => {
     }
   }
   return Response.json({ claimed: items.length, sent, failed });
-});
+}

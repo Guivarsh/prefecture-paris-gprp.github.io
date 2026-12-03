@@ -48,3 +48,15 @@ reset role;
 select tests.login((select admin from u));
 select tests.ok(public.notification_site_url() = 'https://prefecture-paris-gprp.github.io', 'adresse du site lisible par l''administrateur Discord');
 select tests.logout();
+-- Test avec image d'exemple (avis, rappel, retard)
+select tests.login((select admin from u));
+select tests.ok(public.notification_test_image_kind('bulletin_emis') = 'avis' and public.notification_test_image_kind('declaration_manquante') = 'retard'
+  and public.notification_test_image_kind('contrat_a_signer') is null, 'image d''exemple associée aux bons événements');
+select public.notification_event_test('rappel_echeance', 'tests/notifications/rappel_echeance-1764800000000.png');
+select tests.throws($$select public.notification_event_test('rappel_echeance', 'entreprise-x/avis/BI-1.png')$$, 'seule une image de test peut être jointe', '22023');
+select tests.logout();
+select tests.ok((select payload -> 'attachment' ->> 'path' = 'tests/notifications/rappel_echeance-1764800000000.png' and payload -> 'attachment' ->> 'bucket' = 'company-files'
+  from public.discord_outbox where event_type = 'rappel_echeance' and idempotency_key like 'test-%'), 'le test joint l''image d''exemple');
+select tests.login((select other from u));
+select tests.throws($$select public.notification_test_image_kind('bulletin_emis')$$, 'image de test refusée sans discord.manage', '42501');
+select tests.logout();

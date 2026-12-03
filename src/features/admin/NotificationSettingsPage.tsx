@@ -27,6 +27,24 @@ const MENTION_COMPANY: Record<NotificationEvent['mention_mode'], string> = {
   aucune: 'Aucune mention (un message par entreprise)', destinataire: 'Chaque dirigeant, un par un', role: 'Un rôle Discord (un seul message groupé)' };
 
 /** Aperçu local du message, avec des valeurs d'exemple. */
+/** Message de test avec l'image d'exemple (rendue par la fonction budget-docs). */
+async function sendImageTest(code: string) {
+  const { error } = await supabase.functions.invoke('budget-docs', { body: { test: code } });
+  if (!error) return;
+  // Fonction indisponible : le test part quand même, sans image.
+  unwrap(await supabase.rpc('notification_event_test', { p_code: code }));
+}
+
+/** Vide la file Discord tout de suite au lieu d'attendre la tâche planifiée. */
+async function dispatchNow(): Promise<{ tone: 'success' | 'info' | 'danger'; message: string }> {
+  const { data, error } = await supabase.functions.invoke('discord-dispatch', { body: {} });
+  const r = (data ?? {}) as { sent?: number; failed?: number; skipped?: boolean };
+  if (error) return { tone: 'info', message: 'Configuration enregistrée. Le test est en file et partira d’ici une minute.' };
+  if (r.skipped) return { tone: 'info', message: 'Configuration enregistrée, mais Discord est désactivé : le test partira à la réactivation.' };
+  if (r.failed) return { tone: 'danger', message: 'Le test n’a pas pu être envoyé : voir Administration → File Discord.' };
+  return { tone: 'success', message: 'Configuration enregistrée : message de test envoyé dans le salon.' };
+}
+
 export function previewMessage(template: string, variables: string[], mention: NotificationEvent['mention_mode']): string {
   const vars: Record<string, string> = {};
   for (const v of variables) vars[v] = `[${v}]`;
@@ -117,11 +135,13 @@ function EventEditor({ event, onClose, onSaved }: { event: NotificationEvent; on
         p_template: stored === event.default_template ? null : stored, p_mention: mention, p_role: mention === 'role' ? role : null,
       }));
       if (event.has_document) unwrap(await supabase.rpc('notification_event_document_save', { p_code: event.code, p_attach: attach, p_template: docTemplate }));
-      if (test && event.has_document) {
-        unwrap(await supabase.rpc('notification_event_test', { p_code: event.code }));
-        void kickDocuments();
-        toast('success', 'Configuration enregistrée : un bulletin d’exemple est en cours de création et part dans le salon d’ici une minute');
-      } else if (test) { unwrap(await supabase.rpc('notification_event_test', { p_code: event.code })); toast('success', 'Configuration enregistrée, message de test mis en file'); }
+      if (test) {
+        if (event.has_document) { unwrap(await supabase.rpc('notification_event_test', { p_code: event.code })); await kickDocuments(); }
+        else if (NOTIFICATION_IMAGES[event.code]) await sendImageTest(event.code);
+        else unwrap(await supabase.rpc('notification_event_test', { p_code: event.code }));
+        const r = await dispatchNow();
+        toast(r.tone, r.message);
+      }
       else toast('success', 'Configuration enregistrée');
       await onSaved();
     } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }

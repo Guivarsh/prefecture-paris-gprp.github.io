@@ -3,13 +3,14 @@
 // Discord ; met aussi à jour les prévisions (sans jamais les appliquer).
 // - Appel planifié : Authorization: Bearer <CRON_SECRET> (chaque minute).
 // - Appel depuis le site par un utilisateur connecté : traitement immédiat.
+// - Corps { test: <code> } (permission discord.manage) : image d'exemple jointe au message de test.
 // Textes des bulletins : modèles d'Administration → Notifications Discord.
 // Polices et moteur de rendu (resvg, WebAssembly) servis par le site : public/fonts, public/vendor.
 import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import { safeEqual } from '../_shared/discord.ts';
 import { docPath, docSvg, FONT_FILES, type BudgetDocKind, type DocTemplate } from '../_shared/budgetDocs.ts';
-import { avisPath, avisSvg, rappelSvg, type AvisDoc, type RappelDoc } from '../_shared/avisDoc.ts';
+import { avisPath, avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_RAPPEL, SAMPLE_RETARD, type AvisDoc, type RappelDoc } from '../_shared/avisDoc.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
@@ -29,6 +30,30 @@ function prepare(siteUrl: string): Promise<Uint8Array[]> {
   return ready;
 }
 
+function siteOf(cfg: { site_url?: string } | null) {
+  return (cfg?.site_url && /^https:\/\//.test(cfg.site_url) ? cfg.site_url : 'https://prefecture-paris-gprp.github.io').replace(/\/$/, '');
+}
+
+/** Message de test avec l'image d'exemple : droits vérifiés en base avec la session de l'utilisateur. */
+async function sendTest(db: ReturnType<typeof createClient>, token: string, code: string) {
+  const user = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+  const kind = await user.rpc('notification_test_image_kind', { p_code: code });
+  if (kind.error) return json({ error: kind.error.message }, 403);
+  let path: string | null = null;
+  if (kind.data) {
+    const fonts = await prepare(siteOf((await db.rpc('discord_config')).data as { site_url?: string } | null));
+    const svg = kind.data === 'avis' ? avisSvg(SAMPLE_AVIS) : rappelSvg(kind.data === 'retard' ? SAMPLE_RETARD : SAMPLE_RAPPEL);
+    const png = new Resvg(svg, { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
+    path = `tests/notifications/${code}-${Date.now()}.png`;
+    const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
+    if (up.error) return json({ error: up.error.message }, 500);
+  }
+  const res = await user.rpc('notification_event_test', { p_code: code, p_attachment: path });
+  if (res.error) return json({ error: res.error.message }, 400);
+  return json({ queued: true, image: !!path });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -38,10 +63,12 @@ Deno.serve(async (req) => {
     const token = auth.replace(/^Bearer\s+/i, '');
     const { data } = token ? await db.auth.getUser(token) : { data: { user: null } };
     if (!data.user) return json({ error: 'Non autorisé' }, 401);
+    const body = (await req.json().catch(() => ({}))) as { test?: unknown };
+    if (typeof body.test === 'string') return await sendTest(db, token, body.test);
   }
   const tick = await db.rpc('budget_tick');
   const cfg = (await db.rpc('discord_config')).data as { site_url?: string } | null;
-  const siteUrl = (cfg?.site_url && /^https:\/\//.test(cfg.site_url) ? cfg.site_url : 'https://prefecture-paris-gprp.github.io').replace(/\/$/, '');
+  const siteUrl = siteOf(cfg);
   const { data: docs, error } = await db.rpc('budget_documents_pending', { p_limit: 3 });
   const templates = ((await db.rpc('budget_document_templates')).data ?? {}) as Record<BudgetDocKind, Partial<DocTemplate>>;
   if (error) return json({ error: error.message }, 500);
