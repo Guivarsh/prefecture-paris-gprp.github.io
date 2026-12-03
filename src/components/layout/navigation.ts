@@ -30,6 +30,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/reglement', label: 'Règlement intérieur', icon: BookOpen, approvedOnly: true },
   ] },
   { label: 'Sécurité', items: [
+    { to: '/securite/alerte', label: 'Alerte', icon: Siren, check: { any: ['security.visitors', 'security.watchlist'] } },
     { to: '/securite/registre', label: 'Registre des visiteurs', icon: DoorOpen, check: { any: ['security.visitors'] } },
     { to: '/securite/signalements', label: 'Signalements', icon: ShieldAlert, check: { any: ['security.watchlist', 'security.watchlist_write'] } },
     { to: '/securite/incidents', label: 'Incidents', icon: AlertOctagon, check: { any: ['security.visitors', 'security.items'] } },

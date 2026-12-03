@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { BlockedPage, PendingPage } from '@/pages/StatusPages';
 import { NotFoundPage } from '@/pages/ForbiddenPage';
+import { SecurityAlertPage } from '@/features/security/SecurityAlertPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { NotificationPreferencesPage } from '@/features/notifications/NotificationPreferencesPage';
@@ -108,6 +109,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission />}>
             <Route path="calendrier" element={<CalendarPage />} />
           </Route>
+          <Route path="securite/alerte" element={<SecurityAlertPage />} />
           <Route element={<RequirePermission check={{ any: ['security.visitors'] }} />}>
             <Route path="securite/registre" element={<RegistryPage />} />
             <Route path="securite/attendus" element={<RegistryPage />} />
