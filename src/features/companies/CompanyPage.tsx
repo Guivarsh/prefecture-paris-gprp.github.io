@@ -23,6 +23,7 @@ import { FinancesTab } from './FinancesTab';
 import { TaxOverview } from './TaxOverview';
 import { CompanyControlsTab } from '@/features/mgmt/FinanceExtraPages';
 import { CompanyCollectTab } from '@/features/convoy/CompanyCollectTab';
+import { AvisModal, LatestAvis } from './AvisView';
 import { listOrders } from '@/features/convoy/api';
 
 const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'controles', 'collecte', 'acces'] as const;
@@ -179,10 +180,12 @@ function AssessmentsTab({ data, reload }: TabProps) {
   const [pay, setPay] = useState<{ assessment?: Assessment; penalty?: Penalty } | null>(null);
   const [penalty, setPenalty] = useState(false);
   const [cancel, setCancel] = useState<Penalty | null>(null);
+  const [avis, setAvis] = useState<Assessment | null>(null);
   const canPay = can({ all: ['finance.payments'] });
   const periodOf = (a: Assessment) => data.declarations.find((d) => d.id === a.declaration_id)?.period ?? '';
   return (
     <div className="space-y-6">
+      <LatestAvis assessments={data.assessments} />
       <Card title="Bulletins d’imposition">
         <DataTable rows={data.assessments} rowKey={(a) => a.id} empty="Aucun bulletin" columns={[
           { key: 'ref', header: 'Référence', value: (a) => a.ref, render: (a) => <span className="font-mono text-xs">{a.ref}{a.version > 1 && ` v${a.version}`}</span> },
@@ -191,7 +194,8 @@ function AssessmentsTab({ data, reload }: TabProps) {
           { key: 'issued', header: 'Émis le', value: (a) => a.issued_at, render: (a) => formatDateTime(a.issued_at) },
           { key: 'due', header: 'Échéance', value: (a) => a.due_at, render: (a) => formatDateTime(a.due_at) },
           { key: 'status', header: 'Statut', value: (a) => a.status, render: (a) => <Badge tone={ASSESS_STATUS[a.status].tone}>{ASSESS_STATUS[a.status].label}</Badge> },
-          { key: 'pdf', header: 'Document', render: (a) => <AssessmentPdfLink a={a} /> },
+          { key: 'pdf', header: 'Document', render: (a) => <span className="flex flex-wrap gap-1">
+            {a.snapshot && <Button size="sm" variant="ghost" onClick={() => setAvis(a)}>Voir l’avis</Button>}<AssessmentPdfLink a={a} /></span> },
           ...(canPay ? [{ key: 'act', header: '', render: (a: Assessment) => a.status === 'a_payer' && <Button size="sm" onClick={() => setPay({ assessment: a })}>Enregistrer un paiement</Button> }] : []),
         ]} />
       </Card>
@@ -211,6 +215,7 @@ function AssessmentsTab({ data, reload }: TabProps) {
             <li key={p.id} className="py-2">{formatDateTime(p.paid_at)} — <strong>{formatEuro(p.amount)}</strong> {p.method && `(${p.method})`}
               {p.recorded_by_name && <span className="text-muted"> · saisi par {p.recorded_by_name}</span>}</li>))}</ul>)}
       </Card>
+      {avis && <AvisModal a={avis} onClose={() => setAvis(null)} />}
       {pay && <PaymentModal companyId={data.company!.id} target={pay} onClose={() => setPay(null)} onDone={reload} />}
       {penalty && <PenaltyModal companyId={data.company!.id} declarations={data.declarations} onClose={() => setPenalty(false)} onDone={reload} />}
       {cancel && <ConfirmDialog open title="Annuler la pénalité" tone="danger" reason="required" confirmLabel="Annuler la pénalité"

@@ -201,8 +201,13 @@ select tests.ok((select count(*) from public.companies) = 0, 'un compte suspendu
 select tests.logout();
 
 -- 10. File Discord -------------------------------------------------------------
-select tests.ok((select count(*) from public.discord_outbox where event_type = 'bulletin_emis') = 1,
-  'événement Discord « bulletin émis » en file d''attente');
+select tests.ok((select count(*) from public.discord_outbox where event_type = 'bulletin_emis') = 0
+  and (select bool_and(image_status = 'pending') from public.tax_assessments), 'avis : image à produire avant l''annonce Discord');
+set role service_role;
+select public.assessment_image_result(id, company_id || '/avis/' || ref || '-a_payer.png', null) from public.tax_assessments;
+reset role;
+select tests.ok((select count(*) from public.discord_outbox where event_type = 'bulletin_emis' and payload -> 'attachment' ->> 'bucket' = 'company-files') = 1,
+  'événement Discord « bulletin émis » en file d''attente, avis en image joint');
 select tests.ok((select count(*) from public.discord_outbox where message ~ '[0-9]{4,} ?€') = 0,
   'aucun montant financier dans les messages Discord');
 select tests.ok((select recipient_discord_id is null from public.discord_outbox where event_type = 'bulletin_emis'),

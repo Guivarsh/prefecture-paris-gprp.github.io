@@ -5,7 +5,7 @@ export interface TaxParams {
   majoration: number; majorationOffice?: number; majorationImpaye?: number;
   delaiJours: number; delaiPaiementJours?: number;
   exoActive: boolean; exoIS: number; exoCot: number; exoPeriodes: number; exoDegressif: boolean;
-  debutSuivi?: string; rappelEcheance?: { actif: boolean; heure: number };
+  debutSuivi?: string; rappelEcheance?: { actif: boolean; heuresAvant?: number; heure?: number };
   [k: string]: unknown;
 }
 export interface RuleVersion { id: string; version: number; params: TaxParams; reason: string; source: string; created_at: string; created_by: string | null }
@@ -38,7 +38,8 @@ export function validateParams(p: TaxParams): string[] {
   if (!pct(p.exoIS) || !pct(p.exoCot)) e.push('Taux d’exonération : pourcentages entre 0 et 100.');
   if (!days(p.exoPeriodes) || p.exoPeriodes < 1) e.push('Durée d’exonération : au moins 1 semaine.');
   if (p.debutSuivi && !/^\d{4}-S\d{2}$/.test(p.debutSuivi)) e.push('Début du suivi : format AAAA-Snn.');
-  if (p.rappelEcheance && (!Number.isInteger(p.rappelEcheance.heure) || p.rappelEcheance.heure < 0 || p.rappelEcheance.heure > 23)) e.push('Heure du rappel : entre 0 et 23.');
+  const avant = p.rappelEcheance?.heuresAvant ?? 2;
+  if (p.rappelEcheance && (!Number.isInteger(avant) || avant < 1 || avant > 48)) e.push('Rappel : entre 1 et 48 heures avant l’échéance.');
   return e;
 }
 

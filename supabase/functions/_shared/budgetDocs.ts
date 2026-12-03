@@ -159,14 +159,14 @@ export const SAMPLE_DOCS: { demande: RequestDoc; decision: RequestDoc; etat_paye
   return { demande, decision, etat_paye };
 })();
 
-const C = { ink: '#14202b', muted: '#4b5a66', soft: '#d8dde1', paper: '#faf8f4', border: '#c9cfd4', blue: '#3f6aa8', green: '#2f7d55', red: '#b3261e', orange: '#c2410c' };
+export const C = { ink: '#14202b', muted: '#4b5a66', soft: '#d8dde1', paper: '#faf8f4', border: '#c9cfd4', blue: '#3f6aa8', green: '#2f7d55', red: '#b3261e', orange: '#c2410c' };
 const SANS = 'Inter';
 const MONO = 'JetBrains Mono';
 
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const nbsp = (s: string) => s.replace(/[  ]/g, ' ');
 export const euro = (n: number) => `${nbsp(new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n))} €`;
-const longDate = (iso: string | null) => (iso ? frDate(iso) : '—');
+export const longDate = (iso: string | null) => (iso ? frDate(iso) : '—');
 const monthLabel = (p: string) => {
   const m = /^(\d{4})-(\d{2})$/.exec(p);
   return m ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1]!, +m[2]! - 1, 15))) : p;
@@ -199,11 +199,11 @@ export function wrapText(text: string, size: number, width: number, ratio = 0.53
 }
 
 type El = string;
-const text = (x: number, y: number, s: string, o: { size?: number; weight?: number; fill?: string; mono?: boolean; anchor?: 'start' | 'end' | 'middle'; spacing?: number } = {}): El =>
+export const text = (x: number, y: number, s: string, o: { size?: number; weight?: number; fill?: string; mono?: boolean; anchor?: 'start' | 'end' | 'middle'; spacing?: number } = {}): El =>
   `<text x="${x}" y="${y}" font-family="${o.mono ? MONO : SANS}" font-size="${o.size ?? 16}" font-weight="${o.weight ?? 400}" fill="${o.fill ?? C.ink}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.spacing ? ` letter-spacing="${o.spacing}"` : ''}>${esc(s)}</text>`;
-const rule = (x1: number, y: number, x2: number, w = 1, color = C.soft): El => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-width="${w}"/>`;
+export const rule = (x1: number, y: number, x2: number, w = 1, color = C.soft): El => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-width="${w}"/>`;
 
-function emblem(cx: number, cy: number, r: number, label = 'GRAND PARIS'): El {
+export function emblem(cx: number, cy: number, r: number, label = 'GRAND PARIS'): El {
   const s = r / 50;
   return `<g>
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="${C.ink}" stroke-width="${2 * s}"/>
@@ -217,7 +217,7 @@ function emblem(cx: number, cy: number, r: number, label = 'GRAND PARIS'): El {
   </g>`;
 }
 
-function stamp(cx: number, cy: number, label: string, color: string, size = 44): El {
+export function stamp(cx: number, cy: number, label: string, color: string, size = 44): El {
   const w = label.length * size * 0.82 + 60;
   const h = size + 46;
   return `<g transform="translate(${cx} ${cy}) rotate(-7)" opacity="0.92">
@@ -227,7 +227,7 @@ function stamp(cx: number, cy: number, label: string, color: string, size = 44):
   </g>`;
 }
 
-function frame(width: number, height: number, body: El[]): string {
+export function frame(width: number, height: number, body: El[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect width="${width}" height="${height}" fill="${C.paper}"/>
   <rect x="24" y="24" width="${width - 48}" height="${height - 48}" fill="${C.paper}" stroke="${C.border}" stroke-width="1.5"/>
@@ -235,7 +235,7 @@ function frame(width: number, height: number, body: El[]): string {
 </svg>`;
 }
 
-function header(width: number, t: DocTemplate, title: string, ref: string, dateLine: string, M: number): { els: El[]; y: number } {
+export function header(width: number, t: Pick<DocTemplate, 'embleme' | 'entete'>, title: string, ref: string, dateLine: string, M: number): { els: El[]; y: number } {
   const els: El[] = [];
   els.push(emblem(M + 38, 100, 38, t.embleme));
   els.push(text(M + 96, 82, t.entete.slice(0, 70), { size: 13, weight: 600, fill: C.muted, spacing: 2 }));
@@ -246,7 +246,7 @@ function header(width: number, t: DocTemplate, title: string, ref: string, dateL
   return { els, y: 168 };
 }
 
-function field(x: number, y: number, label: string, value: string, width: number): { els: El[]; h: number } {
+export function field(x: number, y: number, label: string, value: string, width: number): { els: El[]; h: number } {
   const lines = wrapText(value || '—', 17, width);
   const els = [text(x, y, label.toUpperCase(), { size: 11.5, weight: 700, fill: C.muted, spacing: 1.8 })];
   lines.forEach((l, i) => els.push(text(x, y + 28 + i * 22, l, { size: 17 })));
