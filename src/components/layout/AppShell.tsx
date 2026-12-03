@@ -1,4 +1,5 @@
 import { AnnouncementPopup } from '@/features/info/AnnouncementPopup';
+import { GyroBanner } from '@/features/security/GyroBanner';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
@@ -177,6 +178,7 @@ export function AppShell() {
           <ProfileChip />
         </div>
       </header>
+      <GyroBanner />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><Outlet /></main>
       <AnnouncementPopup />
     </div>

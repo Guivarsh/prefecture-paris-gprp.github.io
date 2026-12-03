@@ -67,6 +67,7 @@ select tests.ok((select count(*) from public.watchlist_checks where visit_id = (
 select tests.ok((select status from public.appointments where id = (select appt from k)) = 'prevu', 'le signalement n''annule pas le rendez-vous');
 select tests.login((select chef from u));
 select tests.ok((select match_status = 'confirme' from public.visits_registry where id = (select v1 from k)), 'l''agent habilité voit l''alerte au registre');
+select tests.ok((select count(*) from public.security_active_alerts() where visit_id = (select v1 from k)) = 1, 'gyrophare : alerte rouge en cours visible de la Sécurité');
 select tests.logout();
 
 -- Visiteur spontané, correspondance ambiguë puis décision humaine
@@ -161,4 +162,5 @@ select tests.login((select other from u));
 select tests.ok((select count(*) from public.visits_registry) = 0 and (select count(*) from public.visitors) = 0 and (select count(*) from public.visit_items) = 0,
   'un agent hors Sécurité ne voit ni registre, ni fiches, ni objets');
 select tests.throws($$select public.security_lookup('Carter', null, null, null)$$, 'ni le contrôle d''entrée', '42501');
+select tests.ok((select count(*) from public.security_active_alerts()) = 0, 'gyrophare : rien pour un agent hors Sécurité');
 select tests.logout();
