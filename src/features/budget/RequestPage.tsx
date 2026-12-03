@@ -151,8 +151,12 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
   const toast = useToast();
   const [rows, setRows] = useState(r.lines.map((l) => ({ quantite: String(l.quantite), prix: String(l.prixUnitaire), motif: '' })));
   const envKind = r.nature === 'salaires' ? 'salaires' : 'moyens';
-  const env = account.envelopes.find((e) => e.kind === envKind && e.active !== false);
-  const [pay, setPay] = useState(account.kind === 'service');
+  const mainEnv = account.envelopes.find((e) => e.kind === envKind && e.active !== false);
+  const savings = account.envelopes.find((e) => e.kind === 'economies' && e.active !== false);
+  const [fromSavings, setFromSavings] = useState(false);
+  const env = fromSavings && savings ? savings : mainEnv;
+  // Demande de moyens : par défaut, le compte de la Préfecture n'est pas débité (seule l'enveloppe l'est).
+  const [pay, setPay] = useState(account.kind === 'service' && r.nature === 'salaires');
   const pref = useQuery(async () => (unwrap(await supabase.rpc('budget_overview')) as OverviewAccount[]).find((a) => a.kind === 'prefecture') ?? null, []);
   const settings = useQuery(async () => unwrap(await supabase.rpc('budget_settings')) as BudgetSettings, []);
   const dv = settings.data?.doubleValidation;
@@ -168,7 +172,7 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
   const submit = async (lines: typeof parsed) => {
     setBusy(true); setErr(null);
     try {
-      const st = unwrap(await supabase.rpc('budget_request_decide', { p_request: r.id, p_lines: lines, p_comment: comment || null, p_envelope: null, p_allow_overdraft: overdraft, p_pay: pay })) as string;
+      const st = unwrap(await supabase.rpc('budget_request_decide', { p_request: r.id, p_lines: lines, p_comment: comment || null, p_envelope: fromSavings && savings ? savings.id : null, p_allow_overdraft: overdraft, p_pay: pay })) as string;
       toast('success', st === 'a_valider' ? 'Décision enregistrée : en attente de seconde validation' : st === 'refusee' ? 'Demande refusée' : st === 'partielle' ? 'Demande accordée en partie' : 'Demande accordée'); await onDone();
     } catch (e) { setErr(errorMessage(e)); setBusy(false); }
   };
@@ -190,6 +194,11 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
       <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
         {env ? <p>Prélevé sur l’enveloppe <strong>{env.name}</strong> de {account.name} — disponible : <Amount value={available} /></p>
           : <p className="text-danger">Le service n’a pas d’enveloppe {envKind === 'salaires' ? 'Salaires' : 'Moyens'} active.</p>}
+        {savings && <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={fromSavings} onChange={(e) => setFromSavings(e.target.checked)} />
+          <span>Prélever depuis les économies
+            <span className="block text-xs text-muted">Économies de {account.name} : {formatEuro(savings.balance)}. Le montant accordé est pris sur l’enveloppe Économies au lieu de l’enveloppe {envKind === 'salaires' ? 'Salaires' : 'Moyens'}.</span></span>
+        </label>}
         {account.kind === 'service' && <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-1" checked={pay} onChange={(e) => setPay(e.target.checked)} />
           <span>Payer le montant accordé depuis le compte de la Préfecture (le service n’a pas de compte bancaire)
@@ -197,7 +206,7 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
         </label>}
         <label className="flex items-center gap-2"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un dépassement (enveloppe ou compte négatif)</label>
       </div>
-      {total > available && !overdraft && <Alert tone="warning">Le montant accordé dépasse l’enveloppe : allouez-la depuis Budget → Enveloppes ou autorisez un dépassement.</Alert>}
+      {total > available && !overdraft && <Alert tone="warning">{fromSavings ? 'Les économies du service ne couvrent pas ce montant : décochez « Prélever depuis les économies » ou autorisez un dépassement.' : 'Le montant accordé dépasse l’enveloppe : allouez-la depuis Budget → Enveloppes ou autorisez un dépassement.'}</Alert>}
       {dv?.actif && total > dv.seuil && <Alert tone="info">Montant supérieur à {formatEuro(dv.seuil)} : une seconde personne devra valider cette décision avant tout prélèvement.</Alert>}
       {pay && prefBalance != null && total > prefBalance && !overdraft && <Alert tone="warning">Le compte de la Préfecture ne couvre pas ce montant.</Alert>}
       <TextArea label="Observations (obligatoire pour un refus ou un accord partiel sans motif par article)" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
