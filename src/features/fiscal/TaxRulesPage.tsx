@@ -70,7 +70,7 @@ export function TaxRulesPage() {
                 {kv('Majoration de retard', `${p.majoration} %`)}
                 {kv('Majoration de taxation d’office', p.majorationOffice != null ? `${p.majorationOffice} %` : '—')}
                 {kv('Majoration de paiement tardif', p.majorationImpaye != null ? `${p.majorationImpaye} %` : '—')}
-                {kv('Délai de paiement', p.delaiPaiementJours != null ? `${p.delaiPaiementJours} jours` : '—')}
+                {kv('Paiement des avis', 'Au plus tard le dimanche 23h59 de la semaine d’émission')}
                 {kv('Rappel avant échéance', p.rappelEcheance?.actif !== false ? `${p.rappelEcheance?.heuresAvant ?? 2} h avant l’échéance` : 'désactivé')}
                 {kv('Début du suivi', p.debutSuivi ?? '—')}
               </dl>
@@ -258,9 +258,9 @@ function RulesEditor({ current }: { current: RuleVersion }) {
               <NumberInput label="Majoration de retard" suffix="%" step={0.5} value={p.majoration} onChange={(v) => up({ majoration: v })} hint="Appliquée automatiquement après l’échéance" />
               <NumberInput label="Taxation d’office" suffix="%" step={0.5} value={p.majorationOffice} onChange={(v) => up({ majorationOffice: v })} />
               <NumberInput label="Paiement tardif" suffix="%" step={0.5} value={p.majorationImpaye} onChange={(v) => up({ majorationImpaye: v })} />
-              <NumberInput label="Délai de paiement" suffix="jours" value={p.delaiPaiementJours} onChange={(v) => up({ delaiPaiementJours: v })} />
               <TextField label="Début du suivi" value={p.debutSuivi ?? ''} onChange={(e) => up({ debutSuivi: e.target.value.trim() })} hint="Format AAAA-Snn" />
             </div>
+            <p className="mt-3 text-sm text-muted">Paiement des avis d’imposition : au plus tard le <strong>dimanche 23h59</strong> (heure de Paris) de la semaine où l’avis est émis.</p>
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 px-4 py-3 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={rappel.actif} onChange={(e) => up({ rappelEcheance: { ...rappel, actif: e.target.checked } })} /> Rappel Discord avant l’échéance</label>
               {rappel.actif && (

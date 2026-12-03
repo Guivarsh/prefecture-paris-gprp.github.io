@@ -31,7 +31,7 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Période à déclarer" value={<span className="text-xl">{formatPeriod(o.period)}</span>} icon={<CalendarClock />}
             hint={o.waived ? 'Semaine dispensée' : o.declared ? 'Déclaration déposée' : `Avant le ${formatDateTime(o.deadline)}`} />
-          <StatCard label="Montant restant dû" value={formatEuro(o.amountDue)} icon={<Landmark />} hint={`Paiement sous ${o.rules.delaiPaiementJours} jours après émission`} />
+          <StatCard label="Montant restant dû" value={formatEuro(o.amountDue)} icon={<Landmark />} hint="À régler au plus tard le dimanche 23h59 de la semaine d’émission" />
           <StatCard label="Salariés actifs" value={o.activeEmployees} icon={<Users />} />
           <StatCard label="Masse salariale habituelle" value={formatEuro(o.weeklyPayroll)} icon={<Percent />} hint="par semaine" />
         </div>
