@@ -3,42 +3,43 @@ import { Link } from 'react-router-dom';
 import { Siren } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/auth/AuthProvider';
-
-export interface ActiveAlert { visit_id: string; visitor_id: string; ref: string; name: string; arrived_at: string }
+import { kindOf, type SecurityAlert } from './alerts';
 
 const time = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(':', 'h');
 
-/** Mode « gyrophare » : tant qu'une personne signalée (alerte rouge confirmée) est dans les
- *  locaux, un bandeau rouge et bleu clignote en haut de tout le site et les bords de l'écran
- *  s'illuminent. Réservé aux agents de la Sécurité. */
+/** Mode « gyrophare » : tant qu'une alerte déclenchée depuis Sécurité → Alerte n'est pas levée,
+ *  un bandeau rouge et bleu clignote en haut du site et les bords de l'écran s'illuminent,
+ *  pour la Sécurité ou toute la Préfecture selon la portée choisie. */
 export function GyroBanner() {
-  const { can } = useAuth();
-  const allowed = can({ any: ['security.visitors', 'security.watchlist'] });
-  const [alerts, setAlerts] = useState<ActiveAlert[]>([]);
+  const { profile } = useAuth();
+  const allowed = profile?.status === 'approved';
+  const [alerts, setAlerts] = useState<SecurityAlert[]>([]);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('security_active_alerts');
-    if (!error) setAlerts((data ?? []) as ActiveAlert[]);
+    if (!error) setAlerts((data ?? []) as SecurityAlert[]);
   }, []);
   useEffect(() => {
     if (!allowed) { setAlerts([]); return; }
     void load();
-    const t = setInterval(() => void load(), 20_000);
-    const onFocus = () => void load();
-    window.addEventListener('focus', onFocus);
-    return () => { clearInterval(t); window.removeEventListener('focus', onFocus); };
+    const t = setInterval(() => void load(), 15_000);
+    const refresh = () => void load();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('security-alert-changed', refresh);
+    return () => { clearInterval(t); window.removeEventListener('focus', refresh); window.removeEventListener('security-alert-changed', refresh); };
   }, [allowed, load]);
 
   return <GyroView alerts={alerts} />;
 }
 
-export function GyroView({ alerts }: { alerts: ActiveAlert[] }) {
-  const key = alerts.map((a) => a.visit_id).sort().join(',');
+export function GyroView({ alerts }: { alerts: SecurityAlert[] }) {
+  const key = alerts.map((a) => a.id).sort().join(',');
   const [reduced, setReduced] = useState<string | null>(() => { try { return sessionStorage.getItem('gyro-reduced'); } catch { return null; } });
   if (!alerts.length) return null;
   const small = reduced === key;
   const setSmall = (v: boolean) => { setReduced(v ? key : null); try { if (v) sessionStorage.setItem('gyro-reduced', key); else sessionStorage.removeItem('gyro-reduced'); } catch { /* stockage indisponible */ } };
   const first = alerts[0]!;
+  const k = kindOf(first.kind);
 
   return (
     <>
@@ -46,8 +47,8 @@ export function GyroView({ alerts }: { alerts: ActiveAlert[] }) {
       {!small && <div className="gyro-edge" aria-hidden />}
       {small ? (
         <button type="button" onClick={() => setSmall(false)} className="gyro-pill fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-white shadow-pop"
-          aria-label="Afficher l’alerte rouge en cours">
-          <Siren className="h-4 w-4" /> Alerte rouge{alerts.length > 1 ? ` (${alerts.length})` : ''}
+          aria-label="Afficher l’alerte en cours">
+          <Siren className="h-4 w-4" /> Alerte{alerts.length > 1 ? ` (${alerts.length})` : ` · ${k.label}`}
         </button>
       ) : (
         <div role="alert" aria-live="assertive" className="gyro-bar sticky top-16 z-[9] overflow-hidden text-white">
@@ -55,16 +56,12 @@ export function GyroView({ alerts }: { alerts: ActiveAlert[] }) {
           <div className="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
             <span className="gyro-light" aria-hidden><Siren className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1">
-              <p className="text-base font-extrabold uppercase tracking-[.2em]">Alerte rouge</p>
-              <p className="text-sm font-semibold">Personne signalée présente dans les locaux</p>
-              <p className="text-sm opacity-95">
-                {alerts.length === 1 ? <>{first.name} · {first.ref} · arrivé(e) à {time(first.arrived_at)}</>
-                  : <>{alerts.length} personnes : {alerts.map((a) => a.name).join(', ')}</>}
-              </p>
+              <p className="text-base font-extrabold uppercase tracking-[.2em]">Alerte · {k.label}{alerts.length > 1 ? ` (+${alerts.length - 1})` : ''}</p>
+              <p className="text-sm font-semibold">{first.location ?? 'Lieu non précisé'} · depuis {time(first.raised_at)}</p>
+              {first.measures[0] && <p className="text-sm opacity-95">Consigne : {first.measures[0]}{first.measures.length > 1 ? ` (+${first.measures.length - 1})` : ''}</p>}
             </div>
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
-              <Link to={alerts.length === 1 ? `/securite/visiteurs/${first.visitor_id}` : '/securite/registre'}
-                className="flex-1 rounded-lg bg-white px-3 py-1.5 text-center text-sm font-bold text-red-700 hover:bg-white/90 sm:flex-none">{alerts.length === 1 ? 'Voir la fiche' : 'Voir le registre'}</Link>
+              <Link to="/securite/alerte" className="flex-1 rounded-lg bg-white px-3 py-1.5 text-center text-sm font-bold text-red-700 hover:bg-white/90 sm:flex-none">Voir les consignes</Link>
               <button type="button" onClick={() => setSmall(true)} className="rounded-lg border border-white/60 px-3 py-1.5 text-sm font-semibold hover:bg-white/10">Réduire</button>
             </div>
           </div>
