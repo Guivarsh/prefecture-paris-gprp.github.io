@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDownLeft, ArrowUpRight, FileImage, Inbox, Landmark, PiggyBank, Plus, Settings2, Users, Webhook } from 'lucide-react';
+import { ArrowDownLeft, BookOpen, ArrowUpRight, FileImage, Inbox, Landmark, PiggyBank, Plus, Settings2, Users, Webhook } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -70,6 +70,7 @@ export function AccountPage() {
             subtitle={finance ? <Link className="underline" to="/budget">← Budget des services publics</Link> : 'Compte du service, enveloppes et demandes de moyens.'}
             actions={<div className="flex flex-wrap gap-2">
               {canRequest && s.kind === 'service' && <Button onClick={() => setNewRequest(true)}><Plus /> Nouvelle demande de moyens</Button>}
+              {s.kind === 'service' && <Link to="/budget/manuel" className="inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink hover:bg-surface-2"><BookOpen className="h-4 w-4" /> Manuel</Link>}
               {manage && <Button variant="secondary" onClick={() => setSettings(true)}><Settings2 /> Réglages</Button>}
             </div>} />
           {!s.active && <div className="mb-4"><Alert tone="warning">Ce compte est désactivé.</Alert></div>}

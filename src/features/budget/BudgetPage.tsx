@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CalendarClock, FileSignature, Inbox, KeyRound, Landmark, Plus, RefreshCw, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, BookOpen, CalendarClock, FileSignature, Inbox, KeyRound, Landmark, Plus, RefreshCw, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -38,7 +38,8 @@ export function BudgetPage() {
   const pending = (q.data?.requests ?? []).filter((r) => OPEN_STATUSES.includes(r.status));
   return (
     <>
-      <PageHeader eyebrow="Finances publiques" title="Budget des services publics" subtitle="Comptes de la Préfecture et des services, enveloppes, demandes de moyens, prévisions et contrats." />
+      <PageHeader eyebrow="Finances publiques" title="Budget des services publics" subtitle="Comptes de la Préfecture et des services, enveloppes, demandes de moyens, prévisions et contrats."
+        actions={<Link to="/budget/manuel" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2"><BookOpen className="h-4 w-4" /> Manuel des services</Link>} />
       <div role="tablist" aria-label="Rubriques" className="mb-4 flex flex-wrap gap-1 border-b border-border">
         {TABS.map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setParams({ onglet: t })}
