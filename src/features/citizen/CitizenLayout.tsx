@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { CalendarCheck, Home, LogIn, Megaphone, ScrollText, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
+import { GlobalSearch } from '@/components/search/GlobalSearch';
 
 const LINKS = [
   { to: '/citoyens', label: 'Accueil', icon: Home, end: true },
@@ -25,8 +26,10 @@ export function CitizenLayout() {
               <span className="block truncate text-xs text-muted">Espace citoyen</span>
             </span>
           </Link>
+          <span className="ml-auto"><GlobalSearch compact placeholder="Rechercher un arrêté, une information…"
+            pages={LINKS.map((l) => ({ to: l.to, label: l.label, group: 'Espace citoyen', icon: l.icon }))} /></span>
           <Link to={session && (staff || profile?.access_kind !== 'citoyen') ? '/' : '/connexion'}
-            className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-2">
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-2">
             {staff ? <ShieldCheck className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}<span className="hidden sm:inline">Espace agents</span><span className="sm:hidden">Agents</span>
           </Link>
         </div>
