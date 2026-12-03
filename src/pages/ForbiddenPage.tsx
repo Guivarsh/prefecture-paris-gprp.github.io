@@ -9,11 +9,4 @@ export function ForbiddenPage() {
     </div>
   );
 }
-export function NotFoundPage() {
-  return (
-    <div className="space-y-3">
-      <Alert tone="warning" title="Page introuvable">Cette adresse ne correspond à aucune page.</Alert>
-      <Link to="/" className="text-sm text-primary underline">Retour au tableau de bord</Link>
-    </div>
-  );
-}
+export { NotFoundPage } from './NotFoundPage';
