@@ -43,6 +43,7 @@ describe('Web Push', () => {
     expect(init.headers.Urgency).toBe('high');
     expect(init.headers.Authorization).toMatch(/^vapid t=.+, k=/);
     expect(await sendPush(s.target, { title: 'Test' }, keys, 'https://x.io', f)).toMatchObject({ ok: false, gone: true });
+    expect((f.mock.calls[1]![1] as RequestInit & { headers: Record<string, string> }).headers.Urgency).toBe('high'); // même non urgente
     expect(await sendPush(s.target, { title: 'Test' }, keys, 'https://x.io', f)).toMatchObject({ ok: false, retry: true });
     expect(await sendPush({ ...s.target, endpoint: 'http://insecure' }, { title: 'x' }, keys, 'https://x.io', f)).toMatchObject({ ok: false, gone: true });
   });

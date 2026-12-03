@@ -82,7 +82,9 @@ export async function sendPush(target: PushTarget, message: PushMessage, keys: V
       headers: {
         Authorization: await vapidAuthorization(target.endpoint, keys, subject),
         'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
-        TTL: '86400', Urgency: message.urgent ? 'high' : 'normal',
+        // Toujours « high » : en priorité normale, Android (mode Doze) retient la notification
+        // jusqu'au réveil du téléphone ou à l'ouverture de l'application.
+        TTL: '86400', Urgency: 'high',
       },
       body: buf(body) as BodyInit,
     });
