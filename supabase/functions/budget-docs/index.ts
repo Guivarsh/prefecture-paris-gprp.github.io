@@ -9,7 +9,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import { safeEqual } from '../_shared/discord.ts';
 import { docPath, docSvg, FONT_FILES, type BudgetDocKind, type DocTemplate } from '../_shared/budgetDocs.ts';
-import { avisPath, avisSvg, type AvisDoc } from '../_shared/avisDoc.ts';
+import { avisPath, avisSvg, rappelSvg, type AvisDoc, type RappelDoc } from '../_shared/avisDoc.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
@@ -66,6 +66,28 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       for (const a of avis.data as { id: string }[]) await db.rpc('assessment_image_result', { p_id: a.id, p_path: null, p_error: (e as Error).message });
+    }
+  }
+  // Rappels de déclaration (veille de l'échéance), joints au message Discord.
+  const notices = await db.rpc('company_notices_pending', { p_limit: 10 });
+  if ((notices.data ?? []).length) {
+    try {
+      const fonts = await prepare(siteUrl);
+      for (const n of notices.data as { id: string; company_id: string; ref: string; data: RappelDoc }[]) {
+        try {
+          const png = new Resvg(rappelSvg(n.data), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
+          const path = `${n.company_id}/rappels/${n.ref}-${n.id.slice(0, 8)}.png`;
+          const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
+          if (up.error) throw up.error;
+          await db.rpc('company_notice_result', { p_id: n.id, p_path: path, p_error: null });
+          generated++;
+        } catch (e) {
+          await db.rpc('company_notice_result', { p_id: n.id, p_path: null, p_error: String((e as Error).message ?? e) });
+          failed++;
+        }
+      }
+    } catch (e) {
+      for (const n of notices.data as { id: string }[]) await db.rpc('company_notice_result', { p_id: n.id, p_path: null, p_error: (e as Error).message });
     }
   }
   if ((docs ?? []).length) {

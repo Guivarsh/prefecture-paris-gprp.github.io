@@ -34,3 +34,17 @@ describe('avis d’imposition', () => {
     if (process.env.AVIS_OUT) writeFileSync(process.env.AVIS_OUT, png);
   });
 });
+
+describe('rappel de déclaration', () => {
+  it('contenu et rendu', async () => {
+    const { rappelSvg, SAMPLE_RAPPEL } = await import('./avisDoc');
+    const s = rappelSvg(SAMPLE_RAPPEL);
+    expect(s).toContain('RAPPEL DE DÉCLARATION'); expect(s).toContain('À DÉCLARER'); expect(s).toContain('02/12/2026 à 23h59');
+    expect(s).toContain('Semaine 48'); expect(s).toContain('10 %'); expect(s).toContain('Taxi G7');
+    expect(rappelSvg({ ...SAMPLE_RAPPEL, majorationPct: 0, lastPeriod: null, company: 'A <b>' })).toContain('A &lt;b&gt;');
+    await initWasm(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm')).catch(() => undefined);
+    const fontBuffers = FONT_FILES.map((f) => new Uint8Array(readFileSync(`public/fonts/${f}`)));
+    const png = new Resvg(s, { font: { fontBuffers, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
+    if (process.env.RAPPEL_OUT) writeFileSync(process.env.RAPPEL_OUT, png);
+  });
+});

@@ -121,3 +121,67 @@ export const SAMPLE_AVIS: AvisDoc = {
     },
   },
 };
+
+// ---------------------------------------------------------------------------
+// Rappel de déclaration (veille de l'échéance), même présentation que l'avis.
+// ---------------------------------------------------------------------------
+export interface RappelDoc {
+  ref: string; company: string; period: string; deadline: string; issuedAt: string; majorationPct: number;
+  lastPeriod: string | null; delaiJours: number | null;
+}
+
+const dateTime = (iso: string) => {
+  const p = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso));
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? '';
+  return `${g('day')}/${g('month')}/${g('year')} à ${g('hour')}h${g('minute')}`;
+};
+
+export function rappelSvg(r: RappelDoc): string {
+  const W = 1000, M = 64, inner = W - 2 * M;
+  const end = new Date(new Date(r.deadline).getTime() - 60_000).toISOString();
+  const { els, y: y0 } = header(W, { embleme: 'GRAND PARIS', entete: 'PRÉFECTURE DE POLICE · IMPÔTS ET COTISATIONS' }, 'RAPPEL DE DÉCLARATION', r.ref,
+    `Émis le ${longDate(r.issuedAt)}`, M);
+  let y = y0 + 44;
+  const half = inner / 2;
+  const f1 = field(M, y, 'Entreprise', r.company, half - 20), f2 = field(M + half, y, 'Période à déclarer', weekLabel(r.period), half - 20);
+  els.push(...f1.els, ...f2.els); y += Math.max(f1.h, f2.h) + 14;
+  const f3 = field(M, y, 'Échéance', `${dateTime(end)} (heure de Paris)`, half - 20), f4 = field(M + half, y, 'Statut', 'Aucune déclaration reçue', half - 20);
+  els.push(...f3.els, ...f4.els); y += Math.max(f3.h, f4.h) + 10;
+
+  els.push(rule(M, y, W - M));
+  const row = (label: string, value: string, color: string = C.ink, bold = false) => {
+    y += 36;
+    els.push(text(M, y, label, { size: 17, weight: bold ? 700 : 400, fill: bold ? C.ink : C.muted }));
+    els.push(text(W - M, y, value, { size: 17, weight: bold ? 700 : 400, anchor: 'end', fill: color }));
+    y += 16; els.push(rule(M, y, W - M));
+  };
+  row('Dernière déclaration déposée', r.lastPeriod ? weekLabel(r.lastPeriod) : 'Aucune');
+  if (r.delaiJours != null) row('Délai de dépôt', `${r.delaiJours} jour${r.delaiJours > 1 ? 's' : ''} après la fin de la semaine`);
+  row('Majoration en cas de retard', r.majorationPct ? pct(r.majorationPct) : 'Aucune', r.majorationPct ? C.red : C.ink);
+  row('Semaine sans activité', 'À déclarer aussi (« Aucune activité sur la période »)');
+
+  y += 34;
+  const boxH = 100;
+  els.push(`<rect x="${M}" y="${y}" width="${inner}" height="${boxH}" fill="none" stroke="${C.ink}" stroke-width="2.5"/>`);
+  els.push(text(M + 26, y + boxH / 2 - 6, 'À déposer avant le', { size: 20, weight: 700 }));
+  els.push(text(M + 26, y + boxH / 2 + 22, 'heure de Paris', { size: 14, fill: C.muted }));
+  els.push(stamp(M + inner * 0.43, y + boxH / 2, 'À DÉCLARER', C.orange, 24));
+  els.push(text(W - M - 26, y + boxH / 2 + 12, dateTime(end).replace(' à ', ' · '), { size: 26, weight: 700, mono: true, anchor: 'end' }));
+  y += boxH + 34;
+
+  els.push(rule(M, y, W - M, 2));
+  const foot = `Déposez votre déclaration dans votre espace entreprise, onglet « Déclarations », avant le ${dateTime(end)}. `
+    + (r.majorationPct ? `Passé ce délai, une majoration de retard de ${pct(r.majorationPct)} s’applique au montant dû.` : 'Passé ce délai, la déclaration est signalée comme manquante.')
+    + ' Si la déclaration a été déposée entre-temps, ne tenez pas compte de ce rappel.';
+  for (const l of wrapText(foot, 14.5, inner)) { y += 24; els.push(text(M, y, l, { size: 14.5, fill: C.muted })); }
+  y += 34;
+  els.push(text(M, y, 'Référence du rappel', { size: 14.5, weight: 700 }));
+  y += 26; els.push(text(M, y, r.ref, { size: 18, weight: 700, mono: true }));
+  els.push(emblem(W - M - 34, y - 18, 30));
+  return frame(W, y + 66, els);
+}
+
+export const SAMPLE_RAPPEL: RappelDoc = {
+  ref: 'RD-2026S48-EXEMPLE', company: 'Taxi G7', period: '2026-S48', deadline: '2026-12-02T23:00:00Z', issuedAt: '2026-12-01T17:00:00Z',
+  majorationPct: 10, lastPeriod: '2026-S47', delaiJours: 2,
+};

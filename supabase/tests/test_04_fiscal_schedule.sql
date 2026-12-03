@@ -7,7 +7,7 @@ insert into public.tax_rule_versions(version, params, reason, source) values (1,
 create temp table u as select tests.create_user('Admin', '100000000000000001') as admin, tests.create_user('Patron', '500000000000000001') as pa;
 grant select on u to authenticated;
 select tests.approve((select admin from u), array['companies.manage', 'companies.sanctions']);
-create temp table c(id uuid, closed uuid); grant all on c to authenticated;
+create temp table c(id uuid, closed uuid); grant all on c to authenticated, service_role;
 select tests.login((select admin from u));
 insert into c(id) select public.company_create('Garage', null, '500000000000000001', 'Patron', 'aucune', '2026-S40', 't');
 update c set closed = public.company_create('Fermée', null, '500000000000000002', 'Autre', 'aucune', '2026-S40', 't');
@@ -34,7 +34,17 @@ select tests.ok((public.fiscal_tick('2026-11-24 23:05:00+00') ->> 'missing')::in
 reset role;
 select tests.ok((select count(*) from public.notifications n join public.profiles p on p.id = n.user_id where p.discord_id = '500000000000000001') = 3,
   'le dirigeant actuel reçoit aussi les 3 notifications dans l''application');
-select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c)) = 3, 'trois événements distincts en file');
+select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c)) = 2
+  and (select count(*) from public.company_notices where company_id = (select id from c) and kind = 'rappel' and status = 'pending') = 1,
+  'ouverture et manquante en file, rappel en image à produire');
+select tests.ok((select data ->> 'period' = '2026-S47' and (data ->> 'majorationPct')::numeric >= 0 and ref like 'RD-2026S47-%' from public.company_notices where company_id = (select id from c)),
+  'rappel : période, majoration et référence');
+set role service_role;
+select tests.ok((select count(*) from public.company_notices_pending(5)) = 1, 'rappel remis à l''Edge Function');
+select public.company_notice_result(id, 'x/rappels/r.png', null) from public.company_notices where company_id = (select id from c);
+reset role;
+select tests.ok((select count(*) from public.discord_outbox where company_id = (select id from c) and event_type = 'rappel_echeance'
+  and payload -> 'attachment' ->> 'path' = 'x/rappels/r.png') = 1, 'Discord : rappel avec l''image jointe');
 select tests.login((select admin from u));
 select tests.throws($$select public.fiscal_tick()$$, 'la tâche planifiée n''est pas appelable par un utilisateur', '42501');
 select tests.logout();
