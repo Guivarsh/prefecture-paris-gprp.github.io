@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileImage, Plus, Trash2 } from 'lucide-react';
+import { FileImage, PiggyBank, Plus, Settings2, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
 import { Modal } from '@/components/ui/Modal';
@@ -195,11 +195,15 @@ export function DocumentsList({ docs }: { docs: BudgetDocument[] }) {
 }
 
 /** Enveloppes d'un compte : solde, consommé, demandes en attente. */
-export function EnvelopeCards({ envelopes, onAdjust }: { envelopes: Envelope[]; onAdjust?: (e: Envelope, mode: 'add' | 'remove') => void }) {
+export type SavingsAction = 'add' | 'use' | 'cap';
+
+export function EnvelopeCards({ envelopes, onAdjust, onSavings }: {
+  envelopes: Envelope[]; onAdjust?: (e: Envelope, mode: 'add' | 'remove') => void; onSavings?: (e: Envelope, action: SavingsAction) => void;
+}) {
   if (envelopes.length === 0) return <p className="text-sm text-muted">Aucune enveloppe.</p>;
-  const tone = (k: string) => (k === 'salaires' ? 'border-l-sky-500' : k === 'moyens' ? 'border-l-emerald-500' : 'border-l-violet-500');
+  const tone = (k: string) => (k === 'salaires' ? 'border-l-sky-500' : k === 'moyens' ? 'border-l-emerald-500' : k === 'economies' ? 'border-l-amber-500' : 'border-l-violet-500');
   return (
-    <div className="grid gap-3 sm:grid-cols-2">{envelopes.map((e) => (
+    <div className="grid gap-3 sm:grid-cols-2">{envelopes.map((e) => e.kind === 'economies' ? <SavingsCard key={e.id} e={e} onSavings={onSavings} /> : (
       <div key={e.id} className={`rounded-lg border border-border border-l-4 ${tone(e.kind)} p-3 ${e.active === false ? 'opacity-60' : ''}`}>
         <p className="text-xs uppercase tracking-wide text-muted">Enveloppe {e.name}{e.active === false ? ' (désactivée)' : ''}</p>
         <p className="text-xl font-bold"><Amount value={e.balance} /></p>
@@ -212,6 +216,120 @@ export function EnvelopeCards({ envelopes, onAdjust }: { envelopes: Envelope[]; 
           <Button size="sm" variant="secondary" disabled={e.balance <= 0} onClick={() => onAdjust(e, 'remove')}>Réduire</Button></div>}
       </div>))}
     </div>
+  );
+}
+
+/** Case « Économies » : la cagnotte du service, avec la jauge du plafond mensuel. */
+function SavingsCard({ e, onSavings }: { e: Envelope; onSavings?: (e: Envelope, action: SavingsAction) => void }) {
+  const saved = e.savedThisMonth ?? 0;
+  const cap = e.monthlyCap ?? null;
+  const left = cap == null ? null : Math.max(cap - saved, 0);
+  const pct = cap ? Math.min(100, Math.round((saved / cap) * 100)) : 0;
+  const month = new Date().toLocaleDateString('fr-FR', { month: 'long' });
+  return (
+    <div className="rounded-lg border border-amber-300 border-l-4 border-l-amber-500 bg-amber-50/60 p-3 dark:border-amber-700 dark:bg-amber-950/20 sm:col-span-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted"><PiggyBank className="h-4 w-4" /> Économies du service</p>
+          <p className="text-2xl font-bold"><Amount value={e.balance} /></p>
+          <p className="text-xs text-muted">Argent mis de côté, disponible quand le service en a besoin.</p>
+        </div>
+        {onSavings && <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => onSavings(e, 'add')} disabled={left === 0}><Plus /> Ajouter aux économies</Button>
+          <Button size="sm" variant="secondary" disabled={e.balance <= 0} onClick={() => onSavings(e, 'use')}>Utiliser</Button>
+          <Button size="sm" variant="ghost" onClick={() => onSavings(e, 'cap')}><Settings2 /> Plafond</Button>
+        </div>}
+      </div>
+      <div className="mt-3">
+        {cap == null ? (
+          <p className="text-xs text-muted">En {month} : <strong><Amount value={saved} /></strong> mis de côté · aucun plafond mensuel.</p>
+        ) : (<>
+          <div className="flex justify-between text-xs">
+            <span>En {month} : <strong><Amount value={saved} /></strong> sur <Amount value={cap} /> autorisés</span>
+            <span className={left === 0 ? 'font-semibold text-warning' : 'text-muted'}>{left === 0 ? 'Plafond atteint' : <>Reste <Amount value={left ?? 0} /></>}</span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Plafond mensuel d’économies">
+            <div className={`h-full rounded-full ${left === 0 ? 'bg-warning' : 'bg-amber-500'}`} style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-1 text-xs text-muted">Le compteur repart à zéro le 1er de chaque mois.</p>
+        </>)}
+      </div>
+    </div>
+  );
+}
+
+/** Ajouter aux économies, les utiliser, ou régler le plafond mensuel. */
+export function SavingsModal({ envelope, envelopes, accountId, accountName, action, onClose, onDone }: {
+  envelope: Envelope; envelopes: Envelope[]; accountId: string; accountName: string; action: SavingsAction; onClose: () => void; onDone: () => Promise<void>;
+}) {
+  const toast = useToast();
+  const others = envelopes.filter((x) => x.kind !== 'economies' && x.active !== false);
+  const [amount, setAmount] = useState(action === 'cap' && envelope.monthlyCap != null ? String(envelope.monthlyCap) : '');
+  const [source, setSource] = useState(action === 'use' ? (others.find((x) => x.kind === 'moyens')?.id ?? others[0]?.id ?? '') : '');
+  const [label, setLabel] = useState('');
+  const [noLimit, setNoLimit] = useState(envelope.monthlyCap == null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const n = toInt(amount);
+  const saved = envelope.savedThisMonth ?? 0;
+  const left = envelope.monthlyCap == null ? null : Math.max(envelope.monthlyCap - saved, 0);
+  const src = others.find((x) => x.id === source);
+  let problem: string | null = null;
+  if (action === 'add' && Number.isInteger(n)) {
+    if (left != null && n > left) problem = `Plafond du mois : il reste ${formatEuro(left)} à économiser.`;
+    else if (src && n > src.balance) problem = `L’enveloppe ${src.name} n’a que ${formatEuro(src.balance)}.`;
+  }
+  if (action === 'use' && Number.isInteger(n) && n > envelope.balance) problem = `Les économies ne contiennent que ${formatEuro(envelope.balance)}.`;
+  const valid = action === 'cap' ? (noLimit || (Number.isInteger(n) && n >= 0)) : Number.isInteger(n) && n > 0 && !problem && (action === 'add' || !!source);
+  const title = action === 'add' ? 'Ajouter aux économies' : action === 'use' ? 'Utiliser les économies' : 'Plafond mensuel d’économies';
+  return (
+    <Modal open title={`${title} — ${accountName}`} onClose={() => !busy && onClose()} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!valid} onClick={async () => {
+        setBusy(true); setErr(null);
+        try {
+          if (action === 'add') {
+            unwrap(await supabase.rpc('budget_savings_add', { p_account: accountId, p_amount: n, p_source: source || null, p_label: label.trim() || null }));
+            toast('success', `${formatEuro(n)} ajoutés aux économies de ${accountName}`);
+          } else if (action === 'use') {
+            unwrap(await supabase.rpc('budget_savings_use', { p_account: accountId, p_amount: n, p_target: source, p_label: label.trim() || null }));
+            toast('success', `${formatEuro(n)} d’économies versés sur l’enveloppe ${src?.name ?? ''}`);
+          } else {
+            unwrap(await supabase.rpc('budget_savings_cap_set', { p_account: accountId, p_cap: noLimit ? null : n }));
+            toast('success', noLimit ? 'Économies sans plafond mensuel' : `Plafond : ${formatEuro(n)} par mois`);
+          }
+          onClose(); await onDone();
+        } catch (e) { setErr(errorMessage(e)); setBusy(false); }
+      }}>Valider</Button></>}>
+      {action === 'add' && <>
+        <div className="rounded-lg bg-surface-2 p-3 text-sm">
+          Économies actuelles : <strong>{formatEuro(envelope.balance)}</strong><br />
+          {left == null ? 'Aucun plafond mensuel.' : <>Ce mois-ci : {formatEuro(saved)} mis de côté, <strong>il reste {formatEuro(left)}</strong> sur {formatEuro(envelope.monthlyCap ?? 0)} autorisés.</>}
+        </div>
+        <TextField label="Montant à mettre de côté (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} error={problem} />
+        <SelectField label="D’où vient l’argent ?" value={source} onChange={(e) => setSource(e.target.value)}
+          hint={source ? 'Le montant est retiré de cette enveloppe (budget non dépensé) puis mis de côté.' : 'Budget supplémentaire accordé par les finances, versé directement dans les économies.'}>
+          <option value="">Nouveau budget (donné par les finances)</option>
+          {others.map((x) => <option key={x.id} value={x.id}>Budget non dépensé — enveloppe {x.name} ({formatEuro(x.balance)} disponibles)</option>)}
+        </SelectField>
+        <TextField label="Libellé (facultatif)" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={200} placeholder="Reste du mois de novembre…" />
+      </>}
+      {action === 'use' && <>
+        <div className="rounded-lg bg-surface-2 p-3 text-sm">Économies disponibles : <strong>{formatEuro(envelope.balance)}</strong></div>
+        <TextField label="Montant à utiliser (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} error={problem} />
+        <SelectField label="Verser sur l’enveloppe" value={source} onChange={(e) => setSource(e.target.value)} hint="Le service pourra dépenser ce montant via ses demandes de moyens.">
+          {others.map((x) => <option key={x.id} value={x.id}>{x.name} (actuellement {formatEuro(x.balance)})</option>)}
+        </SelectField>
+        <TextField label="Libellé (facultatif)" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={200} placeholder="Achat de véhicules…" />
+      </>}
+      {action === 'cap' && <>
+        <p className="text-sm">Combien le service peut-il mettre de côté <strong>chaque mois</strong> ? Le compteur repart à zéro le 1er du mois ; les économies déjà faites restent acquises.</p>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noLimit} onChange={(e) => setNoLimit(e.target.checked)} /> Pas de plafond</label>
+        {!noLimit && <TextField label="Plafond mensuel (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)}
+          hint={`Déjà mis de côté ce mois-ci : ${formatEuro(saved)}`} />}
+      </>}
+      {err && <Alert tone="danger">{err}</Alert>}
+    </Modal>
   );
 }
 

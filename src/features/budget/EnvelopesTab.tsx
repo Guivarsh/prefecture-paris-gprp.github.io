@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Landmark, PiggyBank, Wallet } from 'lucide-react';
+import { Coins, Landmark, PiggyBank, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/Feedback';
 import { DataTable } from '@/components/ui/DataTable';
 import { formatDateTime, formatEuro } from '@/lib/format';
 import { ENVELOPE_MOVEMENT_KIND, type Envelope, type EnvelopeMovement, type EnvelopesAccount } from './api';
-import { Amount, EnvelopeAdjustModal, EnvelopeCards } from './components';
+import { Amount, EnvelopeAdjustModal, EnvelopeCards, SavingsModal, type SavingsAction } from './components';
 
 /** Enveloppes des services : plafonds alloués à la main, séparés des comptes bancaires. */
 export function EnvelopesTab() {
@@ -18,6 +18,7 @@ export function EnvelopesTab() {
   const manage = can({ all: ['budget.manage'] });
   const [adjust, setAdjust] = useState<{ e: Envelope; account: string; mode: 'add' | 'remove' } | null>(null);
   const [filter, setFilter] = useState('');
+  const [savings, setSavings] = useState<{ e: Envelope; a: EnvelopesAccount; action: SavingsAction } | null>(null);
   const q = useQuery(async () => {
     const [o, m] = await Promise.all([
       supabase.rpc('budget_envelopes_overview'),
@@ -39,20 +40,23 @@ export function EnvelopesTab() {
       const rows = movements.filter((m) => !filter || m.account_id === filter);
       return (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Enveloppes Salaires des services" icon={<PiggyBank />} value={formatEuro(sum('salaires'))} />
             <StatCard label="Enveloppes Moyens des services" icon={<Wallet />} value={formatEuro(sum('moyens'))} />
+            <StatCard label="Économies des services" icon={<Coins />} value={formatEuro(sum('economies'))} hint="Mises de côté, plafonnées par mois" />
             <StatCard label="Compte Préfecture" icon={<Landmark />} value={formatEuro(accounts.find((a) => a.kind === 'prefecture')?.total ?? 0)}
               hint="Paye les demandes accordées avec virement" />
           </div>
           <p className="text-sm text-muted">
             Une enveloppe est un plafond de dépenses accordé à un service, distinct de son compte bancaire. Chaque demande accordée est prélevée
-            sur l’enveloppe Salaires (demande de salaires) ou Moyens (toute autre demande). Allouer ou réduire une enveloppe ne déplace aucun argent.
+            sur l’enveloppe Salaires (demande de salaires) ou Moyens (toute autre demande). Chaque service a aussi une case Économies : on y met de côté
+            du budget (nouveau ou non dépensé), dans la limite d’un plafond mensuel, puis on l’utilise quand le service en a besoin.
           </p>
           <div className="grid gap-4 lg:grid-cols-2">{accounts.map((a) => (
             <Card key={a.id} title={a.name} icon={a.kind === 'prefecture' ? <Landmark /> : undefined}
               actions={<Link className="text-sm underline" to={`/budget/compte/${a.id}`}>{a.kind === 'prefecture' ? `Compte : ${formatEuro(a.total)}` : 'Voir le service'}</Link>}>
-              <EnvelopeCards envelopes={a.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, account: a.name, mode }) : undefined} />
+              <EnvelopeCards envelopes={a.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, account: a.name, mode }) : undefined}
+                onSavings={manage ? (e, action) => setSavings({ e, a, action }) : undefined} />
             </Card>))}
           </div>
           <Card title="Historique des enveloppes" description="Registre immuable : allocations, réductions, demandes accordées, salaires versés.">
@@ -68,6 +72,8 @@ export function EnvelopesTab() {
                 { key: 'a', header: 'Montant', value: (m) => m.amount, render: (m) => <Amount value={m.amount} className={m.amount > 0 ? 'text-success' : ''} />, className: 'text-right' },
               ]} />
           </Card>
+          {savings && <SavingsModal envelope={savings.e} envelopes={savings.a.envelopes} accountId={savings.a.id} accountName={savings.a.name} action={savings.action}
+            onClose={() => setSavings(null)} onDone={q.reload} />}
           {adjust && <EnvelopeAdjustModal envelope={adjust.e} accountName={adjust.account} mode={adjust.mode} onClose={() => setAdjust(null)} onDone={q.reload} />}
         </div>
       );

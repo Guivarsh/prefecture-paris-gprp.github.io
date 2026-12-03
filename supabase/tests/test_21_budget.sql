@@ -12,7 +12,7 @@ select tests.login((select fin from u));
 insert into k(pref) select id from public.budget_accounts where kind = 'prefecture';
 update k set pn = public.budget_account_save(null, 'Police nationale', '1205629589515276359', true, 1),
   gd = public.budget_account_save(null, 'Gendarmerie', null, true, 2);
-select tests.ok((select count(*) from public.budget_envelopes where account_id = (select pn from k)) = 2, 'un compte créé reçoit les enveloppes Salaires et Moyens');
+select tests.ok((select count(*) from public.budget_envelopes where account_id = (select pn from k)) = 3, 'un compte créé reçoit les enveloppes Salaires, Moyens et Économies');
 select public.budget_adjust((select pref from k), null, 10000000, 'Dotation initiale');
 select tests.throws($$select public.budget_transfer((select pref from k), null, (select pn from k),
   (select id from public.budget_envelopes where account_id = (select pn from k) and kind = 'moyens'), 20000000, 'Trop')$$, 'solde insuffisant refusé', '22023');

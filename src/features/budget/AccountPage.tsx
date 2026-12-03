@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { ENVELOPE_MOVEMENT_KIND, MOVEMENT_KIND, REQUEST_STATUS, type AccountSummary, type Envelope, type EnvelopeMovement, type BudgetDocument, type BudgetRequest, type Movement, type OverviewAccount } from './api';
-import { Amount, DocumentsList, EnvelopeAdjustModal, EnvelopeCards, FundsModal, RequestForm, UrgencyBadge } from './components';
+import { Amount, DocumentsList, EnvelopeAdjustModal, EnvelopeCards, FundsModal, RequestForm, SavingsModal, UrgencyBadge, type SavingsAction } from './components';
 import { AccountForm } from './BudgetPage';
 
 /** Compte d'un service (ou de la Préfecture) : budget, répartition, mouvements,
@@ -33,6 +33,7 @@ export function AccountPage() {
   const [settings, setSettings] = useState(false);
   const [envelope, setEnvelope] = useState(false);
   const [adjust, setAdjust] = useState<{ e: Envelope; mode: 'add' | 'remove' } | null>(null);
+  const [savings, setSavings] = useState<{ e: Envelope; action: SavingsAction } | null>(null);
   const [webhook, setWebhook] = useState(false);
   const [addMember, setAddMember] = useState(false);
   const [removeMember, setRemoveMember] = useState<string | null>(null);
@@ -84,7 +85,8 @@ export function AccountPage() {
 
             <Card title="Enveloppes" icon={<PiggyBank />} description="Plafonds alloués par les finances : chaque demande accordée est prélevée sur l’enveloppe Salaires ou Moyens."
               actions={manage && <Button size="sm" variant="ghost" onClick={() => setEnvelope(true)}><Plus /> Nouvelle enveloppe</Button>}>
-              <EnvelopeCards envelopes={s.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, mode }) : undefined} />
+              <EnvelopeCards envelopes={s.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, mode }) : undefined}
+                onSavings={manage ? (e, action) => setSavings({ e, action }) : undefined} />
               {envMoves.length > 0 && (
                 <details className="mt-4">
                   <summary className="cursor-pointer text-sm font-medium">Historique des enveloppes ({envMoves.length})</summary>
@@ -140,6 +142,8 @@ export function AccountPage() {
           {newRequest && <RequestForm accountId={s.id} accountName={s.name} onClose={() => setNewRequest(false)} onDone={(rid) => navigate(`/budget/demande/${rid}`)} />}
           {settings && <SettingsModal s={s} onWebhook={() => { setSettings(false); setWebhook(true); }} onClose={() => setSettings(false)} onDone={async () => { setSettings(false); await q.reload(); }} />}
           {envelope && <EnvelopeModal accountId={s.id} onClose={() => setEnvelope(false)} onDone={async () => { setEnvelope(false); await q.reload(); }} />}
+          {savings && <SavingsModal envelope={savings.e} envelopes={s.envelopes} accountId={s.id} accountName={s.name} action={savings.action}
+            onClose={() => setSavings(null)} onDone={q.reload} />}
           {adjust && <EnvelopeAdjustModal envelope={adjust.e} accountName={s.name} mode={adjust.mode} onClose={() => setAdjust(null)} onDone={q.reload} />}
           {webhook && <WebhookModal s={s} onClose={() => setWebhook(false)} onDone={async () => { setWebhook(false); await q.reload(); }} />}
           {addMember && <MemberModal accountId={s.id} canResponsable={manage} onClose={() => setAddMember(false)} onDone={async () => { setAddMember(false); await q.reload(); }} />}

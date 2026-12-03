@@ -98,6 +98,7 @@ function AccountsTab({ accounts, reload }: { accounts: OverviewAccount[]; reload
               <dl className="mt-2 grid grid-cols-2 gap-1 border-t border-border pt-2 text-xs">
                 <dt className="text-muted">Enveloppe Salaires</dt><dd className="text-right"><Amount value={env(a, 'salaires')} /></dd>
                 <dt className="text-muted">Enveloppe Moyens</dt><dd className="text-right"><Amount value={env(a, 'moyens')} /></dd>
+                <dt className="text-muted">Économies</dt><dd className="text-right"><Amount value={env(a, 'economies')} /></dd>
               </dl>
             </button>))}
           </div>)}
