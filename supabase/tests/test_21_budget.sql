@@ -12,24 +12,25 @@ select tests.login((select fin from u));
 insert into k(pref) select id from public.budget_accounts where kind = 'prefecture';
 update k set pn = public.budget_account_save(null, 'Police nationale', '1205629589515276359', true, 1),
   gd = public.budget_account_save(null, 'Gendarmerie', null, true, 2);
-select tests.ok((select count(*) from public.budget_envelopes where account_id = (select pn from k)) = 2, 'un compte créé reçoit les enveloppes Salaires et Moyens');
+select tests.ok((select count(*) from public.budget_envelopes where account_id = (select pn from k)) = 3, 'un compte créé reçoit les enveloppes Salaires, Moyens et Économies');
 select public.budget_adjust((select pref from k), null, 10000000, 'Dotation initiale');
 select tests.throws($$select public.budget_transfer((select pref from k), null, (select pn from k),
   (select id from public.budget_envelopes where account_id = (select pn from k) and kind = 'moyens'), 20000000, 'Trop')$$, 'solde insuffisant refusé', '22023');
-select public.budget_transfer((select pref from k), null, (select pn from k), null, 400000, 'Fonds de décembre');
+select tests.throws($$select public.budget_transfer((select pref from k), null, (select pn from k), null, 400000, 'Fonds de décembre')$$, 'les services n''ont pas de compte bancaire', '22023');
+select tests.throws($$select public.budget_adjust((select pn from k), null, 1000, 'Dépôt')$$, 'aucun dépôt sur un service', '22023');
 select public.budget_envelope_adjust((select id from public.budget_envelopes where account_id = (select pn from k) and kind = 'moyens'), 400000, 'Enveloppe de décembre');
-select tests.ok((select (s ->> 'total')::bigint = 400000 and (s -> 'envelopes' -> 1 ->> 'balance')::bigint = 400000 from (select public.budget_account_summary((select pn from k)) s) x),
-  'transfert vers le compte du service et allocation de son enveloppe Moyens');
-select tests.ok(public.budget_account_summary((select pref from k)) ->> 'total' = '9600000', 'compte Préfecture débité du transfert');
+select tests.ok((select (s ->> 'total')::bigint = 0 and (s -> 'envelopes' -> 1 ->> 'balance')::bigint = 400000 from (select public.budget_account_summary((select pn from k)) s) x),
+  'allocation de l''enveloppe Moyens du service, sans compte bancaire');
+select tests.ok(public.budget_account_summary((select pref from k)) ->> 'total' = '10000000', 'compte Préfecture inchangé');
 select public.budget_member_add((select pn from k), '600000000000000001', 'Ilan TYREL', 'responsable');
 select tests.logout();
-select tests.ok((select count(*) from public.discord_outbox where event_type = 'budget_mouvement' and mention_role_id = '1205629589515276359') = 2,
-  'Discord : fonds reçus, mention du rôle du service');
+select tests.ok((select count(*) from public.discord_outbox where event_type = 'budget_mouvement' and mention_role_id = '1205629589515276359') = 1,
+  'Discord : enveloppe allouée, mention du rôle du service');
 
 -- Espace du service
 select tests.login((select cop from u));
 select tests.ok((select count(*) from public.my_budget_accounts()) = 1, 'le policier accède à l''espace de son service');
-select tests.ok((public.budget_account_summary((select pn from k)) ->> 'total')::bigint = 400000, 'il voit son budget et sa répartition');
+select tests.ok((public.budget_account_summary((select pn from k)) -> 'envelopes' -> 1 ->> 'balance')::bigint = 400000, 'il voit ses enveloppes');
 select tests.throws($$select public.budget_account_summary((select gd from k))$$, 'mais pas celui d''un autre service', '42501');
 select tests.throws($$select public.budget_adjust((select pn from k), null, 1000, 'Je me sers')$$, 'il ne peut pas ajouter de fonds', '42501');
 select tests.throws($$select public.budget_request_create((select pn from k), 'equipement', 'tres_urgent', null, '[{"designation":"Radios","quantite":1,"prixUnitaire":1}]')$$,
@@ -63,8 +64,8 @@ select tests.throws($$select public.budget_request_decide((select req from k), '
 select tests.ok(public.budget_request_decide((select req from k), '[{"quantite":15},{"quantite":4,"motif":"Stock existant"},{"quantite":50}]') = 'partielle', 'accord partiel');
 select tests.ok((select amount_granted = 309000 from public.budget_requests where id = (select req from k)), 'montant accordé calculé');
 select tests.ok((public.budget_account_summary((select pn from k)) -> 'envelopes' -> 1 ->> 'balance')::bigint = 91000, 'enveloppe Moyens du service débitée');
-select tests.ok((public.budget_account_summary((select pn from k)) ->> 'total')::bigint = 709000
-  and (public.budget_account_summary((select pref from k)) ->> 'total')::bigint = 9291000, 'montant accordé viré de la Préfecture au service');
+select tests.ok((public.budget_account_summary((select pn from k)) ->> 'total')::bigint = 0
+  and (public.budget_account_summary((select pref from k)) ->> 'total')::bigint = 9691000, 'montant accordé versé depuis le compte de la Préfecture');
 select tests.throws($$select public.budget_request_ask((select req from k), 'encore ?')$$, 'demande close', 'P0002');
 select tests.logout();
 select tests.ok((select count(*) from public.notifications where user_id = (select cop from u) and title like 'Décision sur DM-%accordée en partie') = 1, 'le service est notifié de la décision');

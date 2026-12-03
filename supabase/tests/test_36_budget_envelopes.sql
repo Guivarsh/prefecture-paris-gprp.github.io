@@ -48,8 +48,8 @@ select tests.ok((select paid_from_prefecture = false and envelope_id = (select m
 select public.budget_request_decide((select r2 from k), '[{"quantite":1}]');
 select tests.ok(private.envelope_balance((select sa from k)) = 10000 and private.envelope_balance((select mo from k)) = 80000,
   'demande de salaires prélevée sur l''enveloppe Salaires');
-select tests.ok((public.budget_account_summary((select pn from k)) ->> 'total')::bigint = 40000
-  and (public.budget_account_summary((select pref from k)) ->> 'total')::bigint = 960000, 'virement de la Préfecture au service');
+select tests.ok((public.budget_account_summary((select pn from k)) ->> 'total')::bigint = 0
+  and (public.budget_account_summary((select pref from k)) ->> 'total')::bigint = 960000, 'versement depuis la Préfecture, le service n''a pas de compte bancaire');
 select tests.throws($$select public.budget_request_decide((select r3 from k), '[{"quantite":10}]')$$, 'enveloppe insuffisante : refus', '22023');
 select tests.ok(public.budget_request_decide((select r3 from k), '[{"quantite":10}]', null, null, true, true) = 'accordee', 'dépassement accepté explicitement');
 select tests.ok(private.envelope_balance((select mo from k)) = -420000, 'enveloppe Moyens en dépassement');

@@ -67,25 +67,24 @@ function AccountsTab({ accounts, reload }: { accounts: OverviewAccount[]; reload
   const [create, setCreate] = useState(false);
   const pref = accounts.find((a) => a.kind === 'prefecture');
   const services = accounts.filter((a) => a.kind === 'service');
-  const totalServices = services.reduce((s, a) => s + a.total, 0);
   const env = (a: OverviewAccount, kind: string) => a.envelopes.filter((e) => e.kind === kind).reduce((s, e) => s + e.balance, 0);
+  const totalServices = services.reduce((s, a) => s + env(a, 'salaires') + env(a, 'moyens'), 0);
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Compte Préfecture" icon={<Landmark />} value={pref ? formatEuro(pref.total) : '—'} hint="Compte bancaire" />
-        <StatCard label="Comptes des services" icon={<Wallet />} value={formatEuro(totalServices)} hint={`${services.length} service(s)`} />
+        <StatCard label="Enveloppes des services" icon={<Wallet />} value={formatEuro(totalServices)} hint={`${services.length} service(s), sans compte bancaire`} />
         <StatCard label="Demandes à traiter" icon={<Inbox />} value={String(accounts.reduce((s, a) => s + a.pendingRequests, 0))}
           hint={accounts.some((a) => a.urgentRequests > 0) ? `${accounts.reduce((s, a) => s + a.urgentRequests, 0)} urgente(s)` : 'Aucune urgente'} />
       </div>
       {pref && (
         <Card title="Compte Préfecture" icon={<Landmark />} actions={<div className="flex flex-wrap gap-2">
           {manage && <><Button size="sm" onClick={() => setFunds({ mode: 'add', account: pref })}><ArrowDownLeft /> Ajouter</Button>
-            <Button size="sm" variant="secondary" onClick={() => setFunds({ mode: 'remove', account: pref })}><ArrowUpRight /> Retirer</Button>
-            <Button size="sm" variant="secondary" onClick={() => setFunds({ mode: 'transfer', account: pref })}>Transférer</Button></>}
+            <Button size="sm" variant="secondary" onClick={() => setFunds({ mode: 'remove', account: pref })}><ArrowUpRight /> Retirer</Button></>}
           <Button size="sm" variant="ghost" onClick={() => navigate(`/budget/compte/${pref.id}`)}>Détail</Button></div>}>
           <AccountBody a={pref} />
         </Card>)}
-      <Card title="Services publics" actions={manage && <Button size="sm" onClick={() => setCreate(true)}><Plus /> Nouveau service</Button>}>
+      <Card title="Services publics" description="Les services n’ont pas de compte bancaire : ils disposent d’enveloppes, et les demandes accordées sont payées par la Préfecture." actions={manage && <Button size="sm" onClick={() => setCreate(true)}><Plus /> Nouveau service</Button>}>
         {services.length === 0 ? <EmptyState title="Aucun service">Créez un compte par service public, ou importez la sauvegarde.</EmptyState> : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{services.map((a) => (
             <button key={a.id} type="button" onClick={() => navigate(`/budget/compte/${a.id}`)}
@@ -94,11 +93,12 @@ function AccountsTab({ accounts, reload }: { accounts: OverviewAccount[]; reload
                 <span className="font-semibold">{a.name}</span>
                 {a.pendingRequests > 0 && <span className={`rounded-full px-2 py-0.5 text-xs font-bold text-white ${a.urgentRequests ? 'bg-red-600' : 'bg-primary'}`}>{a.pendingRequests} demande{a.pendingRequests > 1 ? 's' : ''}</span>}
               </div>
-              <p className="mt-2 text-2xl font-bold"><Amount value={a.total} /></p>
-              <p className="text-xs text-muted">Compte bancaire</p>
+              <p className="mt-2 text-2xl font-bold"><Amount value={env(a, 'salaires') + env(a, 'moyens')} /></p>
+              <p className="text-xs text-muted">Enveloppes disponibles</p>
               <dl className="mt-2 grid grid-cols-2 gap-1 border-t border-border pt-2 text-xs">
                 <dt className="text-muted">Enveloppe Salaires</dt><dd className="text-right"><Amount value={env(a, 'salaires')} /></dd>
                 <dt className="text-muted">Enveloppe Moyens</dt><dd className="text-right"><Amount value={env(a, 'moyens')} /></dd>
+                <dt className="text-muted">Économies</dt><dd className="text-right"><Amount value={env(a, 'economies')} /></dd>
               </dl>
             </button>))}
           </div>)}
@@ -311,7 +311,7 @@ function ForecastForm({ accounts, onClose, onDone }: { accounts: OverviewAccount
         catch (e) { toast('danger', errorMessage(e)); }
       }}>Ajouter</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Compte" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
+        <SelectField label="Compte" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value })}>{accounts.filter((a) => a.kind === 'prefecture').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
         <SelectField label="Sens" value={v.sens} onChange={(e) => setV({ ...v, sens: e.target.value })}><option value="recette">Recette (entrée)</option><option value="depense">Dépense (sortie)</option></SelectField>
         <TextField label="Montant (€)" inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
         <TextField label="Échéance" type="date" value={v.due} onChange={(e) => setV({ ...v, due: e.target.value })} />
@@ -374,7 +374,7 @@ function ContractForm({ accounts, onClose, onDone }: { accounts: OverviewAccount
         <TextField label="Objet" required value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} placeholder="Transport de fonds" />
         <TextField label="Montant (€)" required inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
         <SelectField label="Fréquence" value={v.frequency} onChange={(e) => setV({ ...v, frequency: e.target.value })}><option value="hebdomadaire">Chaque semaine</option><option value="mensuel">Chaque mois</option></SelectField>
-        <SelectField label="Compte débité" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
+        <SelectField label="Compte débité" value={v.account} onChange={(e) => setV({ ...v, account: e.target.value })}>{accounts.filter((a) => a.kind === 'prefecture').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</SelectField>
         <TextField label="Première échéance" type="date" required value={v.starts} onChange={(e) => setV({ ...v, starts: e.target.value })} />
         <TextField label="Fin (facultatif)" type="date" value={v.ends} onChange={(e) => setV({ ...v, ends: e.target.value })} />
       </div>

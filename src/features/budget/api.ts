@@ -2,8 +2,8 @@ import { supabase } from '@/lib/supabase';
 
 export type Urgency = 'normale' | 'prioritaire' | 'urgente';
 export type RequestStatus = 'recue' | 'precisions' | 'a_valider' | 'accordee' | 'partielle' | 'refusee' | 'annulee';
-export interface Envelope { id: string; name: string; kind: 'salaires' | 'moyens' | 'autre'; active?: boolean; balance: number;
-  allocated?: number; consumed?: number; pending?: number }
+export interface Envelope { id: string; name: string; kind: 'salaires' | 'moyens' | 'autre' | 'economies'; active?: boolean; balance: number;
+  allocated?: number; consumed?: number; pending?: number; monthlyCap?: number | null; savedThisMonth?: number | null }
 export interface EnvelopeMovement { id: string; envelope_id: string; account_id: string; amount: number; kind: string; label: string;
   request_id: string | null; created_by_name: string | null; created_at: string }
 export interface EnvelopesAccount { id: string; name: string; kind: 'prefecture' | 'service'; active: boolean; total: number; envelopes: Envelope[] }
@@ -45,10 +45,11 @@ export const REQUEST_STATUS: Record<RequestStatus, { label: string; tone: 'info'
 export const NATURE: Record<string, string> = { equipement: 'Équipement & moyens', vehicule: 'Véhicules', salaires: 'Salaires', autre: 'Autre' };
 export const MOVEMENT_KIND: Record<string, string> = {
   depot: 'Ajout de fonds', retrait: 'Retrait', transfert: 'Transfert', repartition: 'Répartition', demande: 'Demande accordée', contrat: 'Contrat',
-  impots: 'Impôts encaissés', salaires: 'Salaires versés', prevision: 'Prévision validée', import: 'Reprise', correction: 'Correction',
+  impots: 'Impôts encaissés', salaires: 'Salaires versés', prevision: 'Prévision validée', import: 'Reprise', correction: 'Correction', cloture: 'Clôture du compte',
 };
 export const ENVELOPE_MOVEMENT_KIND: Record<string, string> = {
   allocation: 'Allocation', reduction: 'Réduction', demande: 'Demande accordée', salaires: 'Salaires versés', correction: 'Correction', reprise: 'Reprise',
+  epargne: 'Mise de côté', utilisation: 'Économies utilisées',
 };
 export interface BudgetSettings { doubleValidation: { actif: boolean; seuil: number } }
 export const OPEN_STATUSES: RequestStatus[] = ['recue', 'precisions', 'a_valider'];

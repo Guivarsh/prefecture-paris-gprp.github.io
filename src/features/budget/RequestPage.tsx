@@ -192,8 +192,8 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
           : <p className="text-danger">Le service n’a pas d’enveloppe {envKind === 'salaires' ? 'Salaires' : 'Moyens'} active.</p>}
         {account.kind === 'service' && <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-1" checked={pay} onChange={(e) => setPay(e.target.checked)} />
-          <span>Verser le montant accordé depuis le compte de la Préfecture vers le compte du service
-            <span className="block text-xs text-muted">{prefBalance != null ? `Compte Préfecture : ${formatEuro(prefBalance)}. ` : ''}Décoché : seule l’enveloppe est prélevée, aucun argent ne bouge.</span></span>
+          <span>Payer le montant accordé depuis le compte de la Préfecture (le service n’a pas de compte bancaire)
+            <span className="block text-xs text-muted">{prefBalance != null ? `Compte Préfecture : ${formatEuro(prefBalance)}. ` : ''}Décoché : seule l’enveloppe est prélevée, le compte de la Préfecture n’est pas débité.</span></span>
         </label>}
         <label className="flex items-center gap-2"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un dépassement (enveloppe ou compte négatif)</label>
       </div>

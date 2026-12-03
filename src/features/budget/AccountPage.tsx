@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { ENVELOPE_MOVEMENT_KIND, MOVEMENT_KIND, REQUEST_STATUS, type AccountSummary, type Envelope, type EnvelopeMovement, type BudgetDocument, type BudgetRequest, type Movement, type OverviewAccount } from './api';
-import { Amount, DocumentsList, EnvelopeAdjustModal, EnvelopeCards, FundsModal, RequestForm, UrgencyBadge } from './components';
+import { Amount, DocumentsList, EnvelopeAdjustModal, EnvelopeCards, FundsModal, RequestForm, SavingsModal, UrgencyBadge, type SavingsAction } from './components';
 import { AccountForm } from './BudgetPage';
 
 /** Compte d'un service (ou de la Préfecture) : budget, répartition, mouvements,
@@ -33,6 +33,7 @@ export function AccountPage() {
   const [settings, setSettings] = useState(false);
   const [envelope, setEnvelope] = useState(false);
   const [adjust, setAdjust] = useState<{ e: Envelope; mode: 'add' | 'remove' } | null>(null);
+  const [savings, setSavings] = useState<{ e: Envelope; action: SavingsAction } | null>(null);
   const [webhook, setWebhook] = useState(false);
   const [addMember, setAddMember] = useState(false);
   const [removeMember, setRemoveMember] = useState<string | null>(null);
@@ -73,17 +74,19 @@ export function AccountPage() {
             </div>} />
           {!s.active && <div className="mb-4"><Alert tone="warning">Ce compte est désactivé.</Alert></div>}
           <div className="space-y-6">
-            <Card title="Compte bancaire" icon={<Landmark />} actions={manage && <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => setFunds('add')}><ArrowDownLeft /> Ajouter</Button>
-              <Button size="sm" variant="secondary" onClick={() => setFunds('remove')}><ArrowUpRight /> Retirer</Button>
-              <Button size="sm" variant="secondary" onClick={() => setFunds('transfer')}>Transférer</Button></div>}>
-              <p className="text-3xl font-bold"><Amount value={s.total} /></p>
-              <p className="mt-1 text-xs text-muted">Argent réellement disponible sur le compte du service.</p>
-            </Card>
+            {s.kind === 'prefecture' ? (
+              <Card title="Compte bancaire" icon={<Landmark />} actions={manage && <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setFunds('add')}><ArrowDownLeft /> Ajouter</Button>
+                <Button size="sm" variant="secondary" onClick={() => setFunds('remove')}><ArrowUpRight /> Retirer</Button></div>}>
+                <p className="text-3xl font-bold"><Amount value={s.total} /></p>
+                <p className="mt-1 text-xs text-muted">Seul compte bancaire : il paie les demandes accordées des services et les salaires.</p>
+              </Card>
+            ) : <Alert tone="info">Les services publics n’ont pas de compte bancaire : le budget du service passe par ses enveloppes, et les demandes accordées sont payées par la Préfecture.</Alert>}
 
             <Card title="Enveloppes" icon={<PiggyBank />} description="Plafonds alloués par les finances : chaque demande accordée est prélevée sur l’enveloppe Salaires ou Moyens."
               actions={manage && <Button size="sm" variant="ghost" onClick={() => setEnvelope(true)}><Plus /> Nouvelle enveloppe</Button>}>
-              <EnvelopeCards envelopes={s.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, mode }) : undefined} />
+              <EnvelopeCards envelopes={s.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, mode }) : undefined}
+                onSavings={manage ? (e, action) => setSavings({ e, action }) : undefined} />
               {envMoves.length > 0 && (
                 <details className="mt-4">
                   <summary className="cursor-pointer text-sm font-medium">Historique des enveloppes ({envMoves.length})</summary>
@@ -108,7 +111,8 @@ export function AccountPage() {
               ]} />
             </Card>
 
-            <Card title="Mouvements" description="Registre des écritures : rien n’est jamais modifié ni supprimé.">
+            {(s.kind === 'prefecture' || movements.length > 0) && <Card title={s.kind === 'prefecture' ? 'Mouvements' : 'Ancien compte bancaire (archive)'}
+              description={s.kind === 'prefecture' ? 'Registre des écritures : rien n’est jamais modifié ni supprimé.' : 'Historique conservé du compte bancaire clôturé du service.'}>
               <DataTable rows={movements} rowKey={(m) => m.id} empty="Aucun mouvement" columns={[
                 { key: 'd', header: 'Date', value: (m) => m.created_at, render: (m) => <span className="whitespace-nowrap text-xs">{formatDate(m.effective_on)}</span> },
                 { key: 'k', header: 'Opération', value: (m) => MOVEMENT_KIND[m.kind] ?? m.kind, render: (m) => <Badge>{MOVEMENT_KIND[m.kind] ?? m.kind}</Badge> },
@@ -116,7 +120,7 @@ export function AccountPage() {
                   {m.created_by_name && <span className="block text-xs text-muted">{m.created_by_name}</span>}</> },
                 { key: 'a', header: 'Montant', value: (m) => m.amount, render: (m) => <Amount value={m.amount} className={m.amount > 0 ? 'text-success' : ''} />, className: 'text-right' },
               ]} />
-            </Card>
+            </Card>}
 
             <Card title="Bulletins" icon={<FileImage />} description="Demandes, décisions et états de paye, tels qu’envoyés sur Discord.">
               <DocumentsList docs={docs} />
@@ -138,6 +142,8 @@ export function AccountPage() {
           {newRequest && <RequestForm accountId={s.id} accountName={s.name} onClose={() => setNewRequest(false)} onDone={(rid) => navigate(`/budget/demande/${rid}`)} />}
           {settings && <SettingsModal s={s} onWebhook={() => { setSettings(false); setWebhook(true); }} onClose={() => setSettings(false)} onDone={async () => { setSettings(false); await q.reload(); }} />}
           {envelope && <EnvelopeModal accountId={s.id} onClose={() => setEnvelope(false)} onDone={async () => { setEnvelope(false); await q.reload(); }} />}
+          {savings && <SavingsModal envelope={savings.e} envelopes={s.envelopes} accountId={s.id} accountName={s.name} action={savings.action}
+            onClose={() => setSavings(null)} onDone={q.reload} />}
           {adjust && <EnvelopeAdjustModal envelope={adjust.e} accountName={s.name} mode={adjust.mode} onClose={() => setAdjust(null)} onDone={q.reload} />}
           {webhook && <WebhookModal s={s} onClose={() => setWebhook(false)} onDone={async () => { setWebhook(false); await q.reload(); }} />}
           {addMember && <MemberModal accountId={s.id} canResponsable={manage} onClose={() => setAddMember(false)} onDone={async () => { setAddMember(false); await q.reload(); }} />}
