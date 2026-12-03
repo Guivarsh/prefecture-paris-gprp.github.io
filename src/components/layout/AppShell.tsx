@@ -1,5 +1,6 @@
 import { AnnouncementPopup } from '@/features/info/AnnouncementPopup';
 import { GyroBanner } from '@/features/security/GyroBanner';
+import { usePresence } from './usePresence';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Bell, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
@@ -90,6 +91,7 @@ export function AppShell() {
   const [dark, setDark] = useTheme();
   const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname]);
+  usePresence();
   const approved = profile?.status === 'approved';
 
   const groups = NAVIGATION.map((g) => ({

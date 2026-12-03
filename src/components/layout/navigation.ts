@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertOctagon, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
+  Activity, AlertOctagon, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; check?: PermissionCheck; approvedOnly?: boolean }
@@ -62,6 +62,7 @@ export const NAVIGATION: NavGroup[] = [
   ] },
   { label: 'Administration', items: [
     { to: '/admin/comptes', label: 'Comptes', icon: ShieldCheck, check: { any: ['admin.users'] } },
+    { to: '/admin/activite', label: 'Activité des comptes', icon: Activity, check: { any: ['admin.activity'] } },
     { to: '/admin/permissions', label: 'Matrice des permissions', icon: ListChecks, check: { any: ['admin.permissions'] } },
     { to: '/admin/referentiels', label: 'Grades et services', icon: Network, check: { any: ['admin.settings'] } },
     { to: '/admin/import', label: 'Import de la sauvegarde', icon: Database, check: { any: ['admin.settings'] } },
