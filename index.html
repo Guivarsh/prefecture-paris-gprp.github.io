@@ -20,36 +20,156 @@
           document.documentElement.classList.add('dark');
       } catch (e) {}
     </script>
+    <style>
+      #mt{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;
+        font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#14202b;
+        background:radial-gradient(1200px 600px at 50% -10%,#1a1ab8 0,#000091 45%,#00005c 100%);animation:mt-in .5s ease both}
+      #mt *{box-sizing:border-box}
+      #mt .mt-grid{position:absolute;inset:0;opacity:.18;pointer-events:none;
+        background-image:linear-gradient(rgba(255,255,255,.25) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.25) 1px,transparent 1px);
+        background-size:44px 44px;animation:mt-grid 18s linear infinite;-webkit-mask-image:radial-gradient(circle at 50% 40%,#000 0,transparent 75%);mask-image:radial-gradient(circle at 50% 40%,#000 0,transparent 75%)}
+      #mt .mt-sheet{position:absolute;width:84px;height:110px;border-radius:4px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);animation:mt-float 9s ease-in-out infinite}
+      #mt .mt-card{position:relative;width:100%;max-width:440px;background:#faf8f4;border-radius:18px;padding:28px 24px 22px;text-align:center;
+        box-shadow:0 30px 80px rgba(0,0,40,.55),0 0 0 1px rgba(255,255,255,.08);overflow:hidden}
+      #mt .mt-flag{position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,#000091 0 33.3%,#fff 33.3% 66.6%,#e1000f 66.6%);
+        background-size:200% 100%;animation:mt-flag 3s linear infinite}
+      #mt .mt-head{font-size:11px;font-weight:700;letter-spacing:.22em;color:#4b5a66;margin:6px 0 2px}
+      #mt h1{font-size:24px;line-height:1.15;margin:0 0 4px;font-weight:800;letter-spacing:-.01em}
+      #mt .mt-sub{font-size:14px;color:#4b5a66;margin:0}
+      #mt .mt-stage{position:relative;height:170px;margin:12px auto 6px;width:260px}
+      #mt .mt-paper{position:absolute;left:30px;right:30px;bottom:6px;height:104px;background:#fff;border:1px solid #d8dde1;border-radius:6px;
+        box-shadow:0 8px 20px rgba(20,32,43,.12);animation:mt-paper 2.4s ease-in-out infinite}
+      #mt .mt-line{height:6px;border-radius:3px;background:#e6e9ec;margin:12px 16px 0}
+      #mt .mt-line.s{width:55%}
+      #mt .mt-print{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%) rotate(-12deg) scale(1.4);opacity:0;
+        border:3px solid #b3261e;color:#b3261e;border-radius:6px;padding:4px 10px;font:800 15px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em;
+        white-space:nowrap;animation:mt-print 2.4s ease-in-out infinite}
+      #mt .mt-stamp{position:absolute;left:50%;top:0;margin-left:-34px;width:68px;animation:mt-stamp 2.4s cubic-bezier(.5,0,.3,1) infinite;transform-origin:50% 100%}
+      #mt .mt-shadow{position:absolute;left:50%;bottom:0;width:90px;height:10px;margin-left:-45px;border-radius:50%;background:rgba(20,32,43,.18);animation:mt-shadow 2.4s ease-in-out infinite}
+      #mt .mt-status{min-height:22px;font:600 14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#000091;margin:6px 0 14px}
+      #mt .mt-caret{display:inline-block;width:8px;height:15px;background:#000091;vertical-align:-2px;margin-left:2px;animation:mt-blink 1s steps(1) infinite}
+      #mt .mt-bar{height:8px;border-radius:99px;background:#e6e9ec;overflow:hidden;margin:0 6px}
+      #mt .mt-bar i{display:block;height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,#000091,#3f6aa8,#e1000f);animation:mt-bar 1.6s ease-in-out infinite}
+      #mt .mt-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:13px;color:#4b5a66;text-align:left}
+      #mt button{appearance:none;border:0;border-radius:10px;background:#000091;color:#fff;font:600 14px/1 inherit;padding:11px 14px;cursor:pointer;white-space:nowrap}
+      #mt button:active{transform:translateY(1px)}
+      #mt details{margin-top:14px;text-align:left;font-size:12px;color:#4b5a66}
+      #mt summary{cursor:pointer}
+      #mt code{display:block;margin-top:6px;word-break:break-word;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace}
+      #mt .mt-ref{font:600 11px ui-monospace,Menlo,monospace;color:#4b5a66;letter-spacing:.06em;margin-top:12px}
+      @keyframes mt-in{from{opacity:0}to{opacity:1}}
+      @keyframes mt-grid{to{background-position:44px 44px,44px 44px}}
+      @keyframes mt-float{0%,100%{transform:translateY(0) rotate(var(--r))}50%{transform:translateY(-18px) rotate(calc(var(--r) + 6deg))}}
+      @keyframes mt-flag{to{background-position:-200% 0}}
+      @keyframes mt-stamp{0%,15%{transform:translateY(0) rotate(-8deg)}38%{transform:translateY(58px) rotate(0)}44%{transform:translateY(54px) scaleY(.94)}
+        52%{transform:translateY(58px) rotate(0)}75%,100%{transform:translateY(0) rotate(-8deg)}}
+      @keyframes mt-shadow{0%,15%,75%,100%{transform:scale(.6);opacity:.5}38%,52%{transform:scale(1);opacity:1}}
+      @keyframes mt-print{0%,37%{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(1.4)}42%{opacity:1;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}
+        85%{opacity:1;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+      @keyframes mt-paper{0%,37%,60%,100%{transform:translateY(0)}42%{transform:translateY(3px)}}
+      @keyframes mt-blink{50%{opacity:0}}
+      @keyframes mt-bar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+      @media (prefers-color-scheme:dark){#mt .mt-card{background:#151b23;color:#e8ecf0}#mt h1{color:#fff}#mt .mt-head,#mt .mt-sub,#mt .mt-foot,#mt details,#mt .mt-ref{color:#9aa7b3}
+        #mt .mt-paper{background:#1f2832;border-color:#2f3a46}#mt .mt-status{color:#9db4ff}#mt .mt-caret{background:#9db4ff}#mt .mt-bar,#mt .mt-line{background:#2a333d}}
+      @media (prefers-reduced-motion:reduce){#mt *,#mt{animation-duration:0s!important;animation-iteration-count:1!important}#mt .mt-print{opacity:1}}
+    </style>
     <script>
-      // Après une mise en ligne, une ancienne page gardée en cache peut réclamer
-      // des fichiers qui n'existent plus (écran blanc) : on recharge une fois la
-      // dernière version, sinon on affiche un message au lieu d'une page vide.
+      // Pendant une mise en ligne, une ancienne page peut réclamer des fichiers qui n'existent
+      // plus, ou le site peut ne pas répondre quelques instants : au lieu d'une page blanche,
+      // on recharge une fois, puis on affiche un écran « mise à jour en cours » animé qui
+      // vérifie toutes les 10 s si la nouvelle version est prête et recharge tout seul.
       (function () {
+        var firstError = null, shown = false;
+        window.addEventListener('error', function (e) { if (!firstError && e.message) firstError = e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); });
+        window.addEventListener('unhandledrejection', function (e) { if (!firstError) firstError = 'Promesse rejetée : ' + (e.reason && e.reason.message || e.reason); });
+
+        function rootEmpty() { var r = document.getElementById('root'); return !r || !r.childElementCount; }
+        function reload() { var u = new URL(location.href); u.searchParams.set('v', String(Date.now())); location.replace(u.toString()); }
+
+        // La nouvelle version est-elle prête ? (page d'accueil + son script principal accessibles)
+        function check(cb) {
+          if (!window.fetch) return cb(false);
+          fetch('/?maj=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+            var m = html && html.match(/src="(\/assets\/[^"]+\.js)"/);
+            if (!m) return cb(false);
+            return fetch(m[1], { cache: 'no-store' }).then(function (r) { cb(r.ok); });
+          }).catch(function () { cb(false); });
+        }
+
+        var STEPS = ['Classement des dossiers', 'Mise sous pli des avis d’imposition', 'Tamponnage des formulaires', 'Mise à jour des registres',
+          'Vérification des signatures', 'Rangement des archives', 'Relecture par le service juridique', 'Distribution du courrier', 'Café pour les agents de garde'];
+
+        function show() {
+          if (shown || !document.body) return; shown = true;
+          var tries = 0; try { tries = +(sessionStorage.getItem('mt-tries') || 0); } catch (e) {}
+          var ref = 'MAJ-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+          var el = document.createElement('div');
+          el.id = 'mt'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+          var sheets = '';
+          [[8, 12, -14, 0], [82, 8, 10, 1.5], [12, 70, 8, 3], [80, 68, -10, 4.5], [46, 88, 4, 2.2]].forEach(function (s) {
+            sheets += '<div class="mt-sheet" style="left:' + s[0] + '%;top:' + s[1] + '%;--r:' + s[2] + 'deg;animation-delay:-' + s[3] + 's"></div>';
+          });
+          el.innerHTML = '<div class="mt-grid"></div>' + sheets +
+            '<div class="mt-card"><div class="mt-flag"></div>' +
+            '<p class="mt-head">PRÉFECTURE DE POLICE · GRAND PARIS</p>' +
+            '<h1>Mise à jour en cours</h1><p class="mt-sub">Le site reçoit sa nouvelle version. Il revient tout seul dans un instant.</p>' +
+            '<div class="mt-stage" aria-hidden="true"><div class="mt-shadow"></div><div class="mt-paper"><div class="mt-line"></div><div class="mt-line"></div><div class="mt-line s"></div>' +
+            '<div class="mt-print">MIS À JOUR</div></div>' +
+            '<svg class="mt-stamp" viewBox="0 0 68 92"><rect x="24" y="2" width="20" height="30" rx="10" fill="#14202b"/><rect x="29" y="30" width="10" height="20" fill="#3b4652"/>' +
+            '<rect x="6" y="48" width="56" height="18" rx="5" fill="#000091"/><rect x="6" y="60" width="56" height="6" fill="#00006b"/><rect x="2" y="66" width="64" height="12" rx="3" fill="#b3261e"/>' +
+            '<rect x="10" y="52" width="14" height="4" rx="2" fill="#fff" opacity=".5"/></svg></div>' +
+            '<p class="mt-status"><span id="mt-step"></span><span class="mt-caret"></span></p>' +
+            '<div class="mt-bar"><i></i></div>' +
+            '<div class="mt-foot"><span id="mt-count">Nouvelle vérification dans 10 s</span><button type="button" id="mt-retry">Réessayer</button></div>' +
+            '<details><summary>Détails pour l’administrateur</summary><code id="mt-details"></code></details>' +
+            '<p class="mt-ref">Dossier n° ' + ref + '</p></div>';
+          document.body.appendChild(el);
+          document.getElementById('mt-details').textContent = (firstError ? 'Erreur : ' + firstError + '\n' : 'Aucune erreur : la page n’a pas répondu à temps.\n') +
+            'Tentatives : ' + tries + '\nNavigateur : ' + navigator.userAgent;
+
+          // Texte « machine à écrire » qui change d'étape.
+          var stepEl = document.getElementById('mt-step'), si = Math.floor(Math.random() * STEPS.length), ci = 0;
+          setInterval(function () {
+            var t = STEPS[si] + '…';
+            if (ci <= t.length) { stepEl.textContent = t.slice(0, ci++); return; }
+            if (ci++ > t.length + 25) { ci = 0; si = (si + 1) % STEPS.length; }
+          }, 55);
+
+          // Vérification automatique toutes les 10 s ; recharge dès que la nouvelle version répond.
+          var left = 10, countEl = document.getElementById('mt-count'), busy = false;
+          function attempt() {
+            if (busy) return; busy = true; countEl.textContent = 'Vérification…';
+            check(function (ok) {
+              busy = false;
+              if (ok && tries < 6) { try { sessionStorage.setItem('mt-tries', String(tries + 1)); sessionStorage.removeItem('asset-retry'); } catch (e) {} reload(); return; }
+              left = ok ? 30 : 10;
+              countEl.textContent = ok ? 'Le site répond mais ne s’ouvre pas : réessayez' : 'Pas encore prêt · nouvelle vérification dans ' + left + ' s';
+            });
+          }
+          setInterval(function () { if (busy) return; left--; if (left <= 0) attempt(); else countEl.textContent = 'Nouvelle vérification dans ' + left + ' s'; }, 1000);
+          document.getElementById('mt-retry').onclick = function () { try { sessionStorage.removeItem('mt-tries'); sessionStorage.removeItem('asset-retry'); } catch (e) {} reload(); };
+
+          // Si le site finit par s'afficher, l'écran disparaît.
+          var root = document.getElementById('root');
+          if (root && window.MutationObserver) new MutationObserver(function () { if (!rootEmpty()) { try { sessionStorage.removeItem('mt-tries'); } catch (e) {} el.remove(); } }).observe(root, { childList: true });
+        }
+        window.__showMaintenance = show;
+
         function fail() {
           var again = false;
           try { again = sessionStorage.getItem('asset-retry') === '1'; sessionStorage.setItem('asset-retry', '1'); } catch (e) {}
-          if (!again) { var u = new URL(location.href); u.searchParams.set('v', String(Date.now())); location.replace(u.toString()); return; }
-          var root = document.getElementById('root');
-          if (root && !root.childElementCount) root.innerHTML = '<p style="font:16px system-ui;padding:24px;text-align:center">Le site est en cours de mise à jour. Rechargez la page dans une minute.</p>';
+          if (!again) { reload(); return; }
+          if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
         }
         window.addEventListener('error', function (e) {
           var t = e.target;
           if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && /\/assets\//.test(t.src || t.href || '')) fail();
         }, true);
         window.addEventListener('vite:preloadError', function (e) { e.preventDefault(); fail(); });
-        // Erreur JavaScript avant l'affichage : message lisible au lieu d'une page blanche.
-        var firstError = null;
-        window.addEventListener('error', function (e) { if (!firstError && e.message) firstError = e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); });
-        window.addEventListener('unhandledrejection', function (e) { if (!firstError) firstError = 'Promesse rejetée : ' + (e.reason && e.reason.message || e.reason); });
-        setTimeout(function () {
-          var root = document.getElementById('root');
-          if (root && !root.childElementCount) {
-            var p = document.createElement('div');
-            p.style.cssText = 'font:15px system-ui;max-width:600px;margin:48px auto;padding:16px';
-            p.textContent = 'La page ne s’affiche pas. ' + (firstError ? 'Erreur : ' + firstError + ' — ' : '') + 'Navigateur : ' + navigator.userAgent + '. Faites une capture et envoyez-la à l’administrateur.';
-            root.appendChild(p);
-          }
-        }, 8000);
+        // Rien d'affiché après 8 s : écran de mise à jour (avec les détails techniques repliés).
+        setTimeout(function () { if (rootEmpty()) show(); }, 8000);
+        // Site affiché normalement : on remet les compteurs à zéro.
+        setTimeout(function () { if (!rootEmpty()) { try { sessionStorage.removeItem('mt-tries'); sessionStorage.removeItem('asset-retry'); } catch (e) {} } }, 15000);
       })();
     </script>
   </head>
