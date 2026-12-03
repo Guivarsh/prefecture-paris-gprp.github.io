@@ -26,9 +26,9 @@ select tests.ok((select message from public.discord_outbox where event_type = 'p
 select tests.ok((select count(*) from public.discord_outbox where company_id = (select closed from c)) = 0,
   'une entreprise sous fermeture administrative ne reçoit pas de relance déclarative');
 set role service_role;
--- Mardi 24/11 18:30 Paris : rappel
-select tests.ok((public.fiscal_tick('2026-11-24 17:30:00+00') ->> 'reminded')::int = 1, 'mardi 18h : rappel de l''échéance');
-select tests.ok((public.fiscal_tick('2026-11-24 16:30:00+00') ->> 'reminded')::int = 0, 'pas de rappel avant 18h');
+-- Mardi 24/11 22:15 Paris (échéance 23h59) : rappel 2 h avant
+select tests.ok((public.fiscal_tick('2026-11-24 20:30:00+00') ->> 'reminded')::int = 0, 'pas de rappel plus de 2 h avant l''échéance');
+select tests.ok((public.fiscal_tick('2026-11-24 21:15:00+00') ->> 'reminded')::int = 1, '2 h avant l''échéance : rappel');
 -- Mercredi 25/11 00:05 Paris : manquante
 select tests.ok((public.fiscal_tick('2026-11-24 23:05:00+00') ->> 'missing')::int = 1, 'mercredi : déclaration manquante signalée');
 reset role;

@@ -71,7 +71,7 @@ export function TaxRulesPage() {
                 {kv('Majoration de taxation d’office', p.majorationOffice != null ? `${p.majorationOffice} %` : '—')}
                 {kv('Majoration de paiement tardif', p.majorationImpaye != null ? `${p.majorationImpaye} %` : '—')}
                 {kv('Délai de paiement', p.delaiPaiementJours != null ? `${p.delaiPaiementJours} jours` : '—')}
-                {kv('Rappel avant échéance', p.rappelEcheance?.actif ? `la veille à ${p.rappelEcheance.heure} h` : 'désactivé')}
+                {kv('Rappel avant échéance', p.rappelEcheance?.actif !== false ? `${p.rappelEcheance?.heuresAvant ?? 2} h avant l’échéance` : 'désactivé')}
                 {kv('Début du suivi', p.debutSuivi ?? '—')}
               </dl>
             </Card>
@@ -229,7 +229,7 @@ function RulesEditor({ current }: { current: RuleVersion }) {
   const errors = useMemo(() => validateParams(p), [p]);
   const changed = useMemo(() => diffParams(current.params, p), [current.params, p]);
   const up = (patch: Partial<TaxParams>) => setP((x) => ({ ...x, ...patch }));
-  const rappel = p.rappelEcheance ?? { actif: true, heure: 18 };
+  const rappel = { actif: p.rappelEcheance?.actif ?? true, heuresAvant: p.rappelEcheance?.heuresAvant ?? 2 };
 
   return (
     <>
@@ -262,12 +262,12 @@ function RulesEditor({ current }: { current: RuleVersion }) {
               <TextField label="Début du suivi" value={p.debutSuivi ?? ''} onChange={(e) => up({ debutSuivi: e.target.value.trim() })} hint="Format AAAA-Snn" />
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 px-4 py-3 text-sm">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={rappel.actif} onChange={(e) => up({ rappelEcheance: { ...rappel, actif: e.target.checked } })} /> Rappel Discord la veille de l’échéance</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={rappel.actif} onChange={(e) => up({ rappelEcheance: { ...rappel, actif: e.target.checked } })} /> Rappel Discord avant l’échéance</label>
               {rappel.actif && (
-                <span className="flex items-center gap-2">à
-                  <input type="number" min={0} max={23} aria-label="Heure du rappel" className="field-input tabular w-20"
-                    value={Number.isNaN(rappel.heure) ? '' : rappel.heure} onChange={(e) => up({ rappelEcheance: { ...rappel, heure: e.target.value === '' ? Number.NaN : Number(e.target.value) } })} />
-                  h (heure de Paris)</span>)}
+                <span className="flex items-center gap-2">
+                  <input type="number" min={1} max={48} aria-label="Heures avant l’échéance" className="field-input tabular w-20"
+                    value={Number.isNaN(rappel.heuresAvant) ? '' : rappel.heuresAvant} onChange={(e) => up({ rappelEcheance: { ...rappel, heuresAvant: e.target.value === '' ? Number.NaN : Number(e.target.value) } })} />
+                  h avant l’échéance (envoi à {Number.isInteger(rappel.heuresAvant) && rappel.heuresAvant >= 1 && rappel.heuresAvant <= 24 ? `${String(24 - rappel.heuresAvant).padStart(2, '0')}h00` : '—'}, heure de Paris)</span>)}
             </div>
           </Card>
           <Card title="Exonération de démarrage" description="Réduction appliquée aux premières semaines d’activité d’une entreprise." icon={<Percent />}>

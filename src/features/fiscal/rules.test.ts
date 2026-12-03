@@ -4,7 +4,7 @@ const base: TaxParams = {
   baremeIS: [{ taux: 0, jusqua: 20000, libelle: '' }, { taux: 17, jusqua: 100000, libelle: '' }, { taux: 45, jusqua: null, libelle: '' }],
   baremeCot: [{ taux: 0, jusqua: 20000, libelle: '' }, { taux: 80, jusqua: null, libelle: 'Surtaxe infraction' }],
   baremeCotBase: 'individuel', majoration: 10, majorationOffice: 40, delaiJours: 2, delaiPaiementJours: 2,
-  exoActive: true, exoIS: 85, exoCot: 35, exoPeriodes: 3, exoDegressif: true, debutSuivi: '2026-S42', rappelEcheance: { actif: true, heure: 18 },
+  exoActive: true, exoIS: 85, exoCot: 35, exoPeriodes: 3, exoDegressif: true, debutSuivi: '2026-S42', rappelEcheance: { actif: true, heuresAvant: 2 },
 };
 
 describe('règles fiscales', () => {
