@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-app="prefecture-rp">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon-gp.png" />
@@ -53,6 +53,7 @@
       #mt .mt-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:13px;color:#4b5a66;text-align:left}
       #mt button{appearance:none;border:0;border-radius:10px;background:#000091;color:#fff;font:600 14px/1 inherit;padding:11px 14px;cursor:pointer;white-space:nowrap}
       #mt button:active{transform:translateY(1px)}
+      #mt .mt-act{display:flex;align-items:center;gap:14px;flex-shrink:0}#mt #mt-home{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
       #mt details{margin-top:14px;text-align:left;font-size:12px;color:#4b5a66}
       #mt summary{cursor:pointer}
       #mt code{display:block;margin-top:6px;word-break:break-word;white-space:pre-wrap;font:11px/1.4 ui-monospace,Menlo,monospace}
@@ -102,6 +103,9 @@
         function show() {
           if (shown || !document.body) return; shown = true;
           var tries = 0; try { tries = +(sessionStorage.getItem('mt-tries') || 0); } catch (e) {}
+          // Mode « page introuvable » : page de secours servie par le service worker
+          // quand GitHub Pages renvoie sa propre erreur 404 (site en cours de publication).
+          var lost = !!window.__MT_404;
           var ref = 'MAJ-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
           var el = document.createElement('div');
           el.id = 'mt'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
@@ -112,19 +116,20 @@
           el.innerHTML = '<div class="mt-grid"></div>' + sheets +
             '<div class="mt-card"><div class="mt-flag"></div>' +
             '<p class="mt-head">PRÉFECTURE DE POLICE · GRAND PARIS</p>' +
-            '<h1>Mise à jour en cours</h1><p class="mt-sub">Le site reçoit sa nouvelle version. Il revient tout seul dans un instant.</p>' +
+            (lost ? '<h1>Page momentanément introuvable</h1><p class="mt-sub">Le site est peut-être en train d’être mis à jour. Il revient tout seul dans un instant.</p>'
+              : '<h1>Mise à jour en cours</h1><p class="mt-sub">Le site reçoit sa nouvelle version. Il revient tout seul dans un instant.</p>') +
             '<div class="mt-stage" aria-hidden="true"><div class="mt-shadow"></div><div class="mt-paper"><div class="mt-line"></div><div class="mt-line"></div><div class="mt-line s"></div>' +
-            '<div class="mt-print">MIS À JOUR</div></div>' +
+            '<div class="mt-print">' + (lost ? 'EN COURS' : 'MIS À JOUR') + '</div></div>' +
             '<svg class="mt-stamp" viewBox="0 0 68 92"><rect x="24" y="2" width="20" height="30" rx="10" fill="#14202b"/><rect x="29" y="30" width="10" height="20" fill="#3b4652"/>' +
             '<rect x="6" y="48" width="56" height="18" rx="5" fill="#000091"/><rect x="6" y="60" width="56" height="6" fill="#00006b"/><rect x="2" y="66" width="64" height="12" rx="3" fill="#b3261e"/>' +
             '<rect x="10" y="52" width="14" height="4" rx="2" fill="#fff" opacity=".5"/></svg></div>' +
             '<p class="mt-status"><span id="mt-step"></span><span class="mt-caret"></span></p>' +
             '<div class="mt-bar"><i></i></div>' +
-            '<div class="mt-foot"><span id="mt-count">Nouvelle vérification dans 10 s</span><button type="button" id="mt-retry">Réessayer</button></div>' +
+            '<div class="mt-foot"><span id="mt-count">Nouvelle vérification dans 10 s</span><span class="mt-act">' + (lost ? '<a href="/" id="mt-home">Accueil</a>' : '') + '<button type="button" id="mt-retry">Réessayer</button></span></div>' +
             '<details><summary>Détails pour l’administrateur</summary><code id="mt-details"></code></details>' +
             '<p class="mt-ref">Dossier n° ' + ref + '</p></div>';
           document.body.appendChild(el);
-          document.getElementById('mt-details').textContent = (firstError ? 'Erreur : ' + firstError + '\n' : 'Aucune erreur : la page n’a pas répondu à temps.\n') +
+          document.getElementById('mt-details').textContent = (lost ? 'Adresse introuvable pour l’instant : ' + location.pathname + '\n' : '') + (lost ? '' : firstError ? 'Erreur : ' + firstError + '\n' : 'Aucune erreur : la page n’a pas répondu à temps.\n') +
             'Tentatives : ' + tries + '\nNavigateur : ' + navigator.userAgent;
 
           // Texte « machine à écrire » qui change d'étape.
@@ -154,6 +159,7 @@
           if (root && window.MutationObserver) new MutationObserver(function () { if (!rootEmpty()) { try { sessionStorage.removeItem('mt-tries'); } catch (e) {} el.remove(); } }).observe(root, { childList: true });
         }
         window.__showMaintenance = show;
+        if (window.__MT_404) { if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); return; }
 
         function fail() {
           var again = false;

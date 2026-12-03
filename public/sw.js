@@ -1,7 +1,45 @@
-/* Service worker : réception des notifications (Web Push) et ouverture de la
- * bonne page au clic. Aucune mise en cache : le site est toujours à jour. */
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+/* Service worker : réception des notifications (Web Push), ouverture de la
+ * bonne page au clic, et page de secours « mise à jour en cours ».
+ * Seule la page de secours est mise en cache : le site est toujours à jour. */
+const MT_CACHE = 'maintenance-v1';
+const MT_PAGE = '/maintenance.html';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(MT_CACHE).then((c) => c.add(new Request(MT_PAGE, { cache: 'reload' }))).catch(() => undefined).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== MT_CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+// Pendant une publication, GitHub Pages peut renvoyer sa propre page « 404 File not found »
+// (ou une erreur serveur) : on affiche alors la page de secours animée, qui recharge
+// toute seule dès que le site répond. Notre propre 404.html (routes profondes) passe normalement.
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.mode !== 'navigate' || req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const fallback = async () => (await caches.match(MT_PAGE, { cacheName: MT_CACHE })) || null;
+    try {
+      const res = await fetch(req);
+      if (res.status === 404 || res.status >= 500) {
+        const body = await res.clone().text().catch(() => '');
+        if (!body.includes('data-app="prefecture-rp"')) {
+          const page = await fallback();
+          if (page) return new Response(await page.text(), { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+        }
+      } else if (res.ok) {
+        // Garde la page de secours à jour (sans bloquer la navigation).
+        event.waitUntil(caches.open(MT_CACHE).then((c) => c.add(new Request(MT_PAGE, { cache: 'no-cache' }))).catch(() => undefined));
+      }
+      return res;
+    } catch (e) {
+      const page = await fallback();
+      if (page) return new Response(await page.text(), { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+      throw e;
+    }
+  })());
+});
 
 self.addEventListener('push', (event) => {
   let data = {};
