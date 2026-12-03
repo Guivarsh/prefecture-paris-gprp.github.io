@@ -49,21 +49,24 @@ select tests.logout();
 set role anon;
 select tests.ok((select name from public.citizen_booking_agents()) = 'Anna ACCUEIL', 'agent ouvert visible du public');
 select tests.ok((select count(*) from public.citizen_free_slots((select agent from k), current_date + 1)) > 10, 'créneaux libres visibles sans connexion');
-select tests.throws($$select public.citizen_appointment_request((select agent from k), now() + interval '1 day', 'X', 'Y', 'Motif')$$, 'demande refusée sans connexion', '42501');
+select tests.throws($$select public.citizen_appointment_request((select agent from k), now() + interval '1 day', 'Motif')$$, 'demande refusée sans connexion', '42501');
 reset role;
 
 -- Demande d'un citoyen (compte en attente, sans demande d'accès)
+-- Identité vérifiée (le parcours complet est testé dans test_46)
+insert into public.citizen_identities(profile_id, last_name, first_name, birth_date, id_number, image_path, status)
+values ((select citizen from u), 'LAMBDA', 'Jean, Pierre', '1990-04-07', 'CNI0000081', 'x', 'verifie');
 create temp table s as select starts_at from public.citizen_free_slots((select agent from k), current_date + 2) order by starts_at limit 3;
 grant select on s to authenticated;
 select tests.login((select citizen from u));
-update k set req = public.citizen_appointment_request((select agent from k), (select min(starts_at) from s), 'lambda', 'jean', 'Carte grise');
-select tests.throws($$select public.citizen_appointment_request((select agent from k), (select min(starts_at) from s), 'lambda', 'jean', 'Doublon')$$, 'créneau déjà demandé', '22023');
+update k set req = public.citizen_appointment_request((select agent from k), (select min(starts_at) from s), 'Carte grise');
+select tests.throws($$select public.citizen_appointment_request((select agent from k), (select min(starts_at) from s), 'Doublon')$$, 'créneau déjà demandé', '22023');
 select tests.ok((select count(*) from public.citizen_my_appointments()) = 1, 'le citoyen voit sa demande');
 select tests.logout();
-select tests.ok((select access_kind from public.profiles where id = (select citizen from u)) = 'citoyen', 'compte marqué citoyen');
 select tests.ok(exists (select 1 from public.notifications where user_id = (select agent from u) and title like 'Demande de rendez-vous citoyen%'), 'agent notifié');
 
 select tests.login((select other from u));
+select tests.throws($$select public.citizen_appointment_request((select agent from k), (select max(starts_at) from s), 'Sans carte')$$, 'rendez-vous refusé sans identité vérifiée', '42501');
 select tests.ok((select count(*) from public.citizen_appointments) = 0, 'un autre citoyen ne voit pas la demande');
 select tests.throws($$select public.citizen_appointment_decide((select req from k), 'accepter')$$, 'un citoyen ne peut pas accepter', '42501');
 select tests.throws($$select public.citizen_appointment_cancel((select req from k))$$, 'ni annuler la demande d''un autre', 'P0002');
@@ -75,13 +78,13 @@ select tests.ok((select count(*) from public.citizen_appointments_inbox() where 
 select public.citizen_appointment_decide((select req from k), 'accepter', 'À bientôt');
 select tests.logout();
 select tests.ok((select status = 'accepte' and appointment_id is not null and scheduled_start = requested_start from public.citizen_appointments where id = (select req from k)), 'demande acceptée');
-select tests.ok((select expected_visitor and visitor_last_name = 'LAMBDA' and visitor_discord_id = '500000000000000081'
+select tests.ok((select expected_visitor and visitor_last_name = 'LAMBDA' and visitor_first_name = 'Jean' and visitor_birth_date = '1990-04-07' and visitor_discord_id = '500000000000000081'
   from public.appointments a join public.citizen_appointments c on c.appointment_id = a.id where c.id = (select req from k)), 'rendez-vous créé au calendrier, visiteur attendu');
 select tests.ok(exists (select 1 from public.notifications where user_id = (select citizen from u) and title like 'Rendez-vous accepté%'), 'citoyen notifié de l''acceptation');
 
 -- Contre-proposition, déclinée puis acceptée
 select tests.login((select citizen from u));
-update k set req2 = public.citizen_appointment_request((select agent from k), (select max(starts_at) from s), 'Lambda', 'Jean', 'Permis');
+update k set req2 = public.citizen_appointment_request((select agent from k), (select max(starts_at) from s), 'Permis');
 select tests.logout();
 select tests.login((select agent from u));
 select tests.throws($$select public.citizen_appointment_decide((select req2 from k), 'proposer', null, (select min(starts_at) from s))$$, 'contre-proposition sur un créneau occupé refusée', '22023');
@@ -91,7 +94,7 @@ select tests.logout();
 select tests.login((select citizen from u));
 select public.citizen_appointment_respond((select req2 from k), true);
 select tests.ok((select status = 'accepte' and scheduled_start = proposed_start from public.citizen_appointments where id = (select req2 from k)), 'contre-proposition acceptée par le citoyen');
-update k set req3 = public.citizen_appointment_request((select agent from k), (select starts_at from s order by starts_at offset 1 limit 1), 'Lambda', 'Jean', 'Renseignement');
+update k set req3 = public.citizen_appointment_request((select agent from k), (select starts_at from s order by starts_at offset 1 limit 1), 'Renseignement');
 select tests.logout();
 select tests.login((select agent from u));
 select public.citizen_appointment_decide((select req3 from k), 'refuser', 'Adressez-vous au guichet');

@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck, CalendarPlus, Check, Clock, LogIn, LogOut, UserRound, X } from 'lucide-react';
+import { BadgeCheck, CalendarCheck, CalendarPlus, Check, Clock, IdCard, LogIn, LogOut, ScanLine, UserRound, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
 import { AsyncView } from '@/components/ui/AsyncView';
 import { Alert, Badge, EmptyState } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
-import { TextArea, TextField } from '@/components/ui/Field';
+import { TextArea } from '@/components/ui/Field';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { addDays, dayKey, dayLabel, timeLabel } from '@/features/calendar/dates';
-import { HISTORY_LABEL, REQUEST_STATUS, requestWhen, type BookingAgent, type MyRequest } from './api';
+import { formatDate } from '@/lib/format';
+import { IdCardReader } from '@/features/security/idcard/IdCardReader';
+import { firstGiven, HISTORY_LABEL, REQUEST_STATUS, requestWhen, toJpeg, type BookingAgent, type CitizenIdentity, type MyRequest } from './api';
 import { Heading } from './CitizenPages';
 
 const longDate = (iso: string) => `${dayLabel(dayKey(new Date(iso)))} à ${timeLabel(iso)}`;
@@ -27,11 +29,11 @@ export function CitizenAppointmentsPage() {
       <div className="max-w-xl rounded-xl border border-border bg-surface p-6 shadow-sm">
         <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-primary-soft text-primary"><CalendarCheck className="h-5 w-5" /></span>
         <p className="font-semibold">Connexion requise</p>
-        <p className="mt-1 text-sm text-muted">Pour demander un rendez-vous et recevoir la réponse, connectez-vous avec votre compte Discord. Aucune validation n’est nécessaire : vous pourrez faire votre demande immédiatement.</p>
+        <p className="mt-1 text-sm text-muted">Pour demander un rendez-vous et recevoir la réponse, connectez-vous avec votre compte Discord.</p>
         <ol className="mt-4 space-y-1 text-sm">
-          <li>1. Choisissez l’agent et un créneau libre.</li>
-          <li>2. L’agent accepte, refuse ou vous propose un autre créneau.</li>
-          <li>3. Suivez la réponse ici, dans « Mes demandes ».</li>
+          <li>1. Finalisez votre compte avec une capture de votre carte d’identité (du jeu).</li>
+          <li>2. Choisissez l’agent et un créneau libre.</li>
+          <li>3. L’agent accepte, refuse ou vous propose un autre créneau : suivez la réponse ici.</li>
         </ol>
         <Button className="mt-5 h-11 w-full sm:w-auto" onClick={() => void signIn('/citoyens/rendez-vous')}><LogIn /> Se connecter avec Discord</Button>
       </div>
@@ -45,12 +47,65 @@ export function CitizenAppointmentsPage() {
         <UserRound className="h-4 w-4 text-muted" /><span className="min-w-0 flex-1 truncate">Connecté : <strong>{profile?.discord_username ?? 'Compte Discord'}</strong></span>
         <Button size="sm" variant="ghost" onClick={() => void signOut()}><LogOut /> Se déconnecter</Button>
       </div>
-      {blocked ? <Alert tone="danger">Votre compte ne permet pas de demander un rendez-vous.</Alert> : <Requests />}
+      {blocked ? <Alert tone="danger">Votre compte ne permet pas de demander un rendez-vous.</Alert> : <IdentityGate />}
     </>
   );
 }
 
-function Requests() {
+/** Le compte doit être finalisé (carte d'identité vérifiée) pour demander un rendez-vous. */
+function IdentityGate() {
+  const { session } = useAuth();
+  const toast = useToast();
+  const uid = session!.user.id;
+  const q = useQuery(async () => unwrap(await supabase.from('citizen_identities').select('*').eq('profile_id', uid).maybeSingle()) as CitizenIdentity | null, [uid]);
+  const [scan, setScan] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <AsyncView state={{ ...q, data: q.loading && q.data === null ? null : { id: q.data } }}>{({ id }) => (<>
+      {id?.status === 'verifie' ? (
+        <p className="mb-5 flex flex-wrap items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm">
+          <BadgeCheck className="h-4 w-4 text-success" /><span><strong>Compte finalisé</strong> — {firstGiven(id.first_name)} {id.last_name}, né(e) le {formatDate(id.birth_date)}</span>
+        </p>
+      ) : (
+        <div className="mb-6 max-w-xl rounded-xl border border-border bg-surface p-5 shadow-sm">
+          <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-primary-soft text-primary"><IdCard className="h-5 w-5" /></span>
+          <p className="font-semibold">{id?.status === 'a_verifier' ? 'Carte en cours de vérification' : 'Finalisez votre compte'}</p>
+          {id?.status === 'a_verifier' ? (
+            <p className="mt-1 text-sm text-muted">Votre carte ({firstGiven(id.first_name)} {id.last_name}) n’a pas pu être validée automatiquement : un agent de la Préfecture la vérifie. Vous pourrez demander un rendez-vous dès la validation.</p>
+          ) : (<>
+            <p className="mt-1 text-sm text-muted">Envoyez une capture d’écran de la <strong>carte d’identité de votre personnage</strong>. Elle est lue automatiquement : si la lecture est nette, votre compte est finalisé immédiatement ; sinon un agent la vérifie.</p>
+            {id?.status === 'refuse' && <div className="mt-3"><Alert tone="danger" title="Carte non validée">{id.decision_note ?? 'Envoyez une nouvelle capture.'}</Alert></div>}
+            <p className="mt-3 text-xs text-muted">Uniquement la carte du jeu, jamais une vraie pièce d’identité. La capture est conservée pour le contrôle et visible des seuls agents habilités.</p>
+            <Button className="mt-4" onClick={() => setScan(true)}><ScanLine /> Envoyer ma carte d’identité</Button>
+          </>)}
+        </div>
+      )}
+      {id?.status === 'verifie' ? <Requests /> : <MyRequestsOnly />}
+      {scan && <IdCardReader title="Ma carte d’identité" useLabel="Envoyer pour vérification" busy={busy}
+        note="Sur téléphone : prenez une capture de la carte dans le jeu. La lecture se fait dans votre navigateur."
+        onClose={() => setScan(false)}
+        onUse={async ({ fields, ocr, doubtful, source }) => {
+          setBusy(true);
+          try {
+            const path = `${uid}/${crypto.randomUUID()}.jpg`;
+            const up = await supabase.storage.from('citizen-ids').upload(path, await toJpeg(source), { contentType: 'image/jpeg', upsert: false });
+            if (up.error) throw up.error;
+            const status = unwrap(await supabase.rpc('citizen_identity_submit', { p_fields: fields, p_ocr: ocr, p_doubtful: doubtful, p_image: path })) as string;
+            toast(status === 'verifie' ? 'success' : 'info', status === 'verifie' ? 'Identité vérifiée : votre compte est finalisé' : 'Carte envoyée : un agent va la vérifier');
+            setScan(false); await q.reload();
+          } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+        }} />}
+    </>)}</AsyncView>
+  );
+}
+
+/** Sans identité vérifiée : consultation des demandes passées uniquement. */
+function MyRequestsOnly() {
+  const q = useQuery(async () => unwrap(await supabase.rpc('citizen_my_appointments')) as MyRequest[], []);
+  return q.data && q.data.length > 0 ? <Requests readOnly /> : null;
+}
+
+function Requests({ readOnly = false }: { readOnly?: boolean }) {
   const toast = useToast();
   const q = useQuery(async () => unwrap(await supabase.rpc('citizen_my_appointments')) as MyRequest[], []);
   const [creating, setCreating] = useState(false);
@@ -63,7 +118,7 @@ function Requests() {
   };
   return (
     <div className="space-y-6">
-      {creating
+      {readOnly ? null : creating
         ? <NewRequest onCancel={() => setCreating(false)} onDone={async () => { setCreating(false); await q.reload(); }} />
         : <Button onClick={() => setCreating(true)}><CalendarPlus /> Nouvelle demande de rendez-vous</Button>}
       <section>
@@ -107,7 +162,6 @@ function Requests() {
 }
 
 function NewRequest({ onCancel, onDone }: { onCancel: () => void; onDone: () => Promise<void> }) {
-  const { profile } = useAuth();
   const toast = useToast();
   const agents = useQuery(async () => unwrap(await supabase.rpc('citizen_booking_agents')) as BookingAgent[], []);
   const [agent, setAgent] = useState<BookingAgent | null>(null);
@@ -115,13 +169,11 @@ function NewRequest({ onCancel, onDone }: { onCancel: () => void; onDone: () => 
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   const [day, setDay] = useState(today);
   const [slot, setSlot] = useState<string | null>(null);
-  const [first, setFirst] = useState(profile?.first_name ?? '');
-  const [last, setLast] = useState(profile?.last_name ?? '');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const slots = useQuery(async () => (agent ? unwrap(await supabase.rpc('citizen_free_slots', { p_agent: agent.id, p_day: day })) as { starts_at: string }[] : []), [agent?.id, day]);
   useEffect(() => setSlot(null), [agent?.id, day]);
-  const ready = agent && slot && first.trim() && last.trim() && reason.trim().length >= 3;
+  const ready = agent && slot && reason.trim().length >= 3;
 
   return (
     <div className="space-y-5 rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6">
@@ -152,17 +204,13 @@ function NewRequest({ onCancel, onDone }: { onCancel: () => void; onDone: () => 
               className={`rounded-lg border py-2 text-sm ${slot === s.starts_at ? 'border-primary bg-primary text-primary-ink' : 'border-border hover:bg-surface-2'}`}>{timeLabel(s.starts_at)}</button>))}</div>)}</AsyncView>
       </section>}
       {agent && slot && <section className="space-y-3">
-        <p className="field-label">3. Vos informations</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Prénom (RP)" required maxLength={80} value={first} onChange={(e) => setFirst(e.target.value)} />
-          <TextField label="Nom (RP)" required maxLength={80} value={last} onChange={(e) => setLast(e.target.value)} />
-        </div>
+        <p className="field-label">3. Motif</p>
         <TextArea label="Motif du rendez-vous" required rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         <p className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm"><Clock className="h-4 w-4 text-muted" /> {longDate(slot)} avec {agent.name}</p>
         <Button loading={busy} disabled={!ready} onClick={async () => {
           setBusy(true);
           try {
-            unwrap(await supabase.rpc('citizen_appointment_request', { p_agent: agent.id, p_start: slot, p_last_name: last, p_first_name: first, p_reason: reason }));
+            unwrap(await supabase.rpc('citizen_appointment_request', { p_agent: agent.id, p_start: slot, p_reason: reason }));
             toast('success', 'Demande envoyée : l’agent va vous répondre');
             await onDone();
           } catch (e) { toast('danger', errorMessage(e)); setBusy(false); await slots.reload(); }

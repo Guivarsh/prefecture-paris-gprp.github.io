@@ -67,6 +67,7 @@ import { CitizenArretesPage, CitizenHome, CitizenInfoPage } from '@/features/cit
 import { CitizenAppointmentsPage } from '@/features/citizen/CitizenAppointments';
 import { CitizenAdminPage } from '@/features/citizen/CitizenAdminPage';
 import { CitizenInboxPage } from '@/features/citizen/CitizenInboxPage';
+import { CitizenIdentitiesPage } from '@/features/citizen/CitizenIdentitiesPage';
 
 /** Après le retour de Discord, rouvre la page demandée (ex. rendez-vous citoyen). */
 function ReturnAfterLogin() {
@@ -235,6 +236,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['citizens.publish'] }} />}>
             <Route path="espace-citoyen" element={<CitizenAdminPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['citizens.identities'] }} />}>
+            <Route path="identites-citoyens" element={<CitizenIdentitiesPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.activity'] }} />}>
             <Route path="admin/activite" element={<ActivityPage />} />

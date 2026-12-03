@@ -11,7 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { addDays, dayKey, dayLabel, parisInstant, timeLabel } from '@/features/calendar/dates';
 import { HISTORY_LABEL, REQUEST_STATUS, requestWhen, type InboxRequest } from './api';
 
@@ -52,6 +52,9 @@ export function CitizenInboxPage() {
                   <span className="ml-auto text-muted">Reçue le {formatDateTime(r.created_at)}</span>
                 </div>
                 <p className="mt-2 font-semibold">{r.citizen_name}{r.discord_username && <span className="font-normal text-muted"> · @{r.discord_username}</span>}</p>
+                {r.id_number && <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                  {r.identity_verified ? <Badge tone="success">Identité vérifiée</Badge> : <Badge tone="danger">Identité non vérifiée</Badge>}
+                  Né(e) le {formatDate(r.birth_date)} · carte n° <span className="font-mono">{r.id_number}</span></p>}
                 <p className="text-sm"><CalendarClock className="mr-1 inline h-4 w-4 text-muted" />{longDate(requestWhen(r))} · {r.duration_minutes} min
                   {r.status === 'contre_proposition' && <span className="text-muted"> (proposé ; demandé : {longDate(r.requested_start)})</span>}</p>
                 <p className="mt-1 text-sm">{r.reason}</p>

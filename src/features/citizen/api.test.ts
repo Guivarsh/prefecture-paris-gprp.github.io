@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arreteState, requestWhen } from './api';
+import { arreteState, firstGiven, reasonLabel, requestWhen } from './api';
 
 describe('espace citoyen', () => {
   const base = { effective_from: null as string | null, effective_until: null as string | null, status: 'publie' as const };
@@ -17,5 +17,11 @@ describe('espace citoyen', () => {
     expect(requestWhen({ ...r, status: 'contre_proposition' })).toBe('B');
     expect(requestWhen({ ...r, status: 'accepte' })).toBe('C');
     expect(requestWhen({ ...r, status: 'refuse' })).toBe('A');
+  });
+  it('identité : libellés des contrôles et prénom d’usage', () => {
+    expect(reasonLabel('Corrigé à la main : last_name')).toBe('Corrigé à la main : nom');
+    expect(reasonLabel('Lecture incertaine : birth_date')).toBe('Lecture incertaine : date de naissance');
+    expect(reasonLabel('Numéro de document déjà utilisé par un autre compte')).toBe('Numéro de document déjà utilisé par un autre compte');
+    expect(firstGiven('Marie, Louise')).toBe('Marie');
   });
 });
