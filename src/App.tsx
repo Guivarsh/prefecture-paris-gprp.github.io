@@ -1,6 +1,7 @@
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from '@/auth/AuthProvider';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { AuthProvider, RETURN_KEY, useAuth } from '@/auth/AuthProvider';
 import { RequirePermission, RequireSession } from '@/auth/guards';
 import { ToastProvider } from '@/components/ui/Toast';
 import { AppShell } from '@/components/layout/AppShell';
@@ -61,10 +62,41 @@ import { EvaluationsPage, TrainingsPage } from '@/features/mgmt/HrDevPages';
 import { LicencePage, LicencesPage } from '@/features/mgmt/LicencePages';
 import { BackupPage, ControlsPage, RankingPage } from '@/features/mgmt/FinanceExtraPages';
 
+import { CitizenLayout } from '@/features/citizen/CitizenLayout';
+import { CitizenArretesPage, CitizenHome, CitizenInfoPage } from '@/features/citizen/CitizenPages';
+import { CitizenAppointmentsPage } from '@/features/citizen/CitizenAppointments';
+import { CitizenAdminPage } from '@/features/citizen/CitizenAdminPage';
+import { CitizenInboxPage } from '@/features/citizen/CitizenInboxPage';
+import { CitizenIdentitiesPage } from '@/features/citizen/CitizenIdentitiesPage';
+
+/** Après le retour de Discord, rouvre la page demandée (ex. rendez-vous citoyen). */
+function ReturnAfterLogin() {
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!session) return;
+    let to: string | null = null;
+    try { to = sessionStorage.getItem(RETURN_KEY); sessionStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
+    if (to && to.startsWith('/') && !to.startsWith('//')) navigate(to, { replace: true });
+  }, [session, navigate]);
+  return null;
+}
+
 export function AppRoutes() {
   return (
+    <>
+    <ReturnAfterLogin />
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
+      {/* Espace citoyen : public, hors session (la prise de rendez-vous demande une connexion Discord, sans validation). */}
+      <Route path="/citoyens" element={<CitizenLayout />}>
+        <Route index element={<CitizenHome />} />
+        <Route path="informations" element={<CitizenInfoPage />} />
+        <Route path="informations/:id" element={<CitizenInfoPage />} />
+        <Route path="arretes" element={<CitizenArretesPage />} />
+        <Route path="arretes/:id" element={<CitizenArretesPage />} />
+        <Route path="rendez-vous" element={<CitizenAppointmentsPage />} />
+      </Route>
       <Route path="/en-attente" element={<PendingPage />} />
       <Route path="/acces-bloque" element={<BlockedPage />} />
       <Route path="/candidature" element={<CandidatureStandalone />} />
@@ -93,6 +125,7 @@ export function AppRoutes() {
             <Route path="mes-contrats/:id" element={<ContractDetailPage mine />} />
             <Route path="mes-bulletins" element={<MyPayslipsPage />} />
             <Route path="disponibilites" element={<AvailabilityPage />} />
+            <Route path="rendez-vous-citoyens" element={<CitizenInboxPage />} />
             <Route path="messagerie" element={<MessagingPage />} />
             <Route path="messagerie/:id" element={<MessagingPage />} />
             <Route path="organigramme" element={<OrgChartPage />} />
@@ -201,6 +234,12 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['admin.backup'] }} />}>
             <Route path="admin/sauvegarde" element={<BackupPage />} />
           </Route>
+          <Route element={<RequirePermission check={{ any: ['citizens.publish'] }} />}>
+            <Route path="espace-citoyen" element={<CitizenAdminPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['citizens.identities'] }} />}>
+            <Route path="identites-citoyens" element={<CitizenIdentitiesPage />} />
+          </Route>
           <Route element={<RequirePermission check={{ any: ['admin.activity'] }} />}>
             <Route path="admin/activite" element={<ActivityPage />} />
           </Route>
@@ -208,6 +247,7 @@ export function AppRoutes() {
         </Route>
       </Route>
     </Routes>
+    </>
   );
 }
 

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity, AlertOctagon, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
+  Activity, AlertOctagon, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; check?: PermissionCheck; approvedOnly?: boolean }
@@ -26,6 +26,9 @@ export const NAVIGATION: NavGroup[] = [
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true },
+    { to: '/rendez-vous-citoyens', label: 'Demandes des citoyens', icon: Inbox, approvedOnly: true },
+    { to: '/espace-citoyen', label: 'Espace citoyen', icon: Globe, check: { any: ['citizens.publish'] } },
+    { to: '/identites-citoyens', label: 'Identités des citoyens', icon: IdCard, check: { any: ['citizens.identities'] } },
     { to: '/organigramme', label: 'Organigramme', icon: Network, approvedOnly: true },
     { to: '/reglement', label: 'Règlement intérieur', icon: BookOpen, approvedOnly: true },
   ] },

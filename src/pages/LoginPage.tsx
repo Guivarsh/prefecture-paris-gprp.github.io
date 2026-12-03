@@ -1,5 +1,5 @@
-import { Navigate, useLocation } from 'react-router-dom';
-import { Building2, FileCheck2, LogIn, ShieldCheck } from 'lucide-react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { ArrowRight, Building2, FileCheck2, Landmark, LogIn, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabaseConfigured } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
@@ -63,6 +63,11 @@ export function LoginPage() {
               <strong className="text-ink">Dirigeants d’entreprise :</strong> connectez-vous ici avec le compte Discord déclaré auprès des Finances
               publiques. Vous accédez directement à l’espace de votre entreprise (salariés, salaires, déclarations, imposition).
             </p>
+            <Link to="/citoyens" className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3 text-sm hover:border-primary/50">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><Landmark className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-medium">Espace citoyen</span><span className="block text-xs text-muted">Informations, arrêtés en vigueur, rendez-vous — sans compte agent</span></span>
+              <ArrowRight className="h-4 w-4 text-muted" />
+            </Link>
           </div>
         </div>
       </section>

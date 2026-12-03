@@ -9,20 +9,25 @@ import { errorMessage } from '@/lib/errors';
 import { PHOTO_ZONE, ZONES, type IdCardFields, type Rect } from './parse';
 import { createReader, cropPhoto, findCard, loadImage, readCard } from './reader';
 
-export interface IdCardResult { fields: IdCardFields; photo: Blob }
+/** fields : informations retenues ; ocr : telles que lues ; doubtful : champs lus avec un doute ; source : capture d'origine. */
+export interface IdCardResult { fields: IdCardFields; photo: Blob; ocr: IdCardFields; doubtful: (keyof IdCardFields)[]; source: Blob }
 
 const LABELS: Record<keyof IdCardFields, string> = {
   last_name: 'Nom', first_name: 'Prénoms', birth_date: 'Date de naissance', sex: 'Sexe', nationality: 'Nationalité', height_cm: 'Taille (cm)', id_number: 'N° du document',
 };
 
 /** Lecture d'une capture de carte d'identité : cadre ajustable, lecture des champs, photo recadrée. */
-export function IdCardReader({ onClose, onUse }: { onClose: () => void; onUse: (r: IdCardResult) => void }) {
+export function IdCardReader({ onClose, onUse, title = 'Lire une carte d’identité', useLabel = 'Utiliser ces informations', busy = false, note }: {
+  onClose: () => void; onUse: (r: IdCardResult) => void; title?: string; useLabel?: string; busy?: boolean; note?: string;
+}) {
   const [src, setSrc] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const [frame, setFrame] = useState<Rect>({ x: 0, y: 0, w: 1, h: 1 });
   const [readFrame, setReadFrame] = useState<Rect | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [fields, setFields] = useState<IdCardFields | null>(null);
   const [doubtful, setDoubtful] = useState<(keyof IdCardFields)[]>([]);
+  const [ocr, setOcr] = useState<{ fields: IdCardFields; doubtful: (keyof IdCardFields)[]; source: Blob } | null>(null);
+  const sourceRef = useRef<Blob | null>(null);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const worker = useRef<Promise<Worker> | null>(null);
@@ -38,7 +43,7 @@ export function IdCardReader({ onClose, onUse }: { onClose: () => void; onUse: (
       worker.current ??= createReader();
       const w = await worker.current;
       const [res, blob] = await Promise.all([readCard(w, canvas, f, (n, t) => setProgress(`Lecture de la carte… ${n}/${t}`)), cropPhoto(canvas, f)]);
-      setFields(res.fields); setDoubtful(res.doubtful); setPhoto({ blob, url: URL.createObjectURL(blob) });
+      setFields(res.fields); setDoubtful(res.doubtful); setOcr({ fields: { ...res.fields }, doubtful: res.doubtful, source: sourceRef.current! }); setPhoto({ blob, url: URL.createObjectURL(blob) });
       if (!res.fields.last_name) setError('Le nom n’a pas pu être lu : vérifiez le cadre de la carte ou saisissez les informations.');
     } catch (e) {
       worker.current = null;
@@ -51,6 +56,7 @@ export function IdCardReader({ onClose, onUse }: { onClose: () => void; onUse: (
     try {
       const canvas = await loadImage(file);
       const f = findCard(canvas);
+      sourceRef.current = file;
       setSrc({ canvas, url: URL.createObjectURL(file) }); setFrame(f); setFields(null); setPhoto(null);
       await read(canvas, f);
     } catch (e) { setError(errorMessage(e)); }
@@ -72,10 +78,11 @@ export function IdCardReader({ onClose, onUse }: { onClose: () => void; onUse: (
   const hint = (k: keyof IdCardFields) => (doubtful.includes(k) ? 'À vérifier' : undefined);
 
   return (
-    <Modal open size="lg" title="Lire une carte d’identité" onClose={onClose} footer={<>
+    <Modal open size="lg" title={title} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       {src && <Button variant="secondary" onClick={() => fileInput.current?.click()}><ImageUp /> Autre image</Button>}
-      <Button disabled={!fields || !photo || !!progress || !fields.last_name.trim()} onClick={() => fields && photo && onUse({ fields, photo: photo.blob })}>Utiliser ces informations</Button>
+      <Button loading={busy} disabled={!fields || !photo || !ocr || !!progress || !fields.last_name.trim()}
+        onClick={() => fields && photo && ocr && onUse({ fields, photo: photo.blob, ocr: ocr.fields, doubtful: ocr.doubtful, source: ocr.source })}>{useLabel}</Button>
     </>}>
       <input ref={fileInput} type="file" accept="image/*" className="hidden" aria-label="Image de la carte"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void load(f); }} />
@@ -85,7 +92,7 @@ export function IdCardReader({ onClose, onUse }: { onClose: () => void; onUse: (
           className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border px-6 py-10 text-center text-sm hover:border-primary">
           <ScanLine className="h-8 w-8 text-primary" />
           <span className="font-medium">Collez la capture de la carte (Ctrl+V), déposez-la ici ou cliquez pour la choisir</span>
-          <span className="text-muted">Sur téléphone : prenez la carte en photo. La lecture se fait dans votre navigateur ; seule la photo d’identité est conservée.</span>
+          <span className="text-muted">{note ?? 'Sur téléphone : prenez la carte en photo. La lecture se fait dans votre navigateur ; seule la photo d’identité est conservée.'}</span>
         </button>
       ) : (
         <div className="grid gap-5 md:grid-cols-[1.25fr_1fr]">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CalendarOff, Clock, Plus, Save, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarOff, Clock, Globe, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -110,8 +111,31 @@ function AgentAvailability({ agentId }: { agentId: string }) {
             </div>
           </div>)}</AsyncView>
       </Card>
-      <Exceptions agentId={agentId} title="Indisponibilités et congés" />
+      <div className="space-y-6">
+        <PublicBooking agentId={agentId} enabled={q.data?.settings?.public_booking ?? false} hasSlots={(q.data?.slots.length ?? 0) > 0} onChange={q.reload} />
+        <Exceptions agentId={agentId} title="Indisponibilités et congés" />
+      </div>
     </div>
+  );
+}
+
+/** Ouverture de l'agenda aux demandes de rendez-vous de l'espace citoyen. */
+function PublicBooking({ agentId, enabled, hasSlots, onChange }: { agentId: string; enabled: boolean; hasSlots: boolean; onChange: () => Promise<void> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card title="Espace citoyen" icon={<Globe />} description="Les citoyens voient vos créneaux libres et vous envoient des demandes ; vous acceptez, refusez ou proposez un autre créneau.">
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={enabled} disabled={busy} onChange={async (e) => {
+          setBusy(true);
+          try { unwrap(await supabase.rpc('availability_set_public', { p_agent: agentId, p_enabled: e.target.checked })); toast('success', e.target.checked ? 'Ouvert aux demandes des citoyens' : 'Fermé aux demandes des citoyens'); await onChange(); }
+          catch (err) { toast('danger', errorMessage(err)); } finally { setBusy(false); }
+        }} />
+        <span><strong>Ouvert aux demandes des citoyens</strong><br /><span className="text-xs text-muted">Votre nom, grade et service apparaissent dans l’espace citoyen. Les demandes arrivent dans « Demandes des citoyens ».</span></span>
+      </label>
+      {enabled && !hasSlots && <div className="mt-3"><Alert tone="warning">Aucune plage enregistrée : les citoyens ne vous verront pas tant que votre semaine type est vide.</Alert></div>}
+      {enabled && hasSlots && <Link to="/rendez-vous-citoyens" className="mt-3 inline-block text-sm text-primary underline">Voir les demandes reçues</Link>}
+    </Card>
   );
 }
 
