@@ -24,7 +24,7 @@ select tests.logout();
 select tests.login((select f1 from u));
 select tests.ok(public.budget_request_decide((select r2 from k), '[{"quantite":10}]') = 'accordee', 'sous le seuil : décision immédiate');
 select tests.ok(public.budget_request_decide((select r1 from k), '[{"quantite":2}]') = 'a_valider', 'au-delà du seuil : en attente de seconde validation');
-select tests.ok(private.envelope_balance((select mo from k)) = 470000 and (public.budget_account_summary((select pn from k)) ->> 'total')::bigint = 30000,
+select tests.ok(private.envelope_balance((select mo from k)) = 470000 and (public.budget_account_summary((select pref from k)) ->> 'total')::bigint = 970000,
   'rien n''est prélevé ni versé avant la seconde validation');
 select tests.throws($$select public.budget_request_validate((select r1 from k), true)$$, 'l''auteur ne peut pas valider sa propre décision', '42501');
 select tests.logout();

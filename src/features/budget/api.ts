@@ -45,7 +45,7 @@ export const REQUEST_STATUS: Record<RequestStatus, { label: string; tone: 'info'
 export const NATURE: Record<string, string> = { equipement: 'Équipement & moyens', vehicule: 'Véhicules', salaires: 'Salaires', autre: 'Autre' };
 export const MOVEMENT_KIND: Record<string, string> = {
   depot: 'Ajout de fonds', retrait: 'Retrait', transfert: 'Transfert', repartition: 'Répartition', demande: 'Demande accordée', contrat: 'Contrat',
-  impots: 'Impôts encaissés', salaires: 'Salaires versés', prevision: 'Prévision validée', import: 'Reprise', correction: 'Correction',
+  impots: 'Impôts encaissés', salaires: 'Salaires versés', prevision: 'Prévision validée', import: 'Reprise', correction: 'Correction', cloture: 'Clôture du compte',
 };
 export const ENVELOPE_MOVEMENT_KIND: Record<string, string> = {
   allocation: 'Allocation', reduction: 'Réduction', demande: 'Demande accordée', salaires: 'Salaires versés', correction: 'Correction', reprise: 'Reprise',

@@ -51,7 +51,7 @@ export function EnvelopesTab() {
           </p>
           <div className="grid gap-4 lg:grid-cols-2">{accounts.map((a) => (
             <Card key={a.id} title={a.name} icon={a.kind === 'prefecture' ? <Landmark /> : undefined}
-              actions={<Link className="text-sm underline" to={`/budget/compte/${a.id}`}>Compte : {formatEuro(a.total)}</Link>}>
+              actions={<Link className="text-sm underline" to={`/budget/compte/${a.id}`}>{a.kind === 'prefecture' ? `Compte : ${formatEuro(a.total)}` : 'Voir le service'}</Link>}>
               <EnvelopeCards envelopes={a.envelopes} onAdjust={manage ? (e, mode) => setAdjust({ e, account: a.name, mode }) : undefined} />
             </Card>))}
           </div>

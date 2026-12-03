@@ -73,13 +73,14 @@ export function AccountPage() {
             </div>} />
           {!s.active && <div className="mb-4"><Alert tone="warning">Ce compte est désactivé.</Alert></div>}
           <div className="space-y-6">
-            <Card title="Compte bancaire" icon={<Landmark />} actions={manage && <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => setFunds('add')}><ArrowDownLeft /> Ajouter</Button>
-              <Button size="sm" variant="secondary" onClick={() => setFunds('remove')}><ArrowUpRight /> Retirer</Button>
-              <Button size="sm" variant="secondary" onClick={() => setFunds('transfer')}>Transférer</Button></div>}>
-              <p className="text-3xl font-bold"><Amount value={s.total} /></p>
-              <p className="mt-1 text-xs text-muted">Argent réellement disponible sur le compte du service.</p>
-            </Card>
+            {s.kind === 'prefecture' ? (
+              <Card title="Compte bancaire" icon={<Landmark />} actions={manage && <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setFunds('add')}><ArrowDownLeft /> Ajouter</Button>
+                <Button size="sm" variant="secondary" onClick={() => setFunds('remove')}><ArrowUpRight /> Retirer</Button></div>}>
+                <p className="text-3xl font-bold"><Amount value={s.total} /></p>
+                <p className="mt-1 text-xs text-muted">Seul compte bancaire : il paie les demandes accordées des services et les salaires.</p>
+              </Card>
+            ) : <Alert tone="info">Les services publics n’ont pas de compte bancaire : le budget du service passe par ses enveloppes, et les demandes accordées sont payées par la Préfecture.</Alert>}
 
             <Card title="Enveloppes" icon={<PiggyBank />} description="Plafonds alloués par les finances : chaque demande accordée est prélevée sur l’enveloppe Salaires ou Moyens."
               actions={manage && <Button size="sm" variant="ghost" onClick={() => setEnvelope(true)}><Plus /> Nouvelle enveloppe</Button>}>
@@ -108,7 +109,8 @@ export function AccountPage() {
               ]} />
             </Card>
 
-            <Card title="Mouvements" description="Registre des écritures : rien n’est jamais modifié ni supprimé.">
+            {(s.kind === 'prefecture' || movements.length > 0) && <Card title={s.kind === 'prefecture' ? 'Mouvements' : 'Ancien compte bancaire (archive)'}
+              description={s.kind === 'prefecture' ? 'Registre des écritures : rien n’est jamais modifié ni supprimé.' : 'Historique conservé du compte bancaire clôturé du service.'}>
               <DataTable rows={movements} rowKey={(m) => m.id} empty="Aucun mouvement" columns={[
                 { key: 'd', header: 'Date', value: (m) => m.created_at, render: (m) => <span className="whitespace-nowrap text-xs">{formatDate(m.effective_on)}</span> },
                 { key: 'k', header: 'Opération', value: (m) => MOVEMENT_KIND[m.kind] ?? m.kind, render: (m) => <Badge>{MOVEMENT_KIND[m.kind] ?? m.kind}</Badge> },
@@ -116,7 +118,7 @@ export function AccountPage() {
                   {m.created_by_name && <span className="block text-xs text-muted">{m.created_by_name}</span>}</> },
                 { key: 'a', header: 'Montant', value: (m) => m.amount, render: (m) => <Amount value={m.amount} className={m.amount > 0 ? 'text-success' : ''} />, className: 'text-right' },
               ]} />
-            </Card>
+            </Card>}
 
             <Card title="Bulletins" icon={<FileImage />} description="Demandes, décisions et états de paye, tels qu’envoyés sur Discord.">
               <DocumentsList docs={docs} />
