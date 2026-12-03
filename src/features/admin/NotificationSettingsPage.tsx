@@ -13,7 +13,7 @@ import { renderTemplate, WEBHOOK_RE } from '@shared/discord.ts';
 import type { DocTemplate } from '@shared/budgetDocs.ts';
 import { kickDocuments } from '@/features/budget/api';
 import { DocumentTemplateEditor } from './DocumentTemplateEditor';
-import { ImageBadge, ImageModal, ImagePreview, NotificationImagesCard, NOTIFICATION_IMAGES } from './notificationImages';
+import { ImagePreview, NOTIFICATION_IMAGES } from './notificationImages';
 
 export interface NotificationEvent {
   code: string; category: string; label: string; description: string; variables: string[]; default_template: string;
@@ -43,7 +43,6 @@ export function NotificationSettingsPage() {
   }, []);
   const [edit, setEdit] = useState<NotificationEvent | null>(null);
   const [site, setSite] = useState<string | null>(null);
-  const [image, setImage] = useState<NotificationEvent | null>(null);
 
   return (
     <>
@@ -62,7 +61,6 @@ export function NotificationSettingsPage() {
                 <Button type="submit" disabled={site === null}>Enregistrer</Button>
               </form>
             </Card>
-            <NotificationImagesCard labels={Object.fromEntries(events.map((e) => [e.code, e.label]))} />
             {groups.Entreprises && <CompanyMentionCard events={groups.Entreprises} onDone={q.reload} />}
             {Object.entries(groups).map(([cat, list]) => (
               <Card key={cat} title={cat}>
@@ -77,7 +75,6 @@ export function NotificationSettingsPage() {
                       <Badge tone={e.has_webhook ? 'info' : 'neutral'}>{e.has_webhook ? `Webhook ${e.webhook_hint}` : 'Salon du bot'}</Badge>
                       <Badge>{e.category === 'Entreprises' ? MENTION_COMPANY[e.mention_mode] : MENTION[e.mention_mode]}</Badge>
                       {e.has_document && e.document_template && <Badge>Bulletin personnalisé</Badge>}
-                      {e.attach_document === false && NOTIFICATION_IMAGES[e.code] ? <Badge tone="neutral">Image désactivée</Badge> : <ImageBadge code={e.code} mention={e.mention_mode} onShow={() => setImage(e)} />}
                       <Button size="sm" variant="secondary" onClick={() => setEdit(e)}>Configurer</Button>
                     </li>
                   ))}
@@ -87,7 +84,6 @@ export function NotificationSettingsPage() {
           </div>
         );
       }}</AsyncView>
-      {image && <ImageModal code={image.code} label={image.label} onClose={() => setImage(null)} />}
       {edit && <EventEditor event={edit} onClose={() => setEdit(null)} onSaved={async () => { setEdit(null); await q.reload(); }} />}
     </>
   );
