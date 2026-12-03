@@ -14,7 +14,7 @@ export interface Profile {
   service_id: string | null;
   approved_at: string | null;
   created_at: string;
-  first_name?: string | null; last_name?: string | null; access_kind?: 'prefecture' | 'entreprise' | 'service' | null;
+  first_name?: string | null; last_name?: string | null; access_kind?: 'prefecture' | 'entreprise' | 'service' | 'citoyen' | null;
   company_name?: string | null; request_note?: string | null; requested_at?: string | null;
 }
 
@@ -146,7 +146,7 @@ export interface Appointment {
 }
 export interface AppointmentHistory { id: number; appointment_id: string; action: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; reason: string | null; actor_name: string | null; at: string }
 export interface AvailabilitySlot { id: string; agent_id: string; weekday: number; start_time: string; end_time: string }
-export interface AvailabilitySettings { agent_id: string; accepting: boolean; slot_minutes: number; note: string | null }
+export interface AvailabilitySettings { agent_id: string; accepting: boolean; slot_minutes: number; note: string | null; public_booking?: boolean }
 export interface AvailabilityException { id: string; agent_id: string | null; kind: 'indisponible' | 'conge' | 'fermeture'; starts_at: string; ends_at: string; reason: string | null; cancelled_at: string | null }
 
 export interface Visit {

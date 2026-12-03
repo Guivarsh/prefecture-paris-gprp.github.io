@@ -6,6 +6,9 @@ import type { MyCompany, Profile } from '@/types/db';
 export interface MyBudgetAccount { account_id: string; code: string; name: string; role: 'responsable' | 'membre' }
 import { satisfies, type PermissionCheck } from './permissions';
 
+/** Clé de la page à rouvrir après le retour de Discord. */
+export const RETURN_KEY = 'auth-return-to';
+
 interface AuthState {
   loading: boolean;
   session: Session | null;
@@ -20,7 +23,8 @@ interface AuthState {
   error: string | null;
   can: (check: PermissionCheck) => boolean;
   refresh: () => Promise<void>;
-  signIn: () => Promise<void>;
+  /** returnTo : page à rouvrir après la connexion Discord (ex. espace citoyen). */
+  signIn: (returnTo?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -100,7 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading, session, profile, permissions, companies, budgetAccounts, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
-    signIn: async () => {
+    signIn: async (returnTo?: string) => {
+      try { if (returnTo) sessionStorage.setItem(RETURN_KEY, returnTo); else sessionStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
       const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
       const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify' } });
       if (e) setError(e.message);
