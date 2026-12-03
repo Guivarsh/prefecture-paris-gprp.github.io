@@ -47,7 +47,7 @@ select tests.ok((select status = 'acceptee' and agent_id = (select newagent from
 update k set tr = public.training_save(null, 'Armement', 'habilitation', null, 1, true);
 select public.agent_training_add((select ag from k), (select tr from k), current_date - 10, 'Instructeur', null);
 select tests.ok((select expires_on = (current_date - 10 + interval '1 month')::date from public.agent_trainings), 'date d’expiration calculée');
-select tests.throws($$select public.agent_training_add((select ag from k), (select tr from k), current_date + 1, null, null)$$, 'date future refusée', '22023');
+select tests.throws($$select public.agent_training_add((select ag from k), (select tr from k), (now() at time zone 'Europe/Paris')::date + 1, null, null)$$, 'date future refusée', '22023');
 
 -- 4. Entretiens
 update k set ev = public.evaluation_save(null, (select ag from k), 'annuelle', 'Entretien 2026', current_date, '{"Ponctualité":4,"Tenue et présentation":5}', 'Sérieuse', null, '[{"texte":"Formation premiers secours"}]', 'Très bien');
