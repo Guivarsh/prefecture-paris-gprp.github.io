@@ -16,6 +16,7 @@ import { AccountDetailPage } from '@/features/admin/AccountDetailPage';
 import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
 import { ReferentialsPage } from '@/features/admin/ReferentialsPage';
 import { ImportBackupPage } from '@/features/admin/ImportBackupPage';
+import { ActivityPage } from '@/features/admin/ActivityPage';
 import { BudgetPage } from '@/features/budget/BudgetPage';
 import { AccountPage } from '@/features/budget/AccountPage';
 import { RequestPage } from '@/features/budget/RequestPage';
@@ -199,6 +200,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.backup'] }} />}>
             <Route path="admin/sauvegarde" element={<BackupPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['admin.activity'] }} />}>
+            <Route path="admin/activite" element={<ActivityPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
