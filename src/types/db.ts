@@ -80,6 +80,7 @@ export interface Declaration {
 export interface Assessment {
   id: string; ref: string; company_id: string; declaration_id: string; version: number; status: 'a_payer' | 'payee' | 'annulee' | 'remplacee';
   amount: number; issued_at: string; due_at: string; paid_at: string | null; pdf_status: 'pending' | 'generated' | 'failed'; pdf_path: string | null;
+  snapshot?: Record<string, unknown>; image_status?: 'pending' | 'generated' | 'failed' | null; image_path?: string | null;
 }
 
 export interface DeclarationPreview {

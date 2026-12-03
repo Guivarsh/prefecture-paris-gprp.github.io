@@ -9,6 +9,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import { safeEqual } from '../_shared/discord.ts';
 import { docPath, docSvg, FONT_FILES, type BudgetDocKind, type DocTemplate } from '../_shared/budgetDocs.ts';
+import { avisPath, avisSvg, type AvisDoc } from '../_shared/avisDoc.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
@@ -45,6 +46,28 @@ Deno.serve(async (req) => {
   const templates = ((await db.rpc('budget_document_templates')).data ?? {}) as Record<BudgetDocKind, Partial<DocTemplate>>;
   if (error) return json({ error: error.message }, 500);
   let generated = 0, failed = 0;
+  // Avis d'imposition (tampon « À PAYER » puis « PAYÉ ») : joints au message Discord, affichés dans l'espace entreprise.
+  const avis = await db.rpc('assessment_images_pending', { p_limit: 5 });
+  if ((avis.data ?? []).length) {
+    try {
+      const fonts = await prepare(siteUrl);
+      for (const a of avis.data as (AvisDoc & { id: string; company_id: string })[]) {
+        try {
+          const png = new Resvg(avisSvg(a), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
+          const path = avisPath(a.company_id, a.ref, a.status);
+          const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
+          if (up.error) throw up.error;
+          await db.rpc('assessment_image_result', { p_id: a.id, p_path: path, p_error: null });
+          generated++;
+        } catch (e) {
+          await db.rpc('assessment_image_result', { p_id: a.id, p_path: null, p_error: String((e as Error).message ?? e) });
+          failed++;
+        }
+      }
+    } catch (e) {
+      for (const a of avis.data as { id: string }[]) await db.rpc('assessment_image_result', { p_id: a.id, p_path: null, p_error: (e as Error).message });
+    }
+  }
   if ((docs ?? []).length) {
     let fonts: Uint8Array[];
     try { fonts = await prepare(siteUrl); } catch (e) {
