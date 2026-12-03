@@ -49,6 +49,19 @@ export function SecurityAlertPage() {
   );
 }
 
+function MeasureList({ title, items, tone = 'red' }: { title: string; items: string[]; tone?: 'red' | 'blue' }) {
+  const cls = tone === 'red' ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100'
+    : 'border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-100';
+  return (
+    <div>
+      <p className="field-label">{title}</p>
+      <ol className="space-y-1.5">{items.map((m, n) => (
+        <li key={n} className={`flex gap-2 rounded-lg border px-3 py-2 text-sm ${cls}`}><span className="font-bold">{n + 1}.</span><span>{m}</span></li>))}
+      </ol>
+    </div>
+  );
+}
+
 export function AlertCard({ a, canLift, onDone }: { a: SecurityAlert; canLift: boolean; onDone: () => Promise<void> }) {
   const toast = useToast();
   const [lift, setLift] = useState(false);
@@ -79,13 +92,10 @@ export function AlertCard({ a, canLift, onDone }: { a: SecurityAlert; canLift: b
           </div>
           <p className="text-xs text-muted">Déclenchée par {a.raised_by_name ?? '—'}</p>
         </div>
-        <div>
-          <p className="field-label">Mesures à respecter</p>
-          <ol className="space-y-1.5">{a.measures.map((m, n) => (
-            <li key={n} className="flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-100">
-              <span className="font-bold">{n + 1}.</span><span>{m}</span>
-            </li>))}
-          </ol>
+        <div className="space-y-4">
+          {canLift && <MeasureList title={a.scope === 'prefecture' ? 'Consignes pour la Sécurité' : 'Consignes à respecter'} items={a.measures} />}
+          {a.scope === 'prefecture' && a.staff_measures.length > 0 && (
+            <MeasureList title={canLift ? 'Consignes pour le personnel de la Préfecture' : 'Consignes à respecter'} items={a.staff_measures} tone={canLift ? 'blue' : 'red'} />)}
           {canLift && <Button className="mt-3" variant="secondary" onClick={() => setLift(true)}>Lever l’alerte</Button>}
         </div>
       </div>
@@ -107,20 +117,23 @@ export function RaiseForm({ onClose, onDone }: { onClose: () => void; onDone: ()
   const [hasPeople, setHasPeople] = useState(false);
   const [people, setPeople] = useState<AlertIndividual[]>([{ description: '', signes: '', arme: false }]);
   const [measures, setMeasures] = useState<{ text: string; on: boolean }[]>([]);
-  const [extra, setExtra] = useState('');
+  const [staff, setStaff] = useState<{ text: string; on: boolean }[]>([]);
   const [confirm, setConfirm] = useState(false);
 
   const pickKind = (k: AlertKind) => {
     setKind(k);
     setMeasures(kindOf(k).measures.map((text) => ({ text, on: true })));
+    setStaff(kindOf(k).staff.map((text) => ({ text, on: true })));
     if (['individu_dangereux', 'arme', 'agression', 'intrusion'].includes(k)) setHasPeople(true);
   };
   const chosen = measures.filter((m) => m.on && m.text.trim());
+  const chosenStaff = staff.filter((m) => m.on && m.text.trim());
   const errors = [
     !kind && 'Choisissez le type d’alerte',
     !situation.trim() && 'Décrivez ce qu’il se passe',
     hasPeople && people.some((p) => !p.description.trim()) && 'Décrivez chaque individu',
-    chosen.length === 0 && 'Gardez au moins une mesure',
+    chosen.length === 0 && 'Gardez au moins une consigne pour la Sécurité',
+    scope === 'prefecture' && chosenStaff.length === 0 && 'Gardez au moins une consigne pour le personnel',
   ].filter(Boolean) as string[];
 
   return (
@@ -179,21 +192,19 @@ export function RaiseForm({ onClose, onDone }: { onClose: () => void; onDone: ()
         </section>
 
         <section className="space-y-2">
-          <p className="field-label">5. Mesures à respecter</p>
-          {!kind ? <p className="text-sm text-muted">Choisissez d’abord le type d’alerte : les mesures se pré-remplissent.</p> : <>
-            <p className="text-xs text-muted">Pré-remplies selon le type. Décochez, modifiez ou ajoutez des mesures.</p>
-            {measures.map((m, n) => (
-              <div key={n} className="flex items-start gap-2">
-                <input type="checkbox" className="mt-3" checked={m.on} aria-label={`Garder la mesure ${n + 1}`} onChange={(e) => setMeasures(measures.map((x, i) => (i === n ? { ...x, on: e.target.checked } : x)))} />
-                <textarea rows={2} className={`field-input flex-1 resize-none ${m.on ? '' : 'opacity-50 line-through'}`} value={m.text} maxLength={200}
-                  onChange={(e) => setMeasures(measures.map((x, i) => (i === n ? { ...x, text: e.target.value } : x)))} />
-              </div>))}
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (extra.trim() && measures.length < 15) { setMeasures([...measures, { text: extra.trim(), on: true }]); setExtra(''); } }}>
-              <input className="field-input flex-1" value={extra} maxLength={200} onChange={(e) => setExtra(e.target.value)} placeholder="Ajouter une mesure…" />
-              <Button type="submit" size="sm" variant="secondary" disabled={!extra.trim() || measures.length >= 15}>Ajouter</Button>
-            </form>
-          </>}
+          <p className="field-label">5. Consignes pour la Sécurité</p>
+          {!kind ? <p className="text-sm text-muted">Choisissez d’abord le type d’alerte : les consignes se pré-remplissent.</p>
+            : <MeasuresEditor items={measures} onChange={setMeasures} />}
         </section>
+
+        {scope === 'prefecture' && (
+          <section className="space-y-2">
+            <p className="field-label">6. Consignes pour le personnel de la Préfecture</p>
+            {!kind ? <p className="text-sm text-muted">Choisissez d’abord le type d’alerte.</p> : <>
+              <p className="text-xs text-muted">Ce que verront les employés hors Sécurité (ils ne voient pas les consignes de la Sécurité).</p>
+              <MeasuresEditor items={staff} onChange={setStaff} />
+            </>}
+          </section>)}
 
         {errors.length > 0 && <Alert tone="info">{errors[0]}.</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
@@ -209,6 +220,7 @@ export function RaiseForm({ onClose, onDone }: { onClose: () => void; onDone: ()
               p_kind: kind, p_scope: scope, p_situation: situation, p_location: location || null,
               p_individuals: hasPeople ? people.map((p) => ({ description: p.description, signes: p.signes || null, arme: !!p.arme })) : [],
               p_measures: chosen.map((m) => m.text),
+              p_staff_measures: scope === 'prefecture' ? chosenStaff.map((m) => m.text) : null,
             }));
             toast('success', 'Alerte déclenchée');
             setConfirm(false);
@@ -217,5 +229,25 @@ export function RaiseForm({ onClose, onDone }: { onClose: () => void; onDone: ()
           } catch (e) { toast('danger', errorMessage(e)); }
         }} />
     </Card>
+  );
+}
+
+/** Liste de consignes pré-remplies : cocher/décocher, modifier, ajouter. */
+function MeasuresEditor({ items, onChange }: { items: { text: string; on: boolean }[]; onChange: (v: { text: string; on: boolean }[]) => void }) {
+  const [extra, setExtra] = useState('');
+  return (
+    <>
+      <p className="text-xs text-muted">Pré-remplies selon le type. Décochez, modifiez ou ajoutez des consignes.</p>
+      {items.map((m, n) => (
+        <div key={n} className="flex items-start gap-2">
+          <input type="checkbox" className="mt-3" checked={m.on} aria-label={`Garder la consigne ${n + 1}`} onChange={(e) => onChange(items.map((x, i) => (i === n ? { ...x, on: e.target.checked } : x)))} />
+          <textarea rows={2} className={`field-input flex-1 resize-none ${m.on ? '' : 'opacity-50 line-through'}`} value={m.text} maxLength={200}
+            onChange={(e) => onChange(items.map((x, i) => (i === n ? { ...x, text: e.target.value } : x)))} />
+        </div>))}
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (extra.trim() && items.length < 15) { onChange([...items, { text: extra.trim(), on: true }]); setExtra(''); } }}>
+        <input className="field-input flex-1" value={extra} maxLength={200} onChange={(e) => setExtra(e.target.value)} placeholder="Ajouter une consigne…" />
+        <Button type="submit" size="sm" variant="secondary" disabled={!extra.trim() || items.length >= 15}>Ajouter</Button>
+      </form>
+    </>
   );
 }

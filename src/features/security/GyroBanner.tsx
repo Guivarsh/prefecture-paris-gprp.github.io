@@ -11,8 +11,9 @@ const time = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Euro
  *  un bandeau rouge et bleu clignote en haut du site et les bords de l'écran s'illuminent,
  *  pour la Sécurité ou toute la Préfecture selon la portée choisie. */
 export function GyroBanner() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
   const allowed = profile?.status === 'approved';
+  const security = can({ any: ['security.visitors', 'security.watchlist'] });
   const [alerts, setAlerts] = useState<SecurityAlert[]>([]);
 
   const load = useCallback(async () => {
@@ -29,10 +30,10 @@ export function GyroBanner() {
     return () => { clearInterval(t); window.removeEventListener('focus', refresh); window.removeEventListener('security-alert-changed', refresh); };
   }, [allowed, load]);
 
-  return <GyroView alerts={alerts} />;
+  return <GyroView alerts={alerts} security={security} />;
 }
 
-export function GyroView({ alerts }: { alerts: SecurityAlert[] }) {
+export function GyroView({ alerts, security = true }: { alerts: SecurityAlert[]; security?: boolean }) {
   const key = alerts.map((a) => a.id).sort().join(',');
   const [reduced, setReduced] = useState<string | null>(() => { try { return sessionStorage.getItem('gyro-reduced'); } catch { return null; } });
   if (!alerts.length) return null;
@@ -40,6 +41,8 @@ export function GyroView({ alerts }: { alerts: SecurityAlert[] }) {
   const setSmall = (v: boolean) => { setReduced(v ? key : null); try { if (v) sessionStorage.setItem('gyro-reduced', key); else sessionStorage.removeItem('gyro-reduced'); } catch { /* stockage indisponible */ } };
   const first = alerts[0]!;
   const k = kindOf(first.kind);
+  // La Sécurité voit ses consignes ; le reste du personnel, celles qui lui sont destinées.
+  const consignes = security ? first.measures : first.staff_measures;
 
   return (
     <>
@@ -58,7 +61,7 @@ export function GyroView({ alerts }: { alerts: SecurityAlert[] }) {
             <div className="min-w-0 flex-1">
               <p className="text-base font-extrabold uppercase tracking-[.2em]">Alerte · {k.label}{alerts.length > 1 ? ` (+${alerts.length - 1})` : ''}</p>
               <p className="text-sm font-semibold">{first.location ?? 'Lieu non précisé'} · depuis {time(first.raised_at)}</p>
-              {first.measures[0] && <p className="text-sm opacity-95">Consigne : {first.measures[0]}{first.measures.length > 1 ? ` (+${first.measures.length - 1})` : ''}</p>}
+              {consignes[0] && <p className="text-sm opacity-95">Consigne : {consignes[0]}{consignes.length > 1 ? ` (+${consignes.length - 1})` : ''}</p>}
             </div>
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
               <Link to="/securite/alerte" className="flex-1 rounded-lg bg-white px-3 py-1.5 text-center text-sm font-bold text-red-700 hover:bg-white/90 sm:flex-none">Voir les consignes</Link>
