@@ -51,7 +51,7 @@ export const ENVELOPE_MOVEMENT_KIND: Record<string, string> = {
   allocation: 'Allocation', reduction: 'Réduction', demande: 'Demande accordée', salaires: 'Salaires versés', correction: 'Correction', reprise: 'Reprise',
   epargne: 'Mise de côté', utilisation: 'Économies utilisées',
 };
-export interface BudgetSettings { doubleValidation: { actif: boolean; seuil: number } }
+export interface BudgetSettings { doubleValidation: { actif: boolean; seuil: number }; financeRole?: string | null }
 export const OPEN_STATUSES: RequestStatus[] = ['recue', 'precisions', 'a_valider'];
 export const lineTotal = (lines: Line[]) => lines.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, BookOpen, CalendarClock, FileSignature, Inbox, KeyRound, Landmark, Plus, RefreshCw, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, AtSign, ArrowUpRight, BookOpen, CalendarClock, FileSignature, Inbox, KeyRound, Landmark, Plus, RefreshCw, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -158,6 +158,7 @@ function RequestsTab({ requests, accounts }: { requests: BudgetRequest[]; accoun
   return (
     <div className="space-y-4">
     <DoubleValidationCard />
+    <FinanceRoleCard />
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-muted">
         {(['urgente', 'prioritaire', 'normale'] as const).map((u) => <span key={u} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${URGENCY[u].dot}`} />{URGENCY[u].label}</span>)}
@@ -213,6 +214,38 @@ function DoubleValidationCard() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.actif} onChange={(e) => setV({ ...v, actif: e.target.checked })} /> Activer la double validation</label>
         <TextField label="Seuil (€)" inputMode="numeric" value={v.seuil} onChange={(e) => setV({ ...v, seuil: e.target.value })} hint="Au-delà de ce montant accordé, une autre personne ayant le droit de décider doit valider." />
         <TextField label="Motif de la modification" required value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+      </Modal>}
+    </div>
+  );
+}
+
+/** Rôle Discord des Finances publiques, mentionné sur les nouvelles demandes de moyens. */
+function FinanceRoleCard() {
+  const { can } = useAuth();
+  const toast = useToast();
+  const manage = can({ any: ['budget.manage', 'discord.manage'] });
+  const q = useQuery(async () => unwrap(await supabase.rpc('budget_settings')) as BudgetSettings, []);
+  const [edit, setEdit] = useState(false);
+  const [role, setRole] = useState('');
+  if (!q.data) return null;
+  const current = q.data.financeRole ?? null;
+  const ok = role.trim() === '' || /^[0-9]{5,25}$/.test(role.trim());
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-3 text-sm">
+      <AtSign className="h-4 w-4 text-primary" />
+      <span className="flex-1">{current
+        ? <>Rôle Discord des Finances publiques : <span className="font-mono">{current}</span>. Il est mentionné, avec le rôle du service, à chaque nouvelle demande de moyens, et sur les réponses des services et les prévisions à valider.</>
+        : <>Aucun rôle Discord des Finances publiques : les nouvelles demandes ne mentionnent que le rôle du service.</>}</span>
+      {manage && <Button size="sm" variant="secondary" onClick={() => { setRole(current ?? ''); setEdit(true); }}>{current ? 'Modifier' : 'Définir'}</Button>}
+      {edit && <Modal open title="Rôle Discord des Finances publiques" onClose={() => setEdit(false)} footer={<>
+        <Button variant="secondary" onClick={() => setEdit(false)}>Annuler</Button>
+        <Button disabled={!ok} onClick={async () => {
+          try { unwrap(await supabase.rpc('budget_finance_role_save', { p_role: role.trim() || null })); toast('success', role.trim() ? 'Rôle enregistré' : 'Rôle retiré'); setEdit(false); await q.reload(); }
+          catch (e) { toast('danger', errorMessage(e)); }
+        }}>Enregistrer</Button></>}>
+        <TextField label="Identifiant du rôle" inputMode="numeric" value={role} onChange={(e) => setRole(e.target.value.trim())} placeholder="Ex. 1205629589515276359"
+          error={ok ? null : 'Identifiant numérique attendu'}
+          hint="Dans Discord : Paramètres du serveur → Rôles → clic droit (appui long) sur le rôle → Copier l’identifiant. Laissez vide pour ne mentionner personne." />
       </Modal>}
     </div>
   );
