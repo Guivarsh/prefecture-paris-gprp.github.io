@@ -20,7 +20,7 @@ import { checkImageFile, squareThumbnail } from './image';
 import { HrRecords } from '@/features/rh/HrRecords';
 
 function PhotoCard() {
-  const { session, profile, refresh } = useAuth();
+  const { session, userId, profile, refresh } = useAuth();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ function PhotoCard() {
     try {
       const blob = await squareThumbnail(file);
       const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
-      const path = `${session.user.id}/photo-${Date.now()}.${ext}`;
+      const path = `${userId ?? session.user.id}/photo-${Date.now()}.${ext}`;
       const up = await supabase.storage.from('avatars').upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
       if (up.error) throw up.error;
       unwrap(await supabase.rpc('set_my_photo', { p_path: path }));

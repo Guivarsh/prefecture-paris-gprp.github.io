@@ -12,6 +12,8 @@ export function toAppError(err: unknown): AppError {
   const code = e.code;
   const msg = e.message ?? String(err);
   switch (code) {
+    case '25006':
+      return { message: 'Aperçu en lecture seule : aucune modification n’est possible en voyant le site comme un autre compte.', code };
     case '42501':
       // Les fonctions serveur renvoient déjà un message français explicite.
       return { message: /permission denied/i.test(msg) ? 'Accès refusé.' : msg, code };

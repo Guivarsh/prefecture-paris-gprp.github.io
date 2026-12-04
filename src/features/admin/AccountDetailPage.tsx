@@ -42,7 +42,7 @@ const EVENT_LABEL: Record<string, string> = {
 
 export function AccountDetailPage() {
   const { id = '' } = useParams();
-  const { session, can } = useAuth();
+  const { userId, can } = useAuth();
   const toast = useToast();
   const refs = useReferentials();
   const [action, setAction] = useState<Action | null>(null);
@@ -75,7 +75,7 @@ export function AccountDetailPage() {
     if (q.data) setForm({ rp_name: q.data.profile.rp_name ?? '', grade_id: q.data.profile.grade_id ?? '', service_id: q.data.profile.service_id ?? '' });
   }, [q.data]);
 
-  const isSelf = session?.user.id === id;
+  const isSelf = userId === id;
   const canPerms = can({ all: ['admin.permissions'] });
 
   return (

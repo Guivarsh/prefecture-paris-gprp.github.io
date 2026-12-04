@@ -73,7 +73,7 @@ export function MessagingPage() {
 }
 
 function Thread({ convId, conv, onRead, onBack }: { convId: string; conv?: Conv; onRead: () => Promise<void>; onBack: () => void }) {
-  const { session } = useAuth();
+  const { userId } = useAuth();
   const toast = useToast();
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +124,7 @@ function Thread({ convId, conv, onRead, onBack }: { convId: string; conv?: Conv;
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-surface-2/50 p-4">
       {error && <Alert tone="danger">{error}</Alert>}
       {!msgs ? <Spinner /> : msgs.length === 0 ? <p className="text-center text-sm text-muted">Aucun message. Écrivez le premier.</p> : msgs.map((m) => {
-        const mine = m.author_id === session?.user.id;
+        const mine = m.author_id === userId;
         return (
           <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${mine ? 'rounded-br-sm bg-primary text-primary-ink' : 'rounded-bl-sm bg-surface'}`}>
@@ -151,11 +151,11 @@ function Thread({ convId, conv, onRead, onBack }: { convId: string; conv?: Conv;
 }
 
 function NewDirect({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
-  const { session } = useAuth();
+  const { userId } = useAuth();
   const toast = useToast();
   const [q, setQ] = useState('');
   const people = useQuery(async () => unwrap(await supabase.from('profiles').select('id, rp_name, discord_username, photo_path, avatar_url').eq('status', 'approved').order('rp_name')) as Pick<Profile, 'id' | 'rp_name' | 'discord_username' | 'photo_path' | 'avatar_url'>[], []);
-  const list = useMemo(() => (people.data ?? []).filter((p) => p.id !== session?.user.id && `${p.rp_name ?? ''} ${p.discord_username ?? ''}`.toLowerCase().includes(q.toLowerCase())), [people.data, q, session]);
+  const list = useMemo(() => (people.data ?? []).filter((p) => p.id !== userId && `${p.rp_name ?? ''} ${p.discord_username ?? ''}`.toLowerCase().includes(q.toLowerCase())), [people.data, q, userId]);
   return (
     <Modal open title="Nouveau message" onClose={onClose}>
       <TextField label="Destinataire" placeholder="Nom…" value={q} onChange={(e) => setQ(e.target.value)} />

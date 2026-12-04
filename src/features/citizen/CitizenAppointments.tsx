@@ -54,9 +54,9 @@ export function CitizenAppointmentsPage() {
 
 /** Le compte doit être finalisé (carte d'identité vérifiée) pour demander un rendez-vous. */
 function IdentityGate() {
-  const { session } = useAuth();
+  const { session, userId } = useAuth();
   const toast = useToast();
-  const uid = session!.user.id;
+  const uid = userId ?? session!.user.id;
   const q = useQuery(async () => unwrap(await supabase.from('citizen_identities').select('*').eq('profile_id', uid).maybeSingle()) as CitizenIdentity | null, [uid]);
   const [scan, setScan] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -6,7 +6,7 @@ import { useAuth } from '@/auth/AuthProvider';
 /** Notifications de l'utilisateur, synchronisées en temps réel (RLS appliquée
  *  par Realtime) avec rafraîchissement de secours périodique. */
 export function useNotifications(limit = 50) {
-  const { session } = useAuth();
+  const { session, userId } = useAuth();
   const [items, setItems] = useState<Notification[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,13 +22,13 @@ export function useNotifications(limit = 50) {
   useEffect(() => {
     void load();
     if (!session) return;
-    const ch = supabase.channel(`notif-${session.user.id}-${crypto.randomUUID()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${session.user.id}` },
+    const ch = supabase.channel(`notif-${userId ?? session.user.id}-${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId ?? session.user.id}` },
         () => void load())
       .subscribe();
     const t = window.setInterval(() => void load(), 60_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
-  }, [load, session]);
+  }, [load, session, userId]);
 
   const mark = useCallback(async (ids: string[] | null, read: boolean) => {
     const { error: e } = await supabase.rpc('mark_notifications', { p_ids: ids, p_read: read });
