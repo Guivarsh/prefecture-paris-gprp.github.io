@@ -4,7 +4,7 @@ create temp table u as select tests.create_user('Redacteur', '100000000000000081
   tests.create_user('Autre Citoyen', '500000000000000082') as other;
 grant select on u to authenticated, anon;
 select tests.approve((select boss from u), array['citizens.publish', 'rh.write', 'calendar.read']);
-select tests.approve((select agent from u), array[]::text[]);
+select tests.approve((select agent from u), array['citizens.requests']);
 create temp table k(agent uuid, info uuid, arr uuid, arr2 uuid, req uuid, req2 uuid, req3 uuid);
 grant all on k to authenticated, anon;
 insert into k default values;

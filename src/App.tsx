@@ -141,7 +141,6 @@ export function AppRoutes() {
             <Route path="mes-contrats/:id" element={<ContractDetailPage mine />} />
             <Route path="mes-bulletins" element={<MyPayslipsPage />} />
             <Route path="disponibilites" element={<AvailabilityPage />} />
-            <Route path="rendez-vous-citoyens" element={<CitizenInboxPage />} />
             <Route path="messagerie" element={<MessagingPage />} />
             <Route path="messagerie/:id" element={<MessagingPage />} />
             <Route path="organigramme" element={<OrgChartPage />} />
@@ -221,6 +220,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['crise.manage', 'admin.settings'] }} />}>
             <Route path="admin/cartes" element={<CartesSettingsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['citizens.requests', 'calendar.read', 'calendar.write'] }} />}>
+            <Route path="rendez-vous-citoyens" element={<CitizenInboxPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.view_as'] }} />}>
             <Route path="admin/apercu" element={<ViewAsPage />} />

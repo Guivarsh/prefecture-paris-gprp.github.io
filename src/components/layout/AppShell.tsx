@@ -36,7 +36,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 /** Pastille de profil : photo, prénom NOM, grade — menu personnel. */
 function ProfileChip() {
-  const { profile, gradeName, signOut, companies, budgetAccounts } = useAuth();
+  const { profile, gradeName, signOut, companies, budgetAccounts, isStaff } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -49,8 +49,7 @@ function ProfileChip() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
   const name = profile?.rp_name ?? profile?.discord_username ?? 'Mon compte';
-  const companyOnly = companies.length > 0 && !profile?.grade_id && !profile?.service_id && budgetAccounts.length === 0;
-  const subtitle = gradeName ?? (profile?.status === 'approved' ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : 'Espace entreprise');
+  const subtitle = gradeName ?? (isStaff ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : 'Espace entreprise');
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
@@ -72,7 +71,7 @@ function ProfileChip() {
             </div>
           </div>
           <div className="p-1.5">
-            {!companyOnly && <Link role="menuitem" to="/mon-espace" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+            {isStaff && <Link role="menuitem" to="/mon-espace" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
               <UserRound className="h-4 w-4 text-muted" /> Mon espace et ma photo
             </Link>}
             <Link role="menuitem" to="/notifications/reglages" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
@@ -88,7 +87,7 @@ function ProfileChip() {
 }
 
 export function AppShell() {
-  const { profile, can, companies, budgetAccounts } = useAuth();
+  const { profile, can, companies, budgetAccounts, isStaff } = useAuth();
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useTheme();
@@ -98,11 +97,9 @@ export function AppShell() {
   const crises = useMyCrises(budgetAccounts.length > 0, unread);
   const activeCrises = useActiveCrisisCount(can({ any: ['crise.read', 'crise.manage'] }), unread);
   const approved = profile?.status === 'approved';
-  // Compte d'entreprise (dirigeant sans grade ni service ni rattachement à un service public) : pas d'onglets d'agent.
-  const companyOnly = companies.length > 0 && !profile?.grade_id && !profile?.service_id && budgetAccounts.length === 0;
 
   const groups = NAVIGATION.map((g) => ({
-    ...g, items: g.items.filter((i) => !(i.agentOnly && companyOnly) && (i.check ? can(i.check) : i.approvedOnly ? approved : true)),
+    ...g, items: g.items.filter((i) => !(i.agentOnly && !isStaff) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
   })).filter((g) => g.items.length > 0);
 
   const searchPages: SearchPage[] = [

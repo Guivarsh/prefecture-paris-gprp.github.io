@@ -14,6 +14,8 @@ interface AuthState {
   session: Session | null;
   /** Compte dont on voit le site : la personne en aperçu, sinon soi-même. */
   userId: string | null;
+  /** Personnel de la Préfecture (et non dirigeant d'entreprise ou membre d'un service public seulement). */
+  isStaff: boolean;
   /** Aperçu « Voir en tant que » en cours (lecture seule). */
   viewAs: ViewAs | null;
   startViewAs: (target: string) => Promise<void>;
@@ -110,7 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, userId, load]);
 
   const value = useMemo<AuthState>(() => ({
-    loading, session, userId, viewAs, profile, permissions, companies, budgetAccounts, error, gradeName: labels.grade, serviceName: labels.service,
+    loading, session, userId, viewAs, profile,
+    isStaff: profile?.status === 'approved' && (!!profile.grade_id || !!profile.service_id || permissions.size > 0
+      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && budgetAccounts.length === 0)), permissions, companies, budgetAccounts, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async (returnTo?: string) => {
