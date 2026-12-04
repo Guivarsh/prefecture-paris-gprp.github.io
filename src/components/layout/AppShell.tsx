@@ -110,7 +110,7 @@ export function AppShell() {
   ];
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+    `fx-nav group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive ? 'bg-sidebar-active text-white shadow-sm' : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-white'}`;
 
   const sidebar = (
@@ -172,8 +172,8 @@ export function AppShell() {
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 bg-sidebar lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <button type="button" aria-label="Fermer le menu" className="absolute inset-0 bg-slate-950/60" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-sidebar shadow-pop">{sidebar}</aside>
+          <button type="button" aria-label="Fermer le menu" className="fx-fade absolute inset-0 bg-slate-950/60" onClick={() => setOpen(false)} />
+          <aside className="fx-drawer absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-sidebar shadow-pop">{sidebar}</aside>
         </div>
       )}
       <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b border-border bg-surface/85 px-4 backdrop-blur sm:px-6">
@@ -189,14 +189,14 @@ export function AppShell() {
           </button>
           <Link to="/notifications" className="relative rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink" aria-label={`Notifications (${unread} non lues)`}>
             <Bell className="h-5 w-5" />
-            {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-tricolor px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+            {unread > 0 && <span key={unread} className="fx-badge fx-ping absolute right-1 top-1 isolate flex h-4 min-w-4 items-center justify-center rounded-full bg-tricolor px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
           </Link>
           <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
           <ProfileChip />
         </div>
       </header>
       <GyroBanner />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><Outlet /></main>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div key={location.pathname} className="fx-page"><Outlet /></div></main>
       <AnnouncementPopup />
     </div>
   );

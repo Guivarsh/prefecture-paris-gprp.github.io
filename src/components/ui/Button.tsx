@@ -21,7 +21,7 @@ export function Button({ variant = 'primary', size = 'md', loading, disabled, cl
       {...rest}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-colors
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium fx-press
         disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0 ${
         size === 'sm' ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm'} ${styles[variant]} ${className}`}
     >
