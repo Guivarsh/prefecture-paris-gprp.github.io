@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { PageHeader, Card } from '@/components/ui/Card';
@@ -31,8 +31,9 @@ export function AccountsPage() {
   const q = useQuery(async () => {
     let req = supabase.from('profiles').select('*').order('created_at', { ascending: false });
     if (status) req = req.eq('status', status);
-    // Les comptes « citoyen » (connectés pour l'espace citoyen, sans demande d'accès) n'encombrent pas les demandes en attente.
-    if (status === 'pending') req = req.or('access_kind.is.null,access_kind.neq.citoyen');
+    // En attente : seules les demandes d'accès Préfecture. Les demandes entreprise et service public se traitent
+    // dans Entreprises et Budget ; les comptes « citoyen » n'ont pas de demande d'accès.
+    if (status === 'pending') req = req.or('access_kind.is.null,access_kind.eq.prefecture');
     const [p, l] = await Promise.all([req, supabase.rpc('pending_company_links')]);
     const links = new Map((unwrap(l) as { profile_id: string; companies: CompanyLink[] }[]).map((x) => [x.profile_id, x.companies]));
     return (unwrap(p) as Profile[]).map((x) => ({ ...x, links: links.get(x.id) ?? [] }));
@@ -68,6 +69,9 @@ export function AccountsPage() {
   return (
     <>
       <PageHeader title="Comptes" subtitle="Approbation, affectation et suspension des accès" />
+      {status === 'pending' && <p className="mb-3 text-sm text-muted">Demandes d’accès Préfecture uniquement. Les demandes des entreprises se traitent dans{' '}
+        <Link className="underline" to="/entreprises?demandes=1">Entreprises</Link>, celles des services publics dans{' '}
+        <Link className="underline" to="/budget?onglet=acces">Budget → Accès</Link>.</p>}
       <Card>
         <AsyncView state={q}>{(rows) => (
           <DataTable rows={rows} columns={columns} rowKey={(p) => p.id} onRowClick={(p) => navigate(`/admin/comptes/${p.id}`)}
