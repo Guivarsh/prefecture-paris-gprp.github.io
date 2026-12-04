@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDownLeft, BookOpen, ArrowUpRight, FileImage, Inbox, Landmark, PiggyBank, Plus, Settings2, Users, Webhook } from 'lucide-react';
+import { ArrowDownLeft, BookOpen, Siren, ArrowUpRight, FileImage, Inbox, Landmark, PiggyBank, Plus, Settings2, Users, Webhook } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -17,6 +17,7 @@ import { formatDate, formatDateTime } from '@/lib/format';
 import { ENVELOPE_MOVEMENT_KIND, MOVEMENT_KIND, REQUEST_STATUS, type AccountSummary, type Envelope, type EnvelopeMovement, type BudgetDocument, type BudgetRequest, type Movement, type OverviewAccount } from './api';
 import { Amount, DocumentsList, EnvelopeAdjustModal, EnvelopeCards, FundsModal, RequestForm, SavingsModal, UrgencyBadge, type SavingsAction } from './components';
 import { AccountForm } from './BudgetPage';
+import { ServiceCrisisBanner } from '@/features/crise/components';
 
 /** Compte d'un service (ou de la Préfecture) : budget, répartition, mouvements,
  *  demandes et bulletins. Même page pour les finances et pour le service. */
@@ -70,9 +71,11 @@ export function AccountPage() {
             subtitle={finance ? <Link className="underline" to="/budget">← Budget des services publics</Link> : 'Compte du service, enveloppes et demandes de moyens.'}
             actions={<div className="flex flex-wrap gap-2">
               {canRequest && s.kind === 'service' && <Button onClick={() => setNewRequest(true)}><Plus /> Nouvelle demande de moyens</Button>}
+              {s.kind === 'service' && (member || can({ any: ['crise.read', 'crise.manage'] })) && <Link to={member ? `/crise/service/${s.id}` : `/crise/fiche/${s.id}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-ink hover:bg-surface-2"><Siren className="h-4 w-4 text-red-600" /> ORSEC / NOVI</Link>}
               {s.kind === 'service' && <Link to="/budget/manuel" className="inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink hover:bg-surface-2"><BookOpen className="h-4 w-4" /> Manuel</Link>}
               {manage && <Button variant="secondary" onClick={() => setSettings(true)}><Settings2 /> Réglages</Button>}
             </div>} />
+          {member && <ServiceCrisisBanner account={s.id} />}
           {!s.active && <div className="mb-4"><Alert tone="warning">Ce compte est désactivé.</Alert></div>}
           <div className="space-y-6">
             {s.kind === 'prefecture' ? (
