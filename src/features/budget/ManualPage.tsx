@@ -203,13 +203,15 @@ export function ManualPage() {
               <li>Un <strong>onglet rouge « ORSEC / NOVI »</strong> apparaît dans le menu, rubrique « Mes services publics », et un bandeau rouge s’affiche sur la page du service.
                 Vous êtes aussi prévenus dans la cloche du site et sur Discord (mention du rôle du service).</li>
               <li><strong>Situation</strong> : type, niveau de mobilisation, zone, autorité responsable, et les <strong>consignes de la Préfecture</strong>
-                (générales et particulières à votre service). Elles ne sont pas modifiables.</li>
+                (générales et particulières à votre service). Elles ne sont pas modifiables. La <strong>fiche du dispositif</strong> précise le scénario,
+                la gravité, les lieux concernés, l’origine de l’alerte et les informations propres au risque (incendie, inondation, site industriel, menace…).</li>
               <li><strong>Accuser réception</strong> : le représentant ou un responsable appuie sur « Accuser réception » dès qu’il a pris connaissance du dispositif.</li>
-              <li><strong>Missions</strong> : chaque mission attribuée (objectif, responsable, échéance, consignes, documents). Mettez à jour son état avec
+              <li><strong>Missions</strong> : chaque mission attribuée (priorité, objectif, responsable, échéance, consignes, documents). Mettez à jour son état avec
                 « Actualiser l’état » : prise en compte, en cours, terminée, bloquée ou nécessitant une intervention préfectorale (la Préfecture est alors alertée immédiatement).</li>
               <li><strong>Mobilisation</strong> : déclarez l’effectif réellement mobilisé, les véhicules et moyens disponibles ou indisponibles, le délai et les difficultés.
                 Refaites la déclaration à chaque changement : la Préfecture la voit en direct.</li>
-              <li><strong>Comptes rendus</strong> : objet, description, difficultés, besoins et état de la situation. La date, l’heure et l’auteur sont ajoutés automatiquement.</li>
+              <li><strong>Comptes rendus</strong> : objet, description, difficultés, besoins et état de la situation. Choisissez une <strong>mission concernée</strong>
+                pour en rendre compte : le compte rendu apparaît alors sous la mission. La date, l’heure et l’auteur sont ajoutés automatiquement.</li>
               <li><strong>Communication</strong> : annonces de la Préfecture (les plus importantes sont encadrées en rouge), messages adressés à votre service,
                 et le bouton <strong>« Transmettre une demande à la Préfecture »</strong> (manque de moyens, renfort, clarification, coordination…). La réponse arrive dans le même fil.</li>
               <li><strong>Documents</strong> : arrêtés, notes, cartographies… mis à disposition de votre service.</li>

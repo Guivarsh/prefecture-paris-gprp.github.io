@@ -12,9 +12,9 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { MOB, SITUATION, loadDispositif, subscribeDispositif, type CrisisService, type FicheDetail, type MobStatus, type MyDispositif, type Situation } from './api';
+import { MOB, SITUATION, loadDispositif, type Mission, subscribeDispositif, type CrisisService, type FicheDetail, type MobStatus, type MyDispositif, type Situation } from './api';
 import {
-  ActiveBanner, Communications, DocList, FicheSummary, Info, JournalList, LevelBadge, MessageModal, MissionCard, Prose, RapportList, SituationGrid, StatusBadge, Tabs, TypeBadge,
+  ActiveBanner, Communications, DispositifFiche, DocList, FicheSummary, Info, JournalList, LevelBadge, MessageModal, MissionCard, Prose, RapportList, SituationGrid, StatusBadge, Tabs, TypeBadge,
 } from './components';
 
 type Tab = 'situation' | 'missions' | 'mobilisation' | 'rapports' | 'communication' | 'documents' | 'journal';
@@ -65,6 +65,7 @@ export function ServiceCrisisPage() {
           {tab === 'situation' && (
             <div className="space-y-6">
               <Card title="Tableau de situation" icon={<Siren />}><SituationGrid d={d} /></Card>
+              <Card title="Fiche du dispositif" icon={<ClipboardList />}><DispositifFiche d={d} /></Card>
               <Card title="Consignes préfectorales" icon={<ShieldAlert />} description="Transmises par la Préfecture — non modifiables.">
                 <div className="space-y-4">
                   <Info label="Consignes générales"><Prose text={d.consignes} empty="Aucune consigne générale." /></Info>
@@ -80,12 +81,13 @@ export function ServiceCrisisPage() {
           {tab === 'missions' && (
             <Card title="Missions du service" icon={<ClipboardList />}>
               {missions.length === 0 ? <EmptyState title="Aucune mission attribuée" /> : <div className="space-y-3">{missions.map((m) => (
-                <MissionCard key={m.id} m={m} docs={data.docs.filter((x) => x.mission_id === m.id)} canUpdate={canAct} onChanged={() => void q.reload()} />))}</div>}
+                <MissionCard key={m.id} m={m} docs={data.docs.filter((x) => x.mission_id === m.id)} canUpdate={canAct} onChanged={() => void q.reload()}
+                  rapports={data.rapports.filter((r) => r.mission_id === m.id)} />))}</div>}
             </Card>)}
           {tab === 'mobilisation' && <MobilisationCard s={s} d={d.id} canAct={canAct} defaultStaff={f?.staff_total ?? null} onDone={() => void q.reload()} />}
           {tab === 'rapports' && (
             <div className="space-y-6">
-              {canAct && <RapportForm d={d.id} account={account} defaultFunction={isRep && f?.rep_discord === profile?.discord_id ? f?.rep_function ?? '' : ''} onDone={() => void q.reload()} />}
+              {canAct && <RapportForm d={d.id} account={account} missions={missions} defaultFunction={isRep && f?.rep_discord === profile?.discord_id ? f?.rep_function ?? '' : ''} onDone={() => void q.reload()} />}
               <Card title="Comptes rendus transmis" icon={<ScrollText />}><RapportList rapports={data.rapports.filter((r) => r.account_id === account)} /></Card>
             </div>)}
           {tab === 'communication' && <CommunicationCard d={d.id} account={account} live={live} canAct={canAct} messages={mine} reload={() => void q.reload()} />}
@@ -161,10 +163,10 @@ function MobilisationCard({ s, d, canAct, defaultStaff, onDone }: { s: CrisisSer
   );
 }
 
-function RapportForm({ d, account, defaultFunction, onDone }: { d: string; account: string; defaultFunction: string; onDone: () => void }) {
+function RapportForm({ d, account, missions, defaultFunction, onDone }: { d: string; account: string; missions: Mission[]; defaultFunction: string; onDone: () => void }) {
   const toast = useToast();
   const { profile } = useAuth();
-  const empty = { subject: '', description: '', difficulties: '', needs: '', situation: 'maitrisee' as Situation, author_function: defaultFunction };
+  const empty = { subject: '', description: '', difficulties: '', needs: '', situation: 'maitrisee' as Situation, author_function: defaultFunction, mission_id: '' };
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof empty) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -181,6 +183,9 @@ function RapportForm({ d, account, defaultFunction, onDone }: { d: string; accou
         <div className="sm:col-span-2"><TextArea label="Description" required rows={5} value={f.description} onChange={set('description')} maxLength={6000} /></div>
         <TextArea label="Difficultés rencontrées" value={f.difficulties} onChange={set('difficulties')} maxLength={3000} />
         <TextArea label="Besoins éventuels" value={f.needs} onChange={set('needs')} maxLength={3000} />
+        <SelectField label="Mission concernée (facultatif)" value={f.mission_id} onChange={set('mission_id')}>
+          <option value="">— Compte rendu général —</option>{missions.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+        </SelectField>
         <SelectField label="État de la situation" value={f.situation} onChange={set('situation')}>
           {(Object.keys(SITUATION) as Situation[]).map((k) => <option key={k} value={k}>{SITUATION[k].label}</option>)}
         </SelectField>

@@ -6,6 +6,20 @@ export type CrisisLevel = 'veille' | 'pre_alerte' | 'activation' | 'renforcee' |
 export type MissionStatus = 'non_prise' | 'prise' | 'en_cours' | 'terminee' | 'bloquee' | 'intervention';
 export type MobStatus = 'non_declare' | 'en_cours' | 'mobilise' | 'partiel' | 'indisponible';
 export type Situation = 'maitrisee' | 'evolution' | 'degradee' | 'critique';
+export type Category = 'securite_publique' | 'secours' | 'administratif' | 'menaces' | 'naturels' | 'technologiques' | 'industriels' | 'accidents';
+export type Famille = 'generique' | 'ordre_public' | 'secours' | 'naturel' | 'incendie' | 'accident' | 'chimbio' | 'seveso' | 'menace' | 'techno' | 'pollution' | 'administratif';
+export type Gravity = 'mineure' | 'moderee' | 'grave' | 'majeure';
+export type Priority = 'basse' | 'normale' | 'haute' | 'critique';
+export interface Zone { lieu?: string; adresse?: string; secteur?: string; infrastructures?: string; population?: string }
+export interface Alerte { origine?: string; signale_at?: string; service?: string; auteur?: string; infos?: string; confirmation?: 'confirmee' | 'suspectee' | 'evaluation' }
+export interface ModeleService { key: string; label: string; match: string[]; required: boolean; instructions: string | null }
+export interface ModeleMission { title: string; description: string | null; service: string; priority: Priority; responsible: string | null; due_minutes: number | null }
+export interface Modele {
+  id: string; code: string; name: string; category: Category; subcategory: string | null; famille: Famille; type: CrisisType; description: string | null;
+  objective: string | null; nature: string | null; gravity: Gravity; priority: Priority; trigger_conditions: string | null; closure_conditions: string | null;
+  consignes: string | null; services: ModeleService[]; missions: ModeleMission[]; specific: Record<string, string>; active: boolean; builtin: boolean;
+  version: number; updated_at: string; updated_by_name: string | null;
+}
 export type MaterielCat = 'vehicule' | 'equipement' | 'specialise' | 'communication' | 'autre';
 
 export interface Materiel { categorie: MaterielCat; designation: string; quantite: number }
@@ -25,21 +39,24 @@ export interface Dispositif {
   situation: string | null; zone: string | null; observations: string | null; consignes: string | null; planned_at: string | null; activated_at: string | null;
   created_at: string; created_by_name: string | null; updated_at: string; closed_at: string | null; close_reason: string | null; close_authority: string | null;
   close_observations: string | null; closed_by_name: string | null; bilan: string | null;
+  modele_id: string | null; modele_version: number | null; modele_snapshot: Modele | null; category: Category | null; subcategory: string | null; famille: Famille;
+  description: string | null; objective: string | null; nature: string | null; gravity: Gravity | null; priority: Priority | null;
+  trigger_conditions: string | null; closure_conditions: string | null; zones: Zone[]; alert: Alerte; specific: Record<string, string>;
 }
 export interface CrisisService {
   id: string; dispositif_id: string; account_id: string; account_name: string; instructions: string | null; added_at: string; removed_at: string | null;
   ack_at: string | null; ack_by_name: string | null; mob_status: MobStatus; staff_theoretical: number | null; staff_mobilized: number | null; vehicles: number | null;
   means_available: string | null; means_unavailable: string | null; delay: string | null; difficulties: string | null; mob_notes: string | null;
-  declared_at: string | null; declared_by_name: string | null; fiche_snapshot: Fiche | null;
+  declared_at: string | null; declared_by_name: string | null; fiche_snapshot: Fiche | null; required: boolean; modele_key: string | null;
 }
 export interface Mission {
   id: string; dispositif_id: string; account_id: string; title: string; description: string | null; objective: string | null; instructions: string | null;
   responsible: string | null; info: string | null; due_at: string | null; status: MissionStatus; status_note: string | null; status_at: string | null;
-  status_by_name: string | null; created_at: string; created_by_name: string | null; removed_at: string | null;
+  status_by_name: string | null; created_at: string; created_by_name: string | null; removed_at: string | null; priority: Priority; due_minutes: number | null;
 }
 export interface Rapport {
   id: string; dispositif_id: string; account_id: string; account_name: string; author_name: string; author_function: string; subject: string; description: string;
-  difficulties: string | null; needs: string | null; situation: Situation; created_at: string;
+  difficulties: string | null; needs: string | null; situation: Situation; created_at: string; mission_id: string | null;
 }
 export interface CrisisMessage {
   id: string; dispositif_id: string; kind: 'annonce' | 'message' | 'demande' | 'reponse'; account_id: string | null; parent_id: string | null;
@@ -86,6 +103,28 @@ export const DOC_CAT: Record<string, string> = {
   arrete: 'Arrêté préfectoral', note: 'Note de service', instruction: 'Instruction', carte: 'Cartographie', administratif: 'Document administratif',
   consignes: 'Fiche de consignes', annexe: 'Annexe', autre: 'Autre',
 };
+
+export const CATEGORIES: Record<Category, string> = {
+  securite_publique: 'Sécurité publique', secours: 'Secours et gestion de crise', administratif: 'Procédures administratives', menaces: 'Risques majeurs et menaces',
+  naturels: 'Risques naturels', technologiques: 'Risques technologiques', industriels: 'Risques industriels', accidents: 'Accidents collectifs',
+};
+export const GRAVITY: Record<Gravity, { label: string; tone: 'neutral' | 'info' | 'warning' | 'danger' }> = {
+  mineure: { label: 'Gravité mineure', tone: 'neutral' }, moderee: { label: 'Gravité modérée', tone: 'info' }, grave: { label: 'Gravité élevée', tone: 'warning' },
+  majeure: { label: 'Gravité majeure', tone: 'danger' },
+};
+export const PRIORITY: Record<Priority, { label: string; tone: 'neutral' | 'info' | 'warning' | 'danger' }> = {
+  basse: { label: 'Priorité basse', tone: 'neutral' }, normale: { label: 'Priorité normale', tone: 'info' }, haute: { label: 'Priorité haute', tone: 'warning' },
+  critique: { label: 'Priorité critique', tone: 'danger' },
+};
+export const CONFIRMATION: Record<NonNullable<Alerte['confirmation']>, string> = {
+  confirmee: 'Situation confirmée', suspectee: 'Situation suspectée', evaluation: 'En cours d’évaluation',
+};
+export const PRIORITY_ORDER: Record<Priority, number> = { critique: 0, haute: 1, normale: 2, basse: 3 };
+/** Comptes de service correspondant à un service suggéré par un modèle. */
+export const matchAccounts = <T extends { name: string }>(svc: ModeleService, accounts: T[]) =>
+  accounts.filter((a) => svc.match.some((m) => a.name.toLowerCase().includes(m.toLowerCase())));
+export const delayLabel = (min: number | null | undefined) =>
+  !min ? null : min < 60 ? `H+${min} min` : min % 60 === 0 ? `H+${min / 60}` : `H+${Math.floor(min / 60)} h ${min % 60}`;
 
 export const repName = (f: Pick<Fiche, 'rep_grade' | 'rep_first_name' | 'rep_last_name'> | null | undefined) =>
   f?.rep_last_name ? [f.rep_grade, f.rep_first_name, f.rep_last_name.toUpperCase()].filter(Boolean).join(' ') : null;
