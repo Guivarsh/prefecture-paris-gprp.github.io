@@ -206,6 +206,8 @@ export function ManualPage() {
                 (générales et particulières à votre service). Elles ne sont pas modifiables. La <strong>fiche du dispositif</strong> précise le scénario,
                 la gravité, les lieux concernés, l’origine de l’alerte et les informations propres au risque (incendie, inondation, site industriel, menace…).</li>
               <li><strong>Accuser réception</strong> : le représentant ou un responsable appuie sur « Accuser réception » dès qu’il a pris connaissance du dispositif.</li>
+              <li><strong>Carte</strong> : carte opérationnelle tenue par la Préfecture (zones, périmètres, itinéraires, icônes et annotations). Zoomez et déplacez-vous
+                à la souris ou au doigt ; touchez un élément pour lire son titre, sa description et son image. Elle se met à jour en direct et n’est pas modifiable par les services.</li>
               <li><strong>Missions</strong> : chaque mission attribuée (priorité, objectif, responsable, échéance, consignes, documents). Mettez à jour son état avec
                 « Actualiser l’état » : prise en compte, en cours, terminée, bloquée ou nécessitant une intervention préfectorale (la Préfecture est alors alertée immédiatement).</li>
               <li><strong>Mobilisation</strong> : déclarez l’effectif réellement mobilisé, les véhicules et moyens disponibles ou indisponibles, le délai et les difficultés.

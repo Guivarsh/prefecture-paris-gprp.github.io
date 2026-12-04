@@ -26,6 +26,7 @@ import { CrisisPage } from '@/features/crise/CrisisPage';
 import { DispositifPage } from '@/features/crise/DispositifPage';
 import { FichePage } from '@/features/crise/FichePage';
 import { ServiceCrisisList, ServiceCrisisPage } from '@/features/crise/ServiceCrisisPage';
+import { CartesSettingsPage } from '@/features/crise/map/CartesSettingsPage';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
@@ -215,6 +216,9 @@ export function AppRoutes() {
             <Route path="admin/referentiels" element={<ReferentialsPage />} />
             <Route path="admin/import" element={<ImportBackupPage />} />
             <Route path="admin/signatures" element={<SignatureSettingsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['crise.manage', 'admin.settings'] }} />}>
+            <Route path="admin/cartes" element={<CartesSettingsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['budget.read', 'budget.manage', 'budget.decide'] }} />}>
             <Route path="budget" element={<BudgetPage />} />

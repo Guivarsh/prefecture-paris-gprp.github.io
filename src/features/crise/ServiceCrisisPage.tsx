@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ClipboardList, FileText, HandHelping, MessageSquare, ScrollText, Send, ShieldAlert, Siren, UserRound, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -17,7 +17,8 @@ import {
   ActiveBanner, Communications, DispositifFiche, DocList, FicheSummary, Info, JournalList, LevelBadge, MessageModal, MissionCard, Prose, RapportList, SituationGrid, StatusBadge, Tabs, TypeBadge,
 } from './components';
 
-type Tab = 'situation' | 'missions' | 'mobilisation' | 'rapports' | 'communication' | 'documents' | 'journal';
+const CarteTab = lazy(() => import('./map/CarteTab'));
+type Tab = 'situation' | 'carte' | 'missions' | 'mobilisation' | 'rapports' | 'communication' | 'documents' | 'journal';
 
 /** Onglet ORSEC / NOVI d'un service engagé. */
 export function ServiceCrisisPage() {
@@ -45,7 +46,7 @@ export function ServiceCrisisPage() {
       const mine = data.messages.filter((m) => m.account_id === null || m.account_id === account);
       const unanswered = mine.filter((m) => m.kind === 'message' && !data.messages.some((r) => r.parent_id === m.id)).length;
       const tabs: { id: Tab; label: string; count?: number; alert?: boolean }[] = [
-        { id: 'situation', label: 'Situation' }, { id: 'missions', label: 'Missions', count: missions.filter((m) => m.status !== 'terminee').length },
+        { id: 'situation', label: 'Situation' }, { id: 'carte', label: 'Carte' }, { id: 'missions', label: 'Missions', count: missions.filter((m) => m.status !== 'terminee').length },
         { id: 'mobilisation', label: 'Mobilisation' }, { id: 'rapports', label: 'Comptes rendus' },
         { id: 'communication', label: 'Communication', count: unanswered, alert: true }, { id: 'documents', label: 'Documents', count: data.docs.length }, { id: 'journal', label: 'Historique' },
       ];
@@ -78,6 +79,7 @@ export function ServiceCrisisPage() {
               </Card>
               {d.status === 'cloture' && d.bilan && <Card title="Bilan final" icon={<ClipboardList />}><Prose text={d.bilan} /></Card>}
             </div>)}
+          {tab === 'carte' && <Suspense fallback={<p className="text-sm text-muted">Chargement de la carte…</p>}><CarteTab d={d} editable={false} /></Suspense>}
           {tab === 'missions' && (
             <Card title="Missions du service" icon={<ClipboardList />}>
               {missions.length === 0 ? <EmptyState title="Aucune mission attribuée" /> : <div className="space-y-3">{missions.map((m) => (

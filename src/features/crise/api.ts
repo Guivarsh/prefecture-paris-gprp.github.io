@@ -41,7 +41,7 @@ export interface Dispositif {
   close_observations: string | null; closed_by_name: string | null; bilan: string | null;
   modele_id: string | null; modele_version: number | null; modele_snapshot: Modele | null; category: Category | null; subcategory: string | null; famille: Famille;
   description: string | null; objective: string | null; nature: string | null; gravity: Gravity | null; priority: Priority | null;
-  trigger_conditions: string | null; closure_conditions: string | null; zones: Zone[]; alert: Alerte; specific: Record<string, string>;
+  trigger_conditions: string | null; closure_conditions: string | null; zones: Zone[]; alert: Alerte; specific: Record<string, string>; carte_id: string | null;
 }
 export interface CrisisService {
   id: string; dispositif_id: string; account_id: string; account_name: string; instructions: string | null; added_at: string; removed_at: string | null;

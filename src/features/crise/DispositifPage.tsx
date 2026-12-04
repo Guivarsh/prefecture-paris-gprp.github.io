@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Archive, CheckCircle2, ClipboardList, FileText, Megaphone, MessageSquare, Pencil, Plus, Power, RotateCcw, ScrollText, Send, Siren, Trash2, Upload, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -24,7 +24,8 @@ import {
 } from './components';
 import { DispositifModal } from './DispositifForm';
 
-type Tab = 'situation' | 'services' | 'consignes' | 'communication' | 'rapports' | 'documents' | 'journal';
+type Tab = 'situation' | 'carte' | 'services' | 'consignes' | 'communication' | 'rapports' | 'documents' | 'journal';
+const CarteTab = lazy(() => import('./map/CarteTab'));
 
 /** Pilotage d'un dispositif par la Préfecture. */
 export function DispositifPage() {
@@ -75,7 +76,7 @@ function Content({ data, manage, tab, setTab, reload }: { data: Loaded; manage: 
     if (error) toast('danger', errorMessage(error)); else reloadNow();
   }
   const tabs: { id: Tab; label: string; count?: number; alert?: boolean }[] = [
-    { id: 'situation', label: 'Tableau de situation' }, { id: 'services', label: 'Services et missions', count: services.length },
+    { id: 'situation', label: 'Tableau de situation' }, { id: 'carte', label: 'Carte' }, { id: 'services', label: 'Services et missions', count: services.length },
     { id: 'consignes', label: 'Fiche et consignes' }, { id: 'communication', label: 'Communication', count: pending.length, alert: true },
     { id: 'rapports', label: 'Comptes rendus', count: rapports.length }, { id: 'documents', label: 'Documents', count: docs.length }, { id: 'journal', label: 'Journal' },
   ];
@@ -105,6 +106,7 @@ function Content({ data, manage, tab, setTab, reload }: { data: Loaded; manage: 
       <Card className="mb-6"><SituationGrid d={d} /></Card>
       <Tabs<Tab> tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'situation' && <SituationTab data={data} onOpen={setDetail} />}
+      {tab === 'carte' && <Suspense fallback={<p className="text-sm text-muted">Chargement de la carte…</p>}><CarteTab d={d} editable={manage && open} /></Suspense>}
       {tab === 'services' && <ServicesTab data={data} manage={manage && open} reload={reloadNow} />}
       {tab === 'consignes' && (
         <div className="space-y-6">
