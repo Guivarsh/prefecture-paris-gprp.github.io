@@ -9,7 +9,9 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
+import { FAMILLES, riskValue } from './risk';
 import {
+  CATEGORIES, CONFIRMATION, GRAVITY, PRIORITY, delayLabel, type Gravity, type Priority,
   DEMANDE_CAT, DOC_CAT, LEVELS, MATERIEL_CAT, MISSION, SITUATION, STATUS, isLate, openDoc, repName, supName, vehiclesOf,
   type CrisisDoc, type MyDispositif, type CrisisLevel, type CrisisMessage, type CrisisStatus, type Dispositif, type Fiche, type JournalEntry, type Mission, type MissionStatus, type Rapport,
 } from './api';
@@ -26,6 +28,61 @@ export function StatusBadge({ status }: { status: CrisisStatus }) {
 }
 export function TypeBadge({ type }: { type: string }) {
   return <span className={`inline-flex rounded-md px-1.5 py-0.5 text-xs font-bold tracking-wider text-white ${type === 'NOVI' ? 'bg-violet-700' : 'bg-blue-800'}`}>{type}</span>;
+}
+
+export function GravityBadge({ g }: { g: Gravity | null | undefined }) {
+  return g ? <Badge tone={GRAVITY[g].tone}>{GRAVITY[g].label}</Badge> : null;
+}
+export function PriorityBadge({ p }: { p: Priority | null | undefined }) {
+  return p ? <Badge tone={PRIORITY[p].tone}>{PRIORITY[p].label}</Badge> : null;
+}
+
+/** Fiche détaillée d'un dispositif : scénario, localisation, déclenchement, paramètres du risque. */
+export function DispositifFiche({ d }: { d: Dispositif }) {
+  const fields = FAMILLES[d.famille]?.fields ?? [];
+  const spec = fields.map((f) => ({ f, v: riskValue(f, d.specific?.[f.key]) })).filter((x) => x.v);
+  const a = d.alert ?? {};
+  const hasAlert = Object.values(a).some(Boolean);
+  return (
+    <div className="space-y-5">
+      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Info label="Catégorie">{d.category ? CATEGORIES[d.category] : '—'}{d.subcategory ? ` · ${d.subcategory}` : ''}</Info>
+        <Info label="Nature de l’événement">{d.nature}</Info>
+        <Info label="Gravité et priorité"><span className="flex flex-wrap gap-1.5"><GravityBadge g={d.gravity} /><PriorityBadge p={d.priority} />{!d.gravity && !d.priority && '—'}</span></Info>
+        {d.description && <div className="sm:col-span-2 lg:col-span-3"><Info label="Description du scénario"><span className="whitespace-pre-wrap">{d.description}</span></Info></div>}
+        {d.objective && <div className="sm:col-span-2 lg:col-span-3"><Info label="Objectif du dispositif"><span className="whitespace-pre-wrap">{d.objective}</span></Info></div>}
+        {d.trigger_conditions && <Info label="Conditions de déclenchement"><span className="whitespace-pre-wrap">{d.trigger_conditions}</span></Info>}
+        {d.closure_conditions && <Info label="Conditions de clôture"><span className="whitespace-pre-wrap">{d.closure_conditions}</span></Info>}
+      </dl>
+      {(d.zones?.length ?? 0) > 0 && <section>
+        <h3 className="mb-2 text-sm font-semibold">Localisation</h3>
+        <ul className="grid gap-2 sm:grid-cols-2">{d.zones.map((z, i) => (
+          <li key={i} className="rounded-lg border border-border p-3 text-sm">
+            <p className="font-semibold">{z.lieu || `Zone ${i + 1}`}</p>
+            {z.adresse && <p className="text-muted">{z.adresse}</p>}
+            {z.secteur && <p><span className="text-muted">Secteur : </span>{z.secteur}</p>}
+            {z.infrastructures && <p><span className="text-muted">Établissements / infrastructures : </span>{z.infrastructures}</p>}
+            {z.population && <p><span className="text-muted">Population concernée : </span>{z.population}</p>}
+          </li>))}</ul>
+      </section>}
+      {hasAlert && <section>
+        <h3 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold">Déclenchement {a.confirmation && <Badge tone={a.confirmation === 'confirmee' ? 'danger' : 'warning'}>{CONFIRMATION[a.confirmation]}</Badge>}</h3>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Info label="Origine de l’alerte">{a.origine}</Info>
+          <Info label="Signalement">{a.signale_at ? formatDateTime(a.signale_at) : '—'}</Info>
+          <Info label="Service ayant transmis">{a.service}</Info>
+          <Info label="Auteur du signalement">{a.auteur}</Info>
+          {a.infos && <div className="sm:col-span-2 lg:col-span-4"><Info label="Informations disponibles"><span className="whitespace-pre-wrap">{a.infos}</span></Info></div>}
+        </dl>
+      </section>}
+      {spec.length > 0 && <section>
+        <h3 className="mb-2 text-sm font-semibold">{FAMILLES[d.famille].label} — paramètres spécifiques</h3>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{spec.map(({ f, v }) => (
+          <div key={f.key} className={f.wide ? 'sm:col-span-2 lg:col-span-3' : ''}><Info label={f.label}><span className="whitespace-pre-wrap">{v}</span></Info></div>))}</dl>
+      </section>}
+      {d.modele_snapshot && <p className="text-xs text-muted">Créé à partir du modèle « {d.modele_snapshot.name} » (version {d.modele_version}) ; copie indépendante, les modifications ultérieures du modèle ne s’y appliquent pas.</p>}
+    </div>
+  );
 }
 
 /** Bandeau très visible d'un dispositif actif. */
@@ -62,10 +119,11 @@ export function SituationGrid({ d }: { d: Dispositif }) {
       <Info label="Type"><TypeBadge type={d.type} /></Info>
       <Info label="État"><StatusBadge status={d.status} /></Info>
       <Info label="Niveau de mobilisation"><LevelBadge level={d.level} /></Info>
+      {(d.gravity || d.priority) && <Info label="Gravité / priorité"><span className="flex flex-wrap gap-1"><GravityBadge g={d.gravity} /><PriorityBadge p={d.priority} /></span></Info>}
       <Info label="Référence">{d.ref}</Info>
       <Info label="Activation">{d.activated_at ? formatDateTime(d.activated_at) : d.planned_at ? `Prévue le ${formatDateTime(d.planned_at)}` : '—'}</Info>
       <Info label="Autorité responsable">{d.authority}</Info>
-      <Info label="Zone concernée">{d.zone}</Info>
+      <Info label="Zone concernée">{d.zone || (d.zones ?? []).map((z) => z.lieu).filter(Boolean).join(' · ') || null}</Info>
       <Info label="Créé le">{formatDateTime(d.created_at)}{d.created_by_name ? ` par ${d.created_by_name}` : ''}</Info>
       {d.reason && <div className="col-span-2 sm:col-span-3 lg:col-span-4"><Info label="Motif du déclenchement"><span className="whitespace-pre-wrap">{d.reason}</span></Info></div>}
       {d.status === 'cloture' && <div className="col-span-2 sm:col-span-3 lg:col-span-4"><Info label="Clôture">
@@ -123,8 +181,8 @@ export function FicheSummary({ fiche, compact = false }: { fiche: Fiche | null |
 }
 
 /** Mission, avec actualisation de son état par le service (ou la Préfecture). */
-export function MissionCard({ m, docs, canUpdate, onChanged, actions }: {
-  m: Mission; docs: CrisisDoc[]; canUpdate: boolean; onChanged: () => void; actions?: ReactNode;
+export function MissionCard({ m, docs, canUpdate, onChanged, actions, rapports = [] }: {
+  m: Mission; docs: CrisisDoc[]; canUpdate: boolean; onChanged: () => void; actions?: ReactNode; rapports?: Rapport[];
 }) {
   const [open, setOpen] = useState(false);
   const late = isLate(m);
@@ -138,6 +196,7 @@ export function MissionCard({ m, docs, canUpdate, onChanged, actions }: {
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {late && <Badge tone="warning">En retard</Badge>}
+          {m.priority !== 'normale' && <PriorityBadge p={m.priority} />}
           <Badge tone={st.tone}>{st.label}</Badge>
         </div>
       </div>
@@ -145,11 +204,14 @@ export function MissionCard({ m, docs, canUpdate, onChanged, actions }: {
         {m.description && <div className="sm:col-span-2"><Info label="Description"><span className="whitespace-pre-wrap">{m.description}</span></Info></div>}
         {m.objective && <Info label="Objectif attendu"><span className="whitespace-pre-wrap">{m.objective}</span></Info>}
         {m.responsible && <Info label="Responsable de la mission">{m.responsible}</Info>}
-        {m.due_at && <Info label="Échéance">{formatDateTime(m.due_at)}</Info>}
+        {m.due_at ? <Info label="Échéance">{formatDateTime(m.due_at)}</Info> : m.due_minutes ? <Info label="Échéance">{delayLabel(m.due_minutes)} après l’activation</Info> : null}
         {m.instructions && <div className="sm:col-span-2"><Info label="Consignes"><span className="whitespace-pre-wrap">{m.instructions}</span></Info></div>}
         {m.info && <div className="sm:col-span-2"><Info label="Informations complémentaires"><span className="whitespace-pre-wrap">{m.info}</span></Info></div>}
       </dl>
       {docs.length > 0 && <div className="mt-3"><DocList docs={docs} /></div>}
+      {rapports.length > 0 && <details className="mt-3 rounded-lg border border-border p-2 text-sm">
+        <summary className="cursor-pointer font-medium">{rapports.length} compte(s) rendu(s) de mission</summary>
+        <div className="mt-2"><RapportList rapports={rapports} /></div></details>}
       {m.status_at && <p className="mt-3 text-xs text-muted">État mis à jour le {formatDateTime(m.status_at)} par {m.status_by_name}{m.status_note ? ` : « ${m.status_note} »` : ''}</p>}
       {(canUpdate || actions) && <div className="mt-3 flex flex-wrap gap-2">
         {canUpdate && <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Actualiser l’état</Button>}

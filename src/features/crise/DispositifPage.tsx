@@ -15,14 +15,14 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import {
-  DOC_CAT, MOB, isLate, loadDispositif, repName, subscribeDispositif, type CrisisDoc, type CrisisMessage, type CrisisService, type DispositifData, type Fiche,
+  DOC_CAT, MOB, PRIORITY, PRIORITY_ORDER, isLate, type Priority, loadDispositif, repName, subscribeDispositif, type CrisisDoc, type CrisisMessage, type CrisisService, type DispositifData, type Fiche,
   type FicheOverview, type Mission,
 } from './api';
 import {
-  ActiveBanner, Communications, DocList, FicheSummary, Info, JournalList, LevelBadge, MessageModal, MissionCard, Prose, RapportList, SituationGrid, Tabs, TypeBadge,
+  ActiveBanner, Communications, DispositifFiche, DocList, FicheSummary, Info, JournalList, LevelBadge, MessageModal, MissionCard, Prose, RapportList, SituationGrid, Tabs, TypeBadge,
   isoToLocal, localToIso,
 } from './components';
-import { DispositifModal } from './CrisisPage';
+import { DispositifModal } from './DispositifForm';
 
 type Tab = 'situation' | 'services' | 'consignes' | 'communication' | 'rapports' | 'documents' | 'journal';
 
@@ -76,7 +76,7 @@ function Content({ data, manage, tab, setTab, reload }: { data: Loaded; manage: 
   }
   const tabs: { id: Tab; label: string; count?: number; alert?: boolean }[] = [
     { id: 'situation', label: 'Tableau de situation' }, { id: 'services', label: 'Services et missions', count: services.length },
-    { id: 'consignes', label: 'Consignes générales' }, { id: 'communication', label: 'Communication', count: pending.length, alert: true },
+    { id: 'consignes', label: 'Fiche et consignes' }, { id: 'communication', label: 'Communication', count: pending.length, alert: true },
     { id: 'rapports', label: 'Comptes rendus', count: rapports.length }, { id: 'documents', label: 'Documents', count: docs.length }, { id: 'journal', label: 'Journal' },
   ];
   return (
@@ -108,6 +108,10 @@ function Content({ data, manage, tab, setTab, reload }: { data: Loaded; manage: 
       {tab === 'services' && <ServicesTab data={data} manage={manage && open} reload={reloadNow} />}
       {tab === 'consignes' && (
         <div className="space-y-6">
+          <Card title="Fiche du dispositif" icon={<ClipboardList />} description="Scénario, localisation, déclenchement et paramètres propres au risque."
+            actions={manage && open && <Button size="sm" variant="secondary" onClick={() => setEdit(true)}><Pencil /> Modifier</Button>}>
+            <DispositifFiche d={d} />
+          </Card>
           <Card title="Consignes générales" icon={<ScrollText />} description="Applicables à tous les services engagés." actions={manage && open && <Button size="sm" variant="secondary" onClick={() => setEdit(true)}><Pencil /> Modifier</Button>}>
             <Prose text={d.consignes} empty="Aucune consigne générale." />
           </Card>
@@ -235,10 +239,10 @@ function ServicesTab({ data, manage, reload }: { data: Loaded; manage: boolean; 
       {manage && <div className="flex justify-end"><Button onClick={() => setSelecting(true)}><Users /> Sélectionner les services</Button></div>}
       {services.length === 0 && <EmptyState title="Aucun service sélectionné" icon={<Users />}>Sélectionnez les services concernés par le dispositif.</EmptyState>}
       {services.map((s) => {
-        const ms = missions.filter((m) => m.account_id === s.account_id);
+        const ms = missions.filter((m) => m.account_id === s.account_id).sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
         return (
           <Card key={s.id} title={s.account_name} icon={<Users />}
-            description={`${ms.length} mission(s) · ajouté le ${formatDateTime(s.added_at)}`}
+            description={`${s.required ? 'Service obligatoire · ' : ''}${ms.length} mission(s) · ajouté le ${formatDateTime(s.added_at)}`}
             actions={manage && <>
               <Button size="sm" variant="secondary" onClick={() => setInstr(s)}><Pencil /> Consignes particulières</Button>
               <Button size="sm" onClick={() => setMission({ account: s.account_id })}><Plus /> Mission</Button>
@@ -252,6 +256,7 @@ function ServicesTab({ data, manage, reload }: { data: Loaded; manage: boolean; 
                 <Info label="Consignes particulières de la Préfecture"><Prose text={s.instructions} empty="Aucune consigne particulière." /></Info>
                 {ms.length === 0 ? <p className="text-sm text-muted">Aucune mission attribuée.</p> : ms.map((m) => (
                   <MissionCard key={m.id} m={m} docs={docs.filter((x) => x.mission_id === m.id)} canUpdate={manage && d.status === 'actif'} onChanged={reload}
+                    rapports={data.rapports.filter((r) => r.mission_id === m.id)}
                     actions={manage && <>
                       <Button size="sm" variant="ghost" onClick={() => setMission({ m, account: s.account_id })}><Pencil /> Modifier</Button>
                       <Button size="sm" variant="ghost" onClick={() => setRemove(m)}><Trash2 /> Retirer</Button>
@@ -313,7 +318,8 @@ function SelectServicesModal({ d, all, current, live, onClose, onDone }: { d: st
 function MissionModal({ dispositif, account, m, name, onClose, onDone }: { dispositif: string; account: string; m?: Mission; name: string; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const [f, setF] = useState({ title: m?.title ?? '', description: m?.description ?? '', objective: m?.objective ?? '', instructions: m?.instructions ?? '',
-    responsible: m?.responsible ?? '', due_at: isoToLocal(m?.due_at), info: m?.info ?? '' });
+    responsible: m?.responsible ?? '', due_at: isoToLocal(m?.due_at), info: m?.info ?? '', priority: (m?.priority ?? 'normale') as Priority,
+    due_minutes: m?.due_minutes?.toString() ?? '' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
@@ -332,7 +338,12 @@ function MissionModal({ dispositif, account, m, name, onClose, onDone }: { dispo
         <TextArea label="Objectif attendu" value={f.objective} onChange={set('objective')} maxLength={3000} />
         <TextArea label="Consignes particulières" value={f.instructions} onChange={set('instructions')} maxLength={6000} />
         <TextField label="Responsable de la mission" value={f.responsible} onChange={set('responsible')} maxLength={160} />
+        <SelectField label="Priorité" value={f.priority} onChange={set('priority')}>
+          {(Object.keys(PRIORITY) as Priority[]).map((k) => <option key={k} value={k}>{PRIORITY[k].label}</option>)}
+        </SelectField>
         <TextField label="Délai ou échéance" type="datetime-local" value={f.due_at} onChange={set('due_at')} />
+        <TextField label="Ou échéance relative (minutes après l’activation)" inputMode="numeric" value={f.due_minutes} maxLength={5}
+          onChange={(e) => setF((x) => ({ ...x, due_minutes: e.target.value.replace(/\D/g, '') }))} hint="Utilisée si aucune date n’est fixée." />
         <div className="sm:col-span-2"><TextArea label="Informations complémentaires" value={f.info} onChange={set('info')} maxLength={4000} /></div>
       </div>
       <p className="text-xs text-muted">Les documents de la mission se joignent depuis l’onglet « Documents ».</p>
