@@ -7,6 +7,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { BlockedPage, PendingPage } from '@/pages/StatusPages';
+import { ViewAsBanner, ViewAsPage } from '@/features/admin/ViewAsPage';
 import { NotFoundPage } from '@/pages/ForbiddenPage';
 import { SecurityAlertPage } from '@/features/security/SecurityAlertPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
@@ -92,6 +93,7 @@ export function AppRoutes() {
   return (
     <>
     <ReturnAfterLogin />
+    <ViewAsBanner />
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
       {/* Espace citoyen : public, hors session (la prise de rendez-vous demande une connexion Discord, sans validation). */}
@@ -219,6 +221,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['crise.manage', 'admin.settings'] }} />}>
             <Route path="admin/cartes" element={<CartesSettingsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['admin.view_as'] }} />}>
+            <Route path="admin/apercu" element={<ViewAsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['budget.read', 'budget.manage', 'budget.decide'] }} />}>
             <Route path="budget" element={<BudgetPage />} />

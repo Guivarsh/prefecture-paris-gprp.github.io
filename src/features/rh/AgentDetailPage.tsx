@@ -35,7 +35,7 @@ const ACTION_LABEL: Record<AgentHistory['action'], string> = {
 
 export function AgentDetailPage() {
   const { id = '' } = useParams();
-  const { can, session } = useAuth();
+  const { can, userId } = useAuth();
   const toast = useToast();
   const [edit, setEdit] = useState(false);
   const [action, setAction] = useState<'depart' | 'retour' | null>(null);
@@ -81,7 +81,7 @@ export function AgentDetailPage() {
                 : <Button variant="danger" onClick={() => setAction('depart')}>Enregistrer un départ</Button>}
               {!agent.removed_at && <Button variant="ghost" onClick={() => setRemoving(true)}><Trash2 /> Supprimer</Button>}
             </>}
-            {agent.profile_id && agent.profile_id !== session?.user.id && can({ all: ['admin.users'] }) && !agent.removed_at
+            {agent.profile_id && agent.profile_id !== userId && can({ all: ['admin.users'] }) && !agent.removed_at
               && <Button variant="secondary" onClick={() => setResetting(true)}>Retirer des effectifs</Button>}
             </>} />
           {agent.removed_at && <div className="mb-4"><Alert tone="info" title="Fiche retirée des listes">{agent.removed_reason}</Alert></div>}

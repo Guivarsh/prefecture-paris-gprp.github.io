@@ -123,6 +123,35 @@ export const PRIORITY_ORDER: Record<Priority, number> = { critique: 0, haute: 1,
 /** Comptes de service correspondant à un service suggéré par un modèle. */
 export const matchAccounts = <T extends { name: string }>(svc: ModeleService, accounts: T[]) =>
   accounts.filter((a) => svc.match.some((m) => a.name.toLowerCase().includes(m.toLowerCase())));
+/** Catégories de services (ordre d'affichage) ; reconnaissance par le nom du compte. */
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const SERVICE_GROUPS: { label: string; items: { label: string; test: (n: string) => boolean }[] }[] = [
+  { label: 'Gestionnaire des routes', items: [{ label: 'DIRIF', test: (n) => n.includes('dirif') }] },
+  { label: 'Forces de sécurité intérieure', items: [
+    { label: 'Police Nationale', test: (n) => n.includes('police') && !n.includes('prefecture') },
+    { label: 'Gendarmerie Nationale', test: (n) => n.includes('gendarmerie') },
+    { label: 'GIGN', test: (n) => n.includes('gign') },
+    { label: 'FIPN / RAID', test: (n) => n.includes('fipn') || n.includes('raid') },
+  ] },
+  { label: 'Secours', items: [
+    { label: 'BSPP', test: (n) => n.includes('bspp') || n.includes('pompier') },
+    { label: 'SAMU', test: (n) => n.includes('samu') },
+  ] },
+  { label: 'Autorité publique', items: [
+    { label: 'Préfecture de police', test: (n) => n.includes('prefecture') },
+    { label: 'Tribunal', test: (n) => n.includes('tribunal') || n.includes('justice') },
+  ] },
+];
+/** Range les comptes de service par catégorie ; les autres vont dans « Autres services ». */
+export function groupAccounts<T extends { name: string }>(accounts: T[]) {
+  const used = new Set<T>();
+  const groups = SERVICE_GROUPS.map((g) => ({
+    label: g.label,
+    items: g.items.flatMap((it) => accounts.filter((a) => !used.has(a) && it.test(fold(a.name))).map((a) => { used.add(a); return a; })),
+  }));
+  groups.push({ label: 'Autres services', items: accounts.filter((a) => !used.has(a)) });
+  return groups.filter((g) => g.items.length > 0);
+}
 export const delayLabel = (min: number | null | undefined) =>
   !min ? null : min < 60 ? `H+${min} min` : min % 60 === 0 ? `H+${min / 60}` : `H+${Math.floor(min / 60)} h ${min % 60}`;
 

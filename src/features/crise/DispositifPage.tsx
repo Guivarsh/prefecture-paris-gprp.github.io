@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import {
-  DOC_CAT, MOB, PRIORITY, PRIORITY_ORDER, isLate, type Priority, loadDispositif, repName, subscribeDispositif, type CrisisDoc, type CrisisMessage, type CrisisService, type DispositifData, type Fiche,
+  DOC_CAT, MOB, groupAccounts, PRIORITY, PRIORITY_ORDER, isLate, type Priority, loadDispositif, repName, subscribeDispositif, type CrisisDoc, type CrisisMessage, type CrisisService, type DispositifData, type Fiche,
   type FicheOverview, type Mission,
 } from './api';
 import {
@@ -301,18 +301,22 @@ function SelectServicesModal({ d, all, current, live, onClose, onDone }: { d: st
       {removed > 0 && <Alert tone="warning">{removed} service(s) seront retirés du dispositif.</Alert>}
       <div className="flex gap-2"><Button size="sm" variant="secondary" onClick={() => setSel(new Set(all.map((a) => a.account_id)))}>Tout sélectionner</Button>
         <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Tout désélectionner</Button></div>
-      <ul className="divide-y divide-border rounded-lg border border-border">
-        {all.map((a) => (
-          <li key={a.account_id}>
-            <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-surface-2">
-              <input type="checkbox" className="mt-1" checked={sel.has(a.account_id)} onChange={() => toggle(a.account_id)} />
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{a.name}</span>
-                <span className="block text-xs text-muted">{a.fiche ? `${repName(a.fiche)} · ${a.fiche.rep_phone} · effectif ${a.fiche.staff_total ?? '—'}` : 'Fiche de préparation non renseignée'}</span>
-              </span>
-            </label>
-          </li>))}
-      </ul>
+      <div className="space-y-3">{groupAccounts(all).map((g) => (
+        <div key={g.label}>
+          <p className="mb-1 text-sm font-semibold">{g.label}</p>
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {g.items.map((a) => (
+              <li key={a.account_id}>
+                <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-surface-2">
+                  <input type="checkbox" className="mt-1" checked={sel.has(a.account_id)} onChange={() => toggle(a.account_id)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{a.name}</span>
+                    <span className="block text-xs text-muted">{a.fiche ? `${repName(a.fiche)} · ${a.fiche.rep_phone} · effectif ${a.fiche.staff_total ?? '—'}` : 'Fiche de préparation non renseignée'}</span>
+                  </span>
+                </label>
+              </li>))}
+          </ul>
+        </div>))}</div>
     </Modal>
   );
 }

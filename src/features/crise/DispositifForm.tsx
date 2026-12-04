@@ -8,7 +8,7 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import {
-  CATEGORIES, CONFIRMATION, GRAVITY, LEVELS, PRIORITY, delayLabel, matchAccounts, type Alerte, type Category, type CrisisLevel, type Dispositif, type Famille,
+  CATEGORIES, CONFIRMATION, GRAVITY, LEVELS, PRIORITY, delayLabel, groupAccounts, matchAccounts, type Alerte, type Category, type CrisisLevel, type Dispositif, type Famille,
   type Gravity, type Modele, type ModeleMission, type Priority, type Zone,
 } from './api';
 import { FAMILLES, type RiskField } from './risk';
@@ -94,8 +94,13 @@ export function DispositifModal({ d, modele, accounts = [], onClose, onSaved }: 
   const toast = useToast();
   const [f, setF] = useState<Form>(() => initial(d, modele));
   const [busy, setBusy] = useState(false);
-  // Services du modèle : comptes retenus pour chaque service suggéré.
-  const [picks, setPicks] = useState<Record<string, string[]>>(() => Object.fromEntries((modele?.services ?? []).map((s) => [s.key, matchAccounts(s, accounts).map((a) => a.account_id)])));
+  // Services : une seule liste par catégorie ; ceux que le modèle suggère sont pré-cochés.
+  const suggested = useMemo(() => new Map(accounts.map((a) => [a.account_id, (modele?.services ?? []).filter((s) => matchAccounts(s, [a]).length > 0)])), [accounts, modele]);
+  const [sel, setSel] = useState<Set<string>>(() => new Set(accounts.filter((a) => (suggested.get(a.account_id)?.length ?? 0) > 0).map((a) => a.account_id)));
+  // Comptes retenus pour chaque service suggéré (missions et consignes du modèle).
+  const picks = useMemo(() => Object.fromEntries((modele?.services ?? []).map((s) => [s.key,
+    accounts.filter((a) => sel.has(a.account_id) && suggested.get(a.account_id)?.some((x) => x.key === s.key)).map((a) => a.account_id)])) as Record<string, string[]>,
+  [modele, accounts, sel, suggested]);
   const [missions, setMissions] = useState<(ModeleMission & { keep: boolean })[]>(() => (modele?.missions ?? []).map((m) => ({ ...m, keep: true })));
   const set = <K extends keyof Form>(k: K) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value as Form[K] }));
   const setAlert = (k: keyof Alerte) => (e: { target: { value: string } }) => setF((x) => ({ ...x, alert: { ...x.alert, [k]: e.target.value } }));
@@ -109,7 +114,10 @@ export function DispositifModal({ d, modele, accounts = [], onClose, onSaved }: 
     const res = modele
       ? await supabase.rpc('crise_dispositif_from_modele', {
         p_modele: modele.id, p,
-        p_services: Object.entries(picks).flatMap(([key, ids]) => ids.map((account_id) => ({ key, account_id }))),
+        p_services: [...sel].flatMap((account_id) => {
+          const keys = (suggested.get(account_id) ?? []).map((x) => x.key);
+          return (keys.length ? keys : ['']).map((key) => ({ key, account_id }));
+        }),
         p_missions: missions.filter((m) => m.keep).map(({ keep: _keep, ...m }) => m),
       })
       : await supabase.rpc('crise_dispositif_save', { p_id: d?.id ?? null, p });
@@ -176,20 +184,30 @@ export function DispositifModal({ d, modele, accounts = [], onClose, onSaved }: 
         <Section title={`Paramètres spécifiques — ${FAMILLES[f.famille].label}`} hint="Champs propres à ce type de risque ; ils peuvent rester vides.">
           <RiskFields famille={f.famille} value={f.specific} onChange={(specific) => setF((x) => ({ ...x, specific }))} />
         </Section>
-        {modele && <Section title="Services mobilisés" hint="Services suggérés par le modèle ; les représentants sont repris automatiquement de leur fiche de préparation.">
+        {modele && <Section title="Services mobilisés" hint="Cochez les services à mobiliser ; ceux suggérés par le modèle sont pré-cochés. Les représentants sont repris automatiquement de leur fiche de préparation.">
           {unmatched.length > 0 && <p className="text-xs text-warning">Service(s) obligatoire(s) sans compte retenu : {unmatched.map((s) => s.label).join(', ')}.</p>}
-          <ul className="space-y-2">{modele.services.map((s) => (
-            <li key={s.key} className="rounded-lg border border-border p-3">
-              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{s.label} {s.required ? <Badge tone="danger">Obligatoire</Badge> : <Badge tone="neutral">Facultatif</Badge>}</p>
-              {s.instructions && <p className="mt-1 text-xs text-muted">{s.instructions}</p>}
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">{accounts.map((a) => (
-                <label key={a.account_id} className="flex items-center gap-1.5 text-sm">
-                  <input type="checkbox" checked={picks[s.key]?.includes(a.account_id) ?? false} onChange={(e) => setPicks((x) => ({
-                    ...x, [s.key]: e.target.checked ? [...(x[s.key] ?? []), a.account_id] : (x[s.key] ?? []).filter((id) => id !== a.account_id),
-                  }))} /> {a.name}</label>))}
-                {accounts.length === 0 && <span className="text-xs text-muted">Aucun compte de service actif.</span>}
-              </div>
-            </li>))}</ul>
+          {accounts.length === 0 ? <p className="text-xs text-muted">Aucun compte de service actif.</p> : (
+            <div className="space-y-3">{groupAccounts(accounts).map((g) => (
+              <div key={g.label} className="rounded-lg border border-border p-3">
+                <p className="mb-1.5 text-sm font-semibold">{g.label}</p>
+                <ul className="space-y-1.5">{g.items.map((a) => {
+                  const sug = suggested.get(a.account_id) ?? [];
+                  const req = sug.some((x) => x.required);
+                  return (
+                    <li key={a.account_id}>
+                      <label className="flex cursor-pointer items-start gap-2 text-sm">
+                        <input type="checkbox" className="mt-1" checked={sel.has(a.account_id)} onChange={(e) => setSel((x) => {
+                          const n = new Set(x); if (e.target.checked) n.add(a.account_id); else n.delete(a.account_id); return n;
+                        })} />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">{a.name}
+                            {sug.length > 0 && (req ? <Badge tone="danger">Obligatoire</Badge> : <Badge tone="neutral">Suggéré</Badge>)}</span>
+                          {sug.length > 0 && <span className="block text-xs text-muted">{sug.map((x) => x.label).join(' · ')}{sug.some((x) => x.instructions) ? ` — ${sug.map((x) => x.instructions).filter(Boolean).join(' ')}` : ''}</span>}
+                        </span>
+                      </label>
+                    </li>);
+                })}</ul>
+              </div>))}</div>)}
         </Section>}
         {modele && <Section title="Missions préconfigurées" hint="Décochez les missions inutiles ; elles restent modifiables dans le dispositif jusqu’à l’activation et au-delà.">
           <ul className="space-y-2">{missions.map((m, i) => {

@@ -23,7 +23,7 @@ const STATUS: Record<WatchEntry['status'], { label: string; tone: 'warning' | 'd
 };
 
 export function WatchlistPage() {
-  const { can, session } = useAuth();
+  const { can, userId } = useAuth();
   const toast = useToast();
   const write = can({ all: ['security.watchlist_write'] });
   const [edit, setEdit] = useState<Partial<WatchEntry> | null>(null);
@@ -65,7 +65,7 @@ export function WatchlistPage() {
               { key: 'u', header: 'Jusqu’au', value: (e) => e.valid_until, render: (e) => formatDate(e.valid_until) },
               ...(write ? [{ key: 'a', header: '', render: (e: WatchEntry) => <span className="flex gap-1">
                 {(e.status === 'a_valider' || e.status === 'actif') && <Button size="sm" variant="ghost" onClick={() => setEdit(e)}>Modifier</Button>}
-                {e.status === 'a_valider' && e.created_by !== session?.user.id && <Button size="sm" onClick={() => setAct({ e, action: 'valider' })}>Valider</Button>}
+                {e.status === 'a_valider' && e.created_by !== userId && <Button size="sm" onClick={() => setAct({ e, action: 'valider' })}>Valider</Button>}
                 {e.status === 'a_valider' && <Button size="sm" variant="secondary" onClick={() => setAct({ e, action: 'rejeter' })}>Rejeter</Button>}
                 {e.status === 'actif' && <Button size="sm" variant="secondary" onClick={() => setAct({ e, action: 'lever' })}>Lever</Button>}
               </span> }] : []),

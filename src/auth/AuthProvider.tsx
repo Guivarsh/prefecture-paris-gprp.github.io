@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, supabaseConfigured } from '@/lib/supabase';
+import { getViewAs, setViewAs, supabase, supabaseConfigured, type ViewAs } from '@/lib/supabase';
 import type { MyCompany, Profile } from '@/types/db';
 
 export interface MyBudgetAccount { account_id: string; code: string; name: string; role: 'responsable' | 'membre' }
@@ -12,6 +12,12 @@ export const RETURN_KEY = 'auth-return-to';
 interface AuthState {
   loading: boolean;
   session: Session | null;
+  /** Compte dont on voit le site : la personne en aperçu, sinon soi-même. */
+  userId: string | null;
+  /** Aperçu « Voir en tant que » en cours (lecture seule). */
+  viewAs: ViewAs | null;
+  startViewAs: (target: string) => Promise<void>;
+  stopViewAs: () => Promise<void>;
   profile: Profile | null;
   permissions: ReadonlySet<string>;
   companies: MyCompany[];
@@ -40,13 +46,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [viewAs] = useState<ViewAs | null>(() => getViewAs());
+  const userId = session ? (viewAs?.id ?? session.user.id) : null;
+
   const load = useCallback(async (s: Session | null) => {
     if (!s) {
       setProfile(null); setPermissions(new Set()); setCompanies([]); setBudgetAccounts([]); setLoading(false);
       return;
     }
     const [p, perms, comps, budgets] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle(),
+      supabase.from('profiles').select('*').eq('id', getViewAs()?.id ?? s.user.id).maybeSingle(),
       supabase.rpc('my_permissions'),
       supabase.rpc('my_companies'),
       supabase.rpc('my_budget_accounts'),
@@ -90,18 +99,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Changement de statut ou de droits en temps réel (approbation, suspension).
   // Rafraîchissement de secours toutes les 2 minutes si le temps réel échoue.
   useEffect(() => {
-    if (!session) return;
+    if (!session || !userId) return;
     const ch = supabase
-      .channel(`profile-${session.user.id}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${session.user.id}` },
+      .channel(`profile-${userId}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` },
         () => void load(session))
       .subscribe();
     const timer = window.setInterval(() => void load(session), 120_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(timer); };
-  }, [session, load]);
+  }, [session, userId, load]);
 
   const value = useMemo<AuthState>(() => ({
-    loading, session, profile, permissions, companies, budgetAccounts, error, gradeName: labels.grade, serviceName: labels.service,
+    loading, session, userId, viewAs, profile, permissions, companies, budgetAccounts, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async (returnTo?: string) => {
@@ -110,8 +119,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify' } });
       if (e) setError(e.message);
     },
-    signOut: async () => { await supabase.auth.signOut(); },
-  }), [loading, session, profile, permissions, companies, budgetAccounts, error, labels, load]);
+    signOut: async () => { setViewAs(null); await supabase.auth.signOut(); },
+    // Rechargement complet : aucune donnée de l'autre compte ne reste en mémoire.
+    startViewAs: async (target: string) => {
+      const { data, error: e } = await supabase.rpc('view_as_start', { p_target: target });
+      if (e) throw e;
+      setViewAs(data as ViewAs);
+      window.location.assign(import.meta.env.BASE_URL);
+    },
+    stopViewAs: async () => {
+      setViewAs(null);
+      await supabase.rpc('view_as_stop');
+      window.location.assign(`${import.meta.env.BASE_URL}admin/apercu`);
+    },
+  }), [loading, session, userId, viewAs, profile, permissions, companies, budgetAccounts, error, labels, load]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
