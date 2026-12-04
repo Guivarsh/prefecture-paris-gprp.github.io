@@ -20,8 +20,9 @@ export function AnnouncementEditor({ item, files, onClose, onSaved }: {
 }) {
   const { can } = useAuth();
   const toast = useToast();
-  const audiences = (['prefecture', 'entreprises', 'tous'] as Audience[]).filter((a) =>
-    a === 'prefecture' ? can({ all: ['info.publish'] }) : a === 'entreprises' ? can({ all: ['info.companies'] }) : can({ all: ['info.publish', 'info.companies'] }));
+  const audiences = (['prefecture', 'entreprises', 'tous', 'services'] as Audience[]).filter((a) =>
+    a === 'prefecture' ? can({ all: ['info.publish'] }) : a === 'entreprises' ? can({ all: ['info.companies'] })
+      : a === 'services' ? can({ any: ['info.publish', 'budget.manage'] }) : can({ all: ['info.publish', 'info.companies'] }));
   const [kind, setKind] = useState<Announcement['kind']>(item?.kind ?? 'information');
   const [title, setTitle] = useState(item?.title ?? '');
   const [body, setBody] = useState(item?.body ?? '');
@@ -72,7 +73,7 @@ export function AnnouncementEditor({ item, files, onClose, onSaved }: {
             <option value="information">Information</option><option value="note_service">Note de service</option>
           </SelectField>
           <SelectField label="Destinataires" value={audience} onChange={(e) => setAudience(e.target.value as Audience)}
-            hint={audience === 'entreprises' ? 'Dirigeants et déclarants des entreprises' : audience === 'prefecture' ? 'Tous les comptes validés de la Préfecture' : undefined}>
+            hint={audience === 'entreprises' ? 'Dirigeants et déclarants des entreprises' : audience === 'prefecture' ? 'Tous les comptes validés de la Préfecture' : audience === 'services' ? 'Membres des services publics (police, SAMU, pompiers…)' : undefined}>
             {audiences.map((a) => <option key={a} value={a}>{AUDIENCE_LABEL[a]}</option>)}
           </SelectField>
         </div>

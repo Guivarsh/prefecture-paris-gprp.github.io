@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Download, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
-export type Audience = 'prefecture' | 'entreprises' | 'tous';
+export type Audience = 'prefecture' | 'entreprises' | 'tous' | 'services';
 export interface Announcement {
   id: string; kind: 'information' | 'note_service'; title: string; body: string; audience: Audience; popup: boolean; pinned: boolean;
   expires_on: string | null; created_by: string | null; author_name: string | null; published_at: string; updated_at: string; archived_at: string | null;
@@ -10,7 +10,7 @@ export interface Announcement {
 export interface AnnouncementFile { id: string; announcement_id: string; path: string; name: string; mime: string; size: number; is_image: boolean; sort_order: number }
 
 export const KIND_LABEL = { information: 'Information', note_service: 'Note de service' } as const;
-export const AUDIENCE_LABEL: Record<Audience, string> = { prefecture: 'Préfecture', entreprises: 'Entreprises', tous: 'Préfecture et entreprises' };
+export const AUDIENCE_LABEL: Record<Audience, string> = { prefecture: 'Préfecture', entreprises: 'Entreprises', tous: 'Préfecture et entreprises', services: 'Services publics' };
 
 export const fileSize = (n: number) => (n < 1024 ? `${n} o` : n < 1048576 ? `${Math.round(n / 1024)} Ko` : `${(n / 1048576).toFixed(1).replace('.', ',')} Mo`);
 
