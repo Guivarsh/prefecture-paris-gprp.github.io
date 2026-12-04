@@ -15,11 +15,12 @@ import { Attachments, AUDIENCE_LABEL, KIND_LABEL, RichText, type Announcement, t
 import { AnnouncementEditor } from './AnnouncementEditor';
 
 const canManage = (can: ReturnType<typeof useAuth>['can'], a: Pick<Announcement, 'audience'>) =>
-  a.audience === 'prefecture' ? can({ all: ['info.publish'] }) : a.audience === 'entreprises' ? can({ all: ['info.companies'] }) : can({ all: ['info.publish', 'info.companies'] });
+  a.audience === 'prefecture' ? can({ all: ['info.publish'] }) : a.audience === 'entreprises' ? can({ all: ['info.companies'] })
+    : a.audience === 'services' ? can({ any: ['info.publish', 'budget.manage'] }) : can({ all: ['info.publish', 'info.companies'] });
 
 export function InfoListPage() {
   const { can } = useAuth();
-  const publisher = can({ any: ['info.publish', 'info.companies'] });
+  const publisher = can({ any: ['info.publish', 'info.companies', 'budget.manage'] });
   const navigate = useNavigate();
   const [filter, setFilter] = useState<'tout' | Announcement['kind']>('tout');
   const [archived, setArchived] = useState(false);

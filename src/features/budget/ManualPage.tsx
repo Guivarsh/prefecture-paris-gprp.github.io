@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BellRing, BookOpen, CircleHelp, FileImage, Inbox, KeyRound, ListChecks, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
+import { BellRing, BookOpen, Siren, CircleHelp, FileImage, Inbox, KeyRound, ListChecks, PiggyBank, Scale, Users, Wallet } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { PageHeader, Card } from '@/components/ui/Card';
 import { Alert, Badge } from '@/components/ui/Feedback';
@@ -15,6 +15,7 @@ const SECTIONS = [
   { id: 'economies', title: 'Les économies du service', icon: PiggyBank },
   { id: 'bulletins', title: 'Bulletins et notifications Discord', icon: BellRing },
   { id: 'membres', title: 'Gérer les accès', icon: Users },
+  { id: 'crise', title: 'Gestion de crise ORSEC / NOVI', icon: Siren },
   { id: 'faq', title: 'Questions fréquentes', icon: CircleHelp },
 ] as const;
 
@@ -53,7 +54,7 @@ export function ManualPage() {
   return (
     <>
       <PageHeader eyebrow="Service public" title="Manuel des services publics"
-        subtitle="Tout ce qu’un service public doit savoir pour suivre son budget et obtenir des moyens auprès des finances de la Préfecture." />
+        subtitle="Tout ce qu’un service public doit savoir pour suivre son budget, obtenir des moyens auprès des finances et répondre à un dispositif de crise ORSEC / NOVI." />
       <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Sommaire" className="lg:sticky lg:top-20 lg:self-start">
           <Card title="Sommaire" icon={<BookOpen />}>
@@ -68,7 +69,8 @@ export function ManualPage() {
           <Alert tone="info" title="En bref">
             Votre service n’a pas de compte bancaire : il dispose d’<strong>enveloppes</strong> allouées par les finances. Pour obtenir du matériel, des véhicules
             ou des crédits, vous faites une <strong>demande de moyens</strong> ; les finances l’accordent (en tout ou en partie) ou la refusent, et le montant accordé
-            est prélevé sur l’enveloppe du service. Tout est suivi dans le site et annoncé sur Discord.
+            est prélevé sur l’enveloppe du service. Tout est suivi dans le site et annoncé sur Discord. En cas de crise, la Préfecture peut aussi engager votre service
+            dans un <strong>dispositif ORSEC ou NOVI</strong> : préparez dès maintenant votre <strong>fiche de préparation</strong> (partie 9).
             {mine && <> <Link className="font-medium underline" to={`/budget/compte/${mine.account_id}`}>Ouvrir l’espace {mine.name}</Link>.</>}
           </Alert>
 
@@ -177,6 +179,48 @@ export function ManualPage() {
             <p>Pour ajouter quelqu’un : « Ajouter », puis son nom et son identifiant Discord. Pensez à retirer l’accès des personnes qui quittent le service.</p>
           </Section>
 
+          <Section id="crise">
+            <p>La Préfecture peut déclencher un <strong>dispositif de gestion de crise</strong> (ORSEC ou NOVI) et y engager un ou plusieurs services.
+              Chaque service tient à l’avance une <strong>fiche de préparation</strong> pour que la Préfecture n’ait rien à redemander le jour J.</p>
+            <h3 className="pt-1 font-semibold">a) Avant toute crise : la fiche de préparation</h3>
+            <ol>
+              <li>Sur la page du service, appuyez sur <strong>« ORSEC / NOVI »</strong>, puis sur <strong>« Fiche de préparation »</strong>
+                {mine && <> (<Link className="underline" to={`/crise/fiche/${mine.account_id}`}>ouvrir la fiche de {mine.name}</Link>)</>}.</li>
+              <li><strong>Représentant principal</strong> (obligatoire) : grade, nom, prénom, téléphone professionnel ou contact RP, fonction et service d’appartenance.
+                Adresse électronique et observations sont facultatives.</li>
+              <li><strong>Compte du représentant sur le site</strong> : choisissez-le parmi les membres du service. C’est ce qui lui permet d’agir pendant une crise
+                (accuser réception, déclarer la mobilisation, transmettre des comptes rendus). Faites de même pour le <strong>suppléant</strong> si vous en désignez un
+                (grade, nom, prénom, téléphone et fonction sont alors obligatoires).</li>
+              <li><strong>Consignes permanentes</strong> : mobilisation interne, permanence, rappel des agents, organisation hiérarchique, transmission des informations…</li>
+              <li><strong>Moyens mobilisables</strong> : effectif, encadrement, spécialités, disponibilité, puis le matériel (véhicules, équipements, matériels spécialisés,
+                moyens de communication, autres) avec les quantités.</li>
+              <li><strong>Observations</strong> : contraintes, besoins particuliers, difficultés possibles, capacités spécifiques.</li>
+            </ol>
+            <p>Seuls les <strong>responsables</strong> du service peuvent modifier la fiche ; tenez-la à jour (changement de représentant, matériel en panne…).
+              La Préfecture la consulte à tout moment.</p>
+            <h3 className="pt-1 font-semibold">b) Quand un dispositif est activé</h3>
+            <ul>
+              <li>Un <strong>onglet rouge « ORSEC / NOVI »</strong> apparaît dans le menu, rubrique « Mes services publics », et un bandeau rouge s’affiche sur la page du service.
+                Vous êtes aussi prévenus dans la cloche du site et sur Discord (mention du rôle du service).</li>
+              <li><strong>Situation</strong> : type, niveau de mobilisation, zone, autorité responsable, et les <strong>consignes de la Préfecture</strong>
+                (générales et particulières à votre service). Elles ne sont pas modifiables.</li>
+              <li><strong>Accuser réception</strong> : le représentant ou un responsable appuie sur « Accuser réception » dès qu’il a pris connaissance du dispositif.</li>
+              <li><strong>Missions</strong> : chaque mission attribuée (objectif, responsable, échéance, consignes, documents). Mettez à jour son état avec
+                « Actualiser l’état » : prise en compte, en cours, terminée, bloquée ou nécessitant une intervention préfectorale (la Préfecture est alors alertée immédiatement).</li>
+              <li><strong>Mobilisation</strong> : déclarez l’effectif réellement mobilisé, les véhicules et moyens disponibles ou indisponibles, le délai et les difficultés.
+                Refaites la déclaration à chaque changement : la Préfecture la voit en direct.</li>
+              <li><strong>Comptes rendus</strong> : objet, description, difficultés, besoins et état de la situation. La date, l’heure et l’auteur sont ajoutés automatiquement.</li>
+              <li><strong>Communication</strong> : annonces de la Préfecture (les plus importantes sont encadrées en rouge), messages adressés à votre service,
+                et le bouton <strong>« Transmettre une demande à la Préfecture »</strong> (manque de moyens, renfort, clarification, coordination…). La réponse arrive dans le même fil.</li>
+              <li><strong>Documents</strong> : arrêtés, notes, cartographies… mis à disposition de votre service.</li>
+            </ul>
+            <Alert tone="info">Les autres membres du service voient tout, mais seuls le <strong>représentant désigné</strong>, son <strong>suppléant</strong>
+              et les <strong>responsables</strong> peuvent accuser réception, déclarer la mobilisation, mettre à jour les missions et écrire à la Préfecture.</Alert>
+            <h3 className="pt-1 font-semibold">c) À la clôture</h3>
+            <p>Quand la Préfecture clôture le dispositif, l’onglet disparaît du menu et plus rien ne peut être envoyé. Tout reste consultable dans
+              « ORSEC / NOVI » → <strong>Archives</strong> (consignes, missions, comptes rendus, échanges, historique).</p>
+          </Section>
+
           <Section id="faq">
             <dl className="space-y-3">
               {([
@@ -184,6 +228,8 @@ export function ManualPage() {
                 ['Puis-je modifier une demande envoyée ?', 'Non. Écrivez aux finances dans « Échanges » pour ajouter une précision, ou annulez la demande et refaites-la.'],
                 ['L’enveloppe est vide, que faire ?', 'Faites quand même la demande en expliquant le besoin : les finances peuvent allouer l’enveloppe, utiliser vos économies ou autoriser un dépassement.'],
                 ['Qui voit nos demandes ?', 'Les membres du service et les agents des finances de la Préfecture.'],
+                ['Pourquoi je ne peux pas accuser réception ou envoyer un compte rendu ?', 'Seuls le représentant, son suppléant (s’ils sont rattachés à leur compte dans la fiche de préparation) et les responsables du service peuvent le faire.'],
+                ['Je ne vois pas l’onglet ORSEC / NOVI.', 'Il n’apparaît que lorsqu’un dispositif engageant votre service est actif. La fiche de préparation et les archives restent accessibles par le bouton « ORSEC / NOVI » de la page du service.'],
                 ['Je ne reçois pas les notifications Discord.', 'Le salon Discord du service est réglé par les finances : demandez-leur de vérifier le webhook et le rôle du service.'],
               ] as const).map(([q, a]) => (
                 <div key={q}><dt className="font-semibold">{q}</dt><dd className="text-muted">{a}</dd></div>))}
