@@ -21,6 +21,7 @@ export const CATEGORIES: { code: string; label: string; hint: string }[] = [
   { code: 'rh', label: 'Ressources humaines', hint: 'Absences, décisions' },
   { code: 'fiscalite', label: 'Fiscalité', hint: 'Déclarations, échéances, bulletins d’imposition' },
   { code: 'entreprises', label: 'Entreprises', hint: 'Demandes d’accès dirigeant' },
+  { code: 'crise', label: 'Gestion de crise', hint: 'Dispositifs ORSEC / NOVI : activation, annonces, missions, demandes' },
   { code: 'compte', label: 'Compte', hint: 'Approbation, demandes d’accès' },
 ];
 

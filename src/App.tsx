@@ -22,6 +22,10 @@ import { BudgetPage } from '@/features/budget/BudgetPage';
 import { AccountPage } from '@/features/budget/AccountPage';
 import { RequestPage } from '@/features/budget/RequestPage';
 import { ManualPage as BudgetManualPage } from '@/features/budget/ManualPage';
+import { CrisisPage } from '@/features/crise/CrisisPage';
+import { DispositifPage } from '@/features/crise/DispositifPage';
+import { FichePage } from '@/features/crise/FichePage';
+import { ServiceCrisisList, ServiceCrisisPage } from '@/features/crise/ServiceCrisisPage';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
@@ -116,6 +120,13 @@ export function AppRoutes() {
           <Route path="budget/compte/:id" element={<AccountPage />} />
           <Route path="budget/demande/:id" element={<RequestPage />} />
           <Route path="budget/manuel" element={<BudgetManualPage />} />
+          <Route path="crise/fiche/:account" element={<FichePage />} />
+          <Route path="crise/service/:account" element={<ServiceCrisisList />} />
+          <Route path="crise/:id/service/:account" element={<ServiceCrisisPage />} />
+          <Route element={<RequirePermission check={{ any: ['crise.read', 'crise.manage'] }} />}>
+            <Route path="crise" element={<CrisisPage />} />
+            <Route path="crise/:id" element={<DispositifPage />} />
+          </Route>
           <Route path="autorisations" element={<LicencesPage />} />
           <Route path="autorisations/:id" element={<LicencePage />} />
           <Route path="classement" element={<RankingPage />} />
