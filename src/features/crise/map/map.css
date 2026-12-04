@@ -1,0 +1,20 @@
+.ops-map { background: #0b1220; border-radius: 0.75rem; }
+.ops-map .leaflet-container, .ops-map.leaflet-container { font: inherit; background: #0b1220; }
+.ops-placing, .ops-placing .leaflet-interactive { cursor: crosshair !important; }
+.ops-ico-wrap { background: none; border: none; }
+.ops-ico {
+  width: 34px; height: 34px; border-radius: 9999px; display: grid; place-items: center; font-size: 18px; line-height: 1;
+  background: #fff; border: 3px solid var(--c, #dc2626); box-shadow: 0 2px 6px rgb(0 0 0 / 0.45); transition: transform 0.15s;
+}
+.ops-ico:hover { transform: scale(1.12); }
+.ops-ico.ops-sel { outline: 3px dashed #facc15; outline-offset: 2px; }
+.ops-lbl {
+  position: absolute; top: 37px; left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+  padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #0f172a; background: rgb(255 255 255 / 0.92); box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.ops-txt-wrap { background: none; border: none; }
+.ops-txt {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-weight: 800; font-size: 15px; letter-spacing: 0.02em;
+  text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 0 4px #fff; cursor: pointer;
+}
+.ops-txt.ops-sel { outline: 2px dashed #facc15; outline-offset: 3px; }
