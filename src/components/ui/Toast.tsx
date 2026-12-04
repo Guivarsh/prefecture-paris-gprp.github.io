@@ -16,7 +16,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div aria-live="polite" className="fixed bottom-4 right-4 z-50 flex w-[min(92vw,360px)] flex-col gap-2">
         {items.map((t) => (
-          <div key={t.id} className={`rounded-md border px-4 py-3 text-sm shadow-lg ${
+          <div key={t.id} className={`fx-toast rounded-md border px-4 py-3 text-sm shadow-lg ${
             t.tone === 'success' ? 'border-success/40 bg-surface' : t.tone === 'danger' ? 'border-danger/50 bg-surface' : 'border-border bg-surface'}`}>
             <span className={t.tone === 'success' ? 'text-success' : t.tone === 'danger' ? 'text-danger' : ''}>{t.text}</span>
           </div>

@@ -95,3 +95,59 @@
   body:has(.print-area) .print-area, body:has(.print-area) .print-area * { visibility: visible; }
   body:has(.print-area) .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; }
 }
+
+/* -----------------------------------------------------------------------------
+   Animations discrètes (courtes, sans boucle). Coupées si l'appareil demande
+   moins de mouvement. Remplissage « backwards » : aucune propriété ne reste
+   appliquée après l'animation (les éléments fixes ou collants ne sont pas gênés).
+   ----------------------------------------------------------------------------- */
+@keyframes fx-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fx-fade { from { opacity: 0; } }
+@keyframes fx-pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@keyframes fx-menu { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes fx-toast { from { opacity: 0; transform: translateX(24px) scale(.96); } }
+@keyframes fx-badge { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes fx-ping { 0% { transform: scale(1); opacity: .55; } 80%, 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes fx-drawer { from { transform: translateX(-100%); } }
+
+/* Changement de page : le contenu apparaît en cascade. */
+.fx-page > * { animation: fx-rise .38s cubic-bezier(.2, .7, .2, 1) backwards; }
+.fx-page > :nth-child(2) { animation-delay: 40ms; }
+.fx-page > :nth-child(3) { animation-delay: 80ms; }
+.fx-page > :nth-child(4) { animation-delay: 120ms; }
+.fx-page > :nth-child(5) { animation-delay: 160ms; }
+.fx-page > :nth-child(n + 6) { animation-delay: 200ms; }
+/* Blocs empilés d'une page (cartes, listes) : léger décalage. */
+.fx-page .space-y-6 > *, .fx-page .space-y-4 > * { animation: fx-rise .4s cubic-bezier(.2, .7, .2, 1) backwards; }
+.fx-page .space-y-6 > :nth-child(2), .fx-page .space-y-4 > :nth-child(2) { animation-delay: 60ms; }
+.fx-page .space-y-6 > :nth-child(3), .fx-page .space-y-4 > :nth-child(3) { animation-delay: 110ms; }
+.fx-page .space-y-6 > :nth-child(n + 4), .fx-page .space-y-4 > :nth-child(n + 4) { animation-delay: 150ms; }
+
+/* Fenêtres, menus, notifications, volet mobile. */
+dialog[open] { animation: fx-pop .2s cubic-bezier(.2, .8, .2, 1); }
+dialog[open]::backdrop { animation: fx-fade .2s ease-out; }
+[role='menu'] { animation: fx-menu .16s ease-out; transform-origin: top right; }
+.fx-toast { animation: fx-toast .28s cubic-bezier(.2, .8, .2, 1); }
+.fx-drawer { animation: fx-drawer .24s cubic-bezier(.2, .8, .2, 1); }
+.fx-fade { animation: fx-fade .2s ease-out; }
+details[open] > :not(summary) { animation: fx-rise .25s ease-out backwards; }
+
+/* Pastille de notifications : apparition rebondie et onde légère. */
+.fx-badge { animation: fx-badge .45s cubic-bezier(.3, 1.6, .5, 1); }
+.fx-ping::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: fx-ping 2.4s ease-out 3; z-index: -1; }
+
+/* Boutons et cartes cliquables : petit retour au toucher. */
+.fx-press { transition: transform .12s ease, background-color .15s ease, box-shadow .15s ease, color .15s ease; }
+.fx-press:active:not(:disabled) { transform: scale(.97); }
+.fx-lift { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+@media (hover: hover) { .fx-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgb(15 23 42 / .25); } }
+
+/* Menu latéral : l'icône glisse légèrement au survol. */
+.fx-nav svg { transition: transform .18s ease; }
+@media (hover: hover) { .fx-nav:hover svg { transform: translateX(2px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-page > *, .fx-page .space-y-6 > *, .fx-page .space-y-4 > *, dialog[open], dialog[open]::backdrop, [role='menu'], .fx-toast, .fx-drawer, .fx-fade,
+  details[open] > :not(summary), .fx-badge, .fx-ping::after { animation: none !important; }
+  .fx-press:active:not(:disabled), .fx-lift:hover, .fx-nav:hover svg { transform: none !important; }
+}
