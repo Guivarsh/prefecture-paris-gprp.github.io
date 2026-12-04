@@ -134,9 +134,9 @@ function ModeleView({ m, onClose, onUse }: { m: Modele; onClose: () => void; onU
         </div>
         <Info label="Consignes générales"><Prose text={m.consignes} /></Info>
         {spec.length > 0 && <Info label="Paramètres pré-remplis">{spec.map(({ f, v }) => `${f.label} : ${v}`).join(' · ')}</Info>}
-        <section><h3 className="mb-2 text-sm font-semibold">Services suggérés</h3>
+        <section><h3 className="mb-2 text-sm font-semibold">Services recommandés</h3>
           <ul className="space-y-1.5">{m.services.map((s) => (
-            <li key={s.key} className="text-sm"><span className="font-medium">{s.label}</span> {s.required ? <Badge tone="danger">Obligatoire</Badge> : <Badge tone="neutral">Facultatif</Badge>}
+            <li key={s.key} className="text-sm"><span className="font-medium">{s.label}</span> <Badge tone="info">Recommandé</Badge>
               {s.instructions && <span className="block text-xs text-muted">{s.instructions}</span>}</li>))}</ul></section>
         <section><h3 className="mb-2 text-sm font-semibold">Missions préconfigurées</h3>
           <ul className="space-y-1.5">{m.missions.map((x, i) => (
@@ -197,14 +197,13 @@ function ModeleEditor({ m, copy, onClose, onSaved }: { m?: Modele; copy?: boolea
         </div>
         <fieldset className="space-y-3 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">Paramètres pré-remplis ({FAMILLES[f.famille].label})</legend>
           <RiskFields famille={f.famille} value={f.specific} onChange={(specific) => setF((x) => ({ ...x, specific }))} /></fieldset>
-        <fieldset className="space-y-3 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">Services suggérés</legend>
+        <fieldset className="space-y-3 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">Services recommandés</legend>
           {f.services.map((s, i) => (
             <div key={i} className="grid gap-2 rounded-lg border border-border p-2 sm:grid-cols-[1fr_1fr_auto]">
               <TextField label="Service" value={s.label} onChange={(e) => setSvc(i, { label: e.target.value })} maxLength={120} />
               <TextField label="Mots-clés pour le retrouver" value={s.match.join(', ')} hint="Séparés par des virgules ; comparés au nom des comptes de service."
                 onChange={(e) => setSvc(i, { match: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
               <div className="flex items-end gap-2 pb-1">
-                <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={s.required} onChange={(e) => setSvc(i, { required: e.target.checked })} /> Obligatoire</label>
                 <Button type="button" size="sm" variant="ghost" aria-label="Retirer le service" disabled={f.missions.some((x) => x.service === s.key)}
                   onClick={() => setF((x) => ({ ...x, services: x.services.filter((_, j) => j !== i) }))}><Trash2 /></Button>
               </div>

@@ -27,7 +27,8 @@ update k set d = public.crise_dispositif_from_modele((select m from k),
 select tests.ok((select status = 'preparation' and famille = 'incendie' and category = 'secours' and gravity = 'grave' and jsonb_array_length(zones) = 2
   and alert ->> 'confirmation' = 'confirmee' and specific ->> 'type_batiment' = 'Immeuble R+6' and modele_snapshot ->> 'code' = 'SC-INCENDIE-IMM'
   from public.crise_dispositifs where id = (select d from k)), 'dispositif créé avec la copie du modèle et ses champs spécifiques');
-select tests.ok((select count(*) = 2 and bool_and(required) from public.crise_services where dispositif_id = (select d from k)), 'services obligatoires repris');
+select tests.ok((select count(*) = 2 and not bool_or(required) from public.crise_services where dispositif_id = (select d from k)), 'services recommandés repris, aucun obligatoire');
+select tests.ok(not exists (select 1 from public.crise_modeles m, jsonb_array_elements(m.services) s where (s ->> 'required')::boolean), 'aucun service obligatoire dans les modèles');
 select tests.ok((select count(*) = 3 from public.crise_missions where dispositif_id = (select d from k)), 'missions des services retenus seulement (SAMU non retenu)');
 select tests.ok((select count(*) = 3 and bool_and(due_at is null and due_minutes is not null) from public.crise_missions where dispositif_id = (select d from k)),
   'échéances relatives en attente d''activation');
