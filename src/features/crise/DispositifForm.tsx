@@ -105,7 +105,6 @@ export function DispositifModal({ d, modele, accounts = [], onClose, onSaved }: 
   const set = <K extends keyof Form>(k: K) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value as Form[K] }));
   const setAlert = (k: keyof Alerte) => (e: { target: { value: string } }) => setF((x) => ({ ...x, alert: { ...x.alert, [k]: e.target.value } }));
   const lockedFamily = !!modele;
-  const unmatched = useMemo(() => (modele?.services ?? []).filter((s) => s.required && !(picks[s.key]?.length)), [modele, picks]);
 
   async function save() {
     setBusy(true);
@@ -184,15 +183,13 @@ export function DispositifModal({ d, modele, accounts = [], onClose, onSaved }: 
         <Section title={`Paramètres spécifiques — ${FAMILLES[f.famille].label}`} hint="Champs propres à ce type de risque ; ils peuvent rester vides.">
           <RiskFields famille={f.famille} value={f.specific} onChange={(specific) => setF((x) => ({ ...x, specific }))} />
         </Section>
-        {modele && <Section title="Services mobilisés" hint="Cochez les services à mobiliser ; ceux suggérés par le modèle sont pré-cochés. Les représentants sont repris automatiquement de leur fiche de préparation.">
-          {unmatched.length > 0 && <p className="text-xs text-warning">Service(s) obligatoire(s) sans compte retenu : {unmatched.map((s) => s.label).join(', ')}.</p>}
+        {modele && <Section title="Services mobilisés" hint="Cochez les services à mobiliser ; ceux recommandés par le modèle sont pré-cochés, aucun n’est obligatoire. Les représentants sont repris automatiquement de leur fiche de préparation.">
           {accounts.length === 0 ? <p className="text-xs text-muted">Aucun compte de service actif.</p> : (
             <div className="space-y-3">{groupAccounts(accounts).map((g) => (
               <div key={g.label} className="rounded-lg border border-border p-3">
                 <p className="mb-1.5 text-sm font-semibold">{g.label}</p>
                 <ul className="space-y-1.5">{g.items.map((a) => {
                   const sug = suggested.get(a.account_id) ?? [];
-                  const req = sug.some((x) => x.required);
                   return (
                     <li key={a.account_id}>
                       <label className="flex cursor-pointer items-start gap-2 text-sm">
@@ -201,7 +198,7 @@ export function DispositifModal({ d, modele, accounts = [], onClose, onSaved }: 
                         })} />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">{a.name}
-                            {sug.length > 0 && (req ? <Badge tone="danger">Obligatoire</Badge> : <Badge tone="neutral">Suggéré</Badge>)}</span>
+                            {sug.length > 0 && <Badge tone="info">Recommandé</Badge>}</span>
                           {sug.length > 0 && <span className="block text-xs text-muted">{sug.map((x) => x.label).join(' · ')}{sug.some((x) => x.instructions) ? ` — ${sug.map((x) => x.instructions).filter(Boolean).join(' ')}` : ''}</span>}
                         </span>
                       </label>

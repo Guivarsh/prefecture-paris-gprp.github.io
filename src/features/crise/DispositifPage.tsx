@@ -244,7 +244,7 @@ function ServicesTab({ data, manage, reload }: { data: Loaded; manage: boolean; 
         const ms = missions.filter((m) => m.account_id === s.account_id).sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
         return (
           <Card key={s.id} title={s.account_name} icon={<Users />}
-            description={`${s.required ? 'Service obligatoire · ' : ''}${ms.length} mission(s) · ajouté le ${formatDateTime(s.added_at)}`}
+            description={`${ms.length} mission(s) · ajouté le ${formatDateTime(s.added_at)}`}
             actions={manage && <>
               <Button size="sm" variant="secondary" onClick={() => setInstr(s)}><Pencil /> Consignes particulières</Button>
               <Button size="sm" onClick={() => setMission({ account: s.account_id })}><Plus /> Mission</Button>
