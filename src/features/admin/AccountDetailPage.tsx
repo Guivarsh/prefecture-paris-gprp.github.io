@@ -85,11 +85,16 @@ export function AccountDetailPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           {profile.requested_at && (
             <div className="lg:col-span-2">
-              <Alert tone={profile.access_kind === 'entreprise' ? 'info' : 'success'} title={profile.access_kind === 'entreprise' ? 'Demande d’accès dirigeant d’entreprise' : 'Demande d’accès Préfecture'}>
-                <strong>{profile.first_name} {profile.last_name?.toUpperCase()}</strong>{profile.access_kind === 'entreprise' && <> — entreprise « {profile.company_name} »</>}
+              <Alert tone={profile.access_kind === 'entreprise' || profile.access_kind === 'service' ? 'info' : 'success'}
+                title={profile.access_kind === 'entreprise' ? 'Demande d’accès dirigeant d’entreprise' : profile.access_kind === 'service' ? 'Demande d’accès service public' : 'Demande d’accès Préfecture'}>
+                <strong>{profile.first_name} {profile.last_name?.toUpperCase()}</strong>
+                {profile.access_kind === 'entreprise' && <> — entreprise « {profile.company_name} »</>}
+                {profile.access_kind === 'service' && <> — service « {profile.company_name} »</>}
                 {' '}· {formatDateTime(profile.requested_at)}{profile.request_note && <> · « {profile.request_note} »</>}
                 <br />{profile.access_kind === 'entreprise'
-                  ? <>À traiter dans <Link className="underline" to="/entreprises">Entreprises</Link> (créer l’entreprise ou rattacher la personne) : aucune approbation Préfecture n’est nécessaire.</>
+                  ? <>À traiter dans <Link className="underline" to="/entreprises?demandes=1">Entreprises</Link> (créer l’entreprise ou rattacher la personne) : aucune approbation Préfecture n’est nécessaire.</>
+                  : profile.access_kind === 'service'
+                  ? <>À traiter dans <Link className="underline" to="/budget?onglet=acces">Budget → Accès</Link> (rattacher la personne au compte du service) : aucune approbation Préfecture n’est nécessaire.</>
                   : profile.status === 'pending' ? 'À l’approbation, la fiche RH est créée automatiquement : il ne restera qu’à attribuer un grade et un service ci-dessous.' : null}
               </Alert>
             </div>)}
