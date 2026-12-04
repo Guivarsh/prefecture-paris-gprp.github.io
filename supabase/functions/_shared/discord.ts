@@ -46,7 +46,10 @@ export function buildPayload(item: OutboxItem, cfg: DiscordConfig): DiscordPaylo
   const users = mode === 'destinataire' && item.recipient_discord_id && SNOWFLAKE.test(item.recipient_discord_id) ? [item.recipient_discord_id] : [];
   const roleId = mode === 'role' ? item.role_id : mode === 'destinataire' && users.length === 0 ? item.mention_role_id : null;
   const roles = roleId && SNOWFLAKE.test(roleId) ? [roleId] : [];
-  const mention = users.length ? `<@${users[0]}>` : roles.length ? `<@&${roles[0]}>` : '';
+  // Rôles mentionnés en plus (ex. Finances publiques sur une nouvelle demande de moyens).
+  const extra = Array.isArray(item.payload?.extra_roles) ? (item.payload.extra_roles as unknown[]).map(String) : [];
+  for (const r of extra) if (SNOWFLAKE.test(r) && !roles.includes(r)) roles.push(r);
+  const mention = [...users.map((u) => `<@${u}>`), ...roles.map((r) => `<@&${r}>`)].join(' ');
   const link = item.link && cfg.site_url ? `${cfg.site_url.replace(/\/$/, '')}${item.link}` : '';
   let content: string;
   if (item.template) {

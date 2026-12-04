@@ -88,6 +88,15 @@ describe('budget : rôle du service et image jointe', () => {
     expect(p.content).toBe('<@&1205629589515276359> DM-ABC');
     expect(p.allowed_mentions.roles).toEqual(['1205629589515276359']);
   });
+  it('nouvelle demande : rôle du service et rôle des Finances publiques', () => {
+    const p = buildPayload({ ...item, event_type: 'budget_demande', payload: { ref: 'DM-ABC', extra_roles: ['1300000000000000001', 'pas-un-id'] } }, cfg);
+    expect(p.content).toBe('<@&1205629589515276359> <@&1300000000000000001> DM-ABC');
+    expect(p.allowed_mentions.roles).toEqual(['1205629589515276359', '1300000000000000001']);
+  });
+  it('finances seules si le service n’a pas de rôle', () => {
+    const p = buildPayload({ ...item, mention_role_id: null, payload: { ref: 'DM-ABC', extra_roles: ['1300000000000000001'] } }, cfg);
+    expect(p.content).toBe('<@&1300000000000000001> DM-ABC');
+  });
   it('envoi multipart avec le bulletin', async () => {
     const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: '7' }), { status: 200 }));
     const hook = 'https://discord.com/api/webhooks/123456789012/AbCdEfGhIjKlMnOpQrStUvWxYz';
