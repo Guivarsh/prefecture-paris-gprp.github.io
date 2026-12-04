@@ -202,7 +202,7 @@ function DoubleValidationCard() {
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-3 text-sm">
       <KeyRound className="h-4 w-4 text-primary" />
       <span className="flex-1">{dv.actif
-        ? <>Double validation <strong>active</strong> : une décision de plus de <strong>{formatEuro(dv.seuil)}</strong> doit être validée par une seconde personne avant tout prélèvement.</>
+        ? <>Double validation <strong>active</strong> : une décision de plus de <strong>{formatEuro(dv.seuil)}</strong> doit être validée par une seconde personne avant tout prélèvement, sauf pour les personnes ayant le droit « Décider sans seconde validation » (Administration → droits).</>
         : <>Double validation <strong>désactivée</strong> : chaque décision est appliquée immédiatement.</>}</span>
       {manage && <Button size="sm" variant="secondary" onClick={() => { setV({ actif: dv.actif, seuil: String(dv.seuil), reason: '' }); setEdit(true); }}>Modifier</Button>}
       {edit && <Modal open title="Double validation des demandes" onClose={() => setEdit(false)} footer={<>

@@ -10,7 +10,7 @@ export const PERMISSIONS = [
   'security.visitors', 'security.items', 'security.notes', 'security.watchlist', 'security.watchlist_write',
   'documents.read', 'documents.write', 'documents.archive',
   'messages.services',
-  'budget.read', 'budget.manage', 'budget.decide',
+  'budget.read', 'budget.manage', 'budget.decide', 'budget.decide_alone',
   'docgen.use', 'docgen.manage',
   'org.manage',
   'info.publish', 'info.companies',

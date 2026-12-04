@@ -51,7 +51,8 @@ export function RequestPage() {
       const isMember = budgetAccounts.some((b) => b.account_id === r.account_id);
       const canDecide = can({ all: ['budget.decide'] });
       const awaiting = r.status === 'a_valider';
-      const canValidate = awaiting && canDecide && r.first_decision_by !== profile?.id;
+      const alone = can({ all: ['budget.decide_alone'] });
+  const canValidate = awaiting && canDecide && (r.first_decision_by !== profile?.id || alone);
       const validate = async () => {
         setBusy(true);
         try {
@@ -149,6 +150,7 @@ export function RequestPage() {
 
 function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; account: AccountSummary; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
+  const { can } = useAuth();
   const [rows, setRows] = useState(r.lines.map((l) => ({ quantite: String(l.quantite), prix: String(l.prixUnitaire), motif: '' })));
   const envKind = r.nature === 'salaires' ? 'salaires' : 'moyens';
   const mainEnv = account.envelopes.find((e) => e.kind === envKind && e.active !== false);
@@ -207,7 +209,7 @@ function DecideModal({ r, account, onClose, onDone }: { r: BudgetRequest; accoun
         <label className="flex items-center gap-2"><input type="checkbox" checked={overdraft} onChange={(e) => setOverdraft(e.target.checked)} /> Autoriser un dépassement (enveloppe ou compte négatif)</label>
       </div>
       {total > available && !overdraft && <Alert tone="warning">{fromSavings ? 'Les économies du service ne couvrent pas ce montant : décochez « Prélever depuis les économies » ou autorisez un dépassement.' : 'Le montant accordé dépasse l’enveloppe : allouez-la depuis Budget → Enveloppes ou autorisez un dépassement.'}</Alert>}
-      {dv?.actif && total > dv.seuil && <Alert tone="info">Montant supérieur à {formatEuro(dv.seuil)} : une seconde personne devra valider cette décision avant tout prélèvement.</Alert>}
+      {dv?.actif && total > dv.seuil && !can({ all: ['budget.decide_alone'] }) && <Alert tone="info">Montant supérieur à {formatEuro(dv.seuil)} : une seconde personne devra valider cette décision avant tout prélèvement.</Alert>}
       {pay && prefBalance != null && total > prefBalance && !overdraft && <Alert tone="warning">Le compte de la Préfecture ne couvre pas ce montant.</Alert>}
       <TextArea label="Observations (obligatoire pour un refus ou un accord partiel sans motif par article)" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
       {err && <Alert tone="danger">{err}</Alert>}
