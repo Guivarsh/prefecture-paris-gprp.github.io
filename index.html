@@ -178,59 +178,10 @@
         setTimeout(function () { if (!rootEmpty()) { try { sessionStorage.removeItem('mt-tries'); sessionStorage.removeItem('asset-retry'); } catch (e) {} } }, 15000);
       })();
     </script>
-    <style>
-      /* Écran de chargement (avant et pendant le démarrage du site) — classes partagées avec React. */
-      .pl{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;overflow:hidden;
-        font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;
-        background:radial-gradient(1100px 620px at 50% 38%,#2323c4 0,#000091 42%,#000052 100%)}
-      .pl-grid{position:absolute;inset:-44px;opacity:.16;pointer-events:none;
-        background-image:linear-gradient(rgba(255,255,255,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.3) 1px,transparent 1px);
-        background-size:44px 44px;animation:pl-grid 14s linear infinite;
-        -webkit-mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 62%);mask-image:radial-gradient(circle at 50% 42%,#000 0,transparent 62%)}
-      .pl-orb{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(70px);opacity:.38;pointer-events:none}
-      .pl-orb.a{background:#3b5bff;left:-18vmax;top:-16vmax;animation:pl-orb-a 11s ease-in-out infinite}
-      .pl-orb.b{background:#e1000f;right:-20vmax;bottom:-20vmax;opacity:.26;animation:pl-orb-b 13s ease-in-out infinite}
-      .pl-emblem{position:relative;width:184px;height:184px;display:flex;align-items:center;justify-content:center}
-      .pl-emblem svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-      .pl-ring{transform-origin:92px 92px;animation:pl-spin 2.6s cubic-bezier(.6,.1,.4,.9) infinite}
-      .pl-ring2{transform-origin:92px 92px;animation:pl-spin 9s linear infinite reverse}
-      .pl-sweep{position:absolute;inset:14px;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,255,255,0) 0 70%,rgba(255,255,255,.22) 100%);
-        animation:pl-spin 3.2s linear infinite;-webkit-mask:radial-gradient(circle,transparent 54%,#000 55%);mask:radial-gradient(circle,transparent 54%,#000 55%)}
-      .pl-logo{position:relative;width:112px;height:112px;border-radius:50%;background:#fff;padding:6px;
-        box-shadow:0 0 0 6px rgba(255,255,255,.08),0 18px 50px rgba(0,0,40,.6);animation:pl-pulse 2.6s ease-in-out infinite}
-      .pl-logo img{display:block;width:100%;height:100%;border-radius:50%;object-fit:contain}
-      .pl-glow{position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(140,160,255,.55),transparent 65%);animation:pl-glow 2.6s ease-in-out infinite}
-      .pl-title{position:relative;text-align:center;margin:0}
-      .pl-title b{display:block;font-size:13px;font-weight:800;letter-spacing:.34em;padding-left:.34em;
-        background:linear-gradient(100deg,#c9d3ff 0 40%,#fff 50%,#c9d3ff 60% 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
-        animation:pl-shine 3s linear infinite}
-      .pl-title span{display:block;margin-top:6px;font-size:12px;letter-spacing:.18em;color:rgba(255,255,255,.55)}
-      .pl-msgs{position:relative;height:20px;width:280px;text-align:center;font-size:14px;font-weight:600;color:rgba(255,255,255,.9)}
-      .pl-msgs span{position:absolute;inset:0;opacity:0;animation:pl-msg 10.8s ease-in-out infinite}
-      .pl-bar{position:relative;width:200px;height:4px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
-      .pl-bar i{position:absolute;top:0;bottom:0;width:45%;border-radius:99px;background:linear-gradient(90deg,#6f86ff 0 33%,#fff 33% 66%,#ff3a47 66%);animation:pl-bar 1.5s cubic-bezier(.65,0,.35,1) infinite}
-      .pl-mini{display:inline-flex;align-items:center;gap:10px;font-size:14px;color:rgb(var(--muted,100 116 139))}
-      .pl-mini i{position:relative;width:18px;height:18px;border-radius:50%;flex-shrink:0;
-        background:conic-gradient(#000091 0 33%,#cbd5e1 33% 66%,#e1000f 66%);animation:pl-spin .9s linear infinite;
-        -webkit-mask:radial-gradient(circle,transparent 5.5px,#000 6px);mask:radial-gradient(circle,transparent 5.5px,#000 6px)}
-      .dark .pl-mini i{background:conic-gradient(#8a9cff 0 33%,#fff 33% 66%,#ff4d58 66%)}
-      .pl-mini em{font-style:normal;background:linear-gradient(100deg,currentColor 0 40%,rgba(127,127,127,.35) 50%,currentColor 60% 100%);background-size:250% 100%;
-        -webkit-background-clip:text;background-clip:text;color:transparent;animation:pl-shine 2.2s linear infinite}
-      @keyframes pl-spin{to{transform:rotate(360deg)}}
-      @keyframes pl-grid{to{transform:translate(44px,44px)}}
-      @keyframes pl-orb-a{50%{transform:translate(12vmax,9vmax) scale(1.1)}}
-      @keyframes pl-orb-b{50%{transform:translate(-10vmax,-8vmax) scale(1.15)}}
-      @keyframes pl-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
-      @keyframes pl-glow{0%,100%{opacity:.45;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
-      @keyframes pl-shine{from{background-position:150% 0}to{background-position:-100% 0}}
-      @keyframes pl-msg{0%{opacity:0;transform:translateY(8px)}3%,14%{opacity:1;transform:none}17%,100%{opacity:0;transform:translateY(-8px)}}
-      @keyframes pl-bar{0%{left:-45%}100%{left:100%}}
-      @keyframes pl-in{from{opacity:0}}
-      @media (prefers-reduced-motion:reduce){.pl *,.pl-mini *{animation-duration:0s!important;animation-iteration-count:1!important}.pl-msgs span:first-child{opacity:1}}
-    </style>
+    <!--loader-css-->
   </head>
   <body>
-    <div id="root"><div class="pl" role="status" aria-live="polite" aria-label="Chargement" data-boot><div class="pl-orb a"></div><div class="pl-orb b"></div><div class="pl-grid"></div><div class="pl-emblem"><div class="pl-glow"></div><div class="pl-sweep"></div><svg viewBox="0 0 184 184" aria-hidden="true"><g class="pl-ring2"><circle cx="92" cy="92" r="88" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5" stroke-dasharray="2 9" stroke-linecap="round"/></g><g class="pl-ring" fill="none" stroke-width="5" stroke-linecap="round"><circle cx="92" cy="92" r="76" stroke="#6f86ff" stroke-dasharray="110 368" stroke-dashoffset="0"/><circle cx="92" cy="92" r="76" stroke="#ffffff" stroke-dasharray="110 368" stroke-dashoffset="-159"/><circle cx="92" cy="92" r="76" stroke="#ff3a47" stroke-dasharray="110 368" stroke-dashoffset="-318"/></g></svg><div class="pl-logo"><img src="/logo.png" alt="" width="100" height="100"></div></div><p class="pl-title"><b>PRÉFECTURE DE POLICE</b><span>GRAND PARIS · ESPACE RP</span></p><div class="pl-msgs"><span style="animation-delay:0.0s">Chargement de votre espace…</span><span style="animation-delay:1.8s">Vérification de votre badge…</span><span style="animation-delay:3.6s">Ouverture des dossiers…</span><span style="animation-delay:5.4s">Tamponnage des formulaires…</span><span style="animation-delay:7.2s">Mise à jour des registres…</span><span style="animation-delay:9.0s">Réveil de l’agent d’accueil…</span></div><div class="pl-bar"><i></i></div></div></div>
+    <div id="root"><!--loader--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

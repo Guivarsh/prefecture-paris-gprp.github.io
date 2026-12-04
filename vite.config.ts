@@ -1,12 +1,19 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import { LOADER_CSS, loaderHtml } from './src/loader/loader';
 
 // Site GitHub Pages d'organisation (<org>.github.io) : servi à la racine.
 // VITE_BASE permet de surcharger si le site est publié dans un sous-chemin.
+const base = process.env.VITE_BASE ?? '/';
+
 export default defineConfig({
-  base: process.env.VITE_BASE ?? '/',
-  plugins: [react()],
+  base,
+  plugins: [react(), {
+    // Écran de chargement inséré dans index.html : visible avant le démarrage de l'application.
+    name: 'ecran-de-chargement',
+    transformIndexHtml: (html) => html.replace('<!--loader-css-->', `<style>${LOADER_CSS}</style>`).replace('<!--loader-->', loaderHtml(base, true)),
+  }],
   build: {
     rollupOptions: {
       output: {
