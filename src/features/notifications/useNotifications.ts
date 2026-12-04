@@ -36,5 +36,11 @@ export function useNotifications(limit = 50) {
     await load();
   }, [load]);
 
-  return { items, unread: items.filter((n) => !n.read_at).length, error, loading, reload: load, mark };
+  const clear = useCallback(async (onlyRead: boolean) => {
+    const { error: e } = await supabase.rpc('notifications_clear', { p_only_read: onlyRead });
+    if (e) throw e;
+    await load();
+  }, [load]);
+
+  return { items, unread: items.filter((n) => !n.read_at).length, error, loading, reload: load, mark, clear };
 }

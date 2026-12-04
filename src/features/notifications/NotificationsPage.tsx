@@ -1,11 +1,12 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Settings2 } from 'lucide-react';
+import { Settings2, Trash2 } from 'lucide-react';
 import { CATEGORIES } from './NotificationPreferencesPage';
 import { useNotifications } from './useNotifications';
 import { PageHeader, Card } from '@/components/ui/Card';
 import { Alert, Badge, EmptyState } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { ConfirmDialog } from '@/components/ui/Modal';
 import { formatDateTime } from '@/lib/format';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
@@ -17,7 +18,8 @@ const PRIORITY: Record<string, { label: string; tone: 'neutral' | 'info' | 'warn
 };
 
 export function NotificationsPage() {
-  const { items, unread, loading, error, mark } = useNotifications(200);
+  const { items, unread, loading, error, mark, clear } = useNotifications(200);
+  const [confirm, setConfirm] = useState<'read' | 'all' | null>(null);
   const toast = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
@@ -31,7 +33,13 @@ export function NotificationsPage() {
       <PageHeader title="Notifications" subtitle={`${unread} non lue${unread > 1 ? 's' : ''}`}
         actions={<>
           <Button variant="secondary" onClick={() => navigate('/notifications/reglages')}><Settings2 /> Réglages et téléphone</Button>
-          <Button variant="secondary" disabled={unread === 0} onClick={() => run(mark(null, true))}>Tout marquer comme lu</Button></>} />
+          <Button variant="secondary" disabled={unread === 0} onClick={() => run(mark(null, true))}>Tout marquer comme lu</Button>
+          <Button variant="secondary" disabled={items.length === unread} onClick={() => setConfirm('read')}><Trash2 /> Effacer les lues</Button>
+          <Button variant="ghost" disabled={items.length === 0} onClick={() => setConfirm('all')}><Trash2 /> Tout effacer</Button></>} />
+      <ConfirmDialog open={!!confirm} tone="danger" confirmLabel="Effacer"
+        title={confirm === 'all' ? 'Effacer toutes les notifications' : 'Effacer les notifications lues'}
+        message={confirm === 'all' ? 'Toutes vos notifications, lues ou non, seront supprimées définitivement.' : 'Les notifications déjà lues seront supprimées définitivement.'}
+        onClose={() => setConfirm(null)} onConfirm={async () => { await clear(confirm === 'read'); toast('success', 'Notifications effacées'); setConfirm(null); }} />
       <Card>
         <div className="mb-4 flex flex-wrap gap-2">
           <select className="field-input w-auto" aria-label="Filtre lecture" value={filter} onChange={(e) => setFilter(e.target.value as 'all' | 'unread')}>

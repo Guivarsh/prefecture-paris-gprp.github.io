@@ -29,7 +29,7 @@ export const NAVIGATION: NavGroup[] = [
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true, agentOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true, agentOnly: true },
-    { to: '/rendez-vous-citoyens', label: 'Demandes des citoyens', icon: Inbox, approvedOnly: true, agentOnly: true },
+    { to: '/rendez-vous-citoyens', label: 'Demandes des citoyens', icon: Inbox, check: { any: ['citizens.requests', 'calendar.read', 'calendar.write'] } },
     { to: '/espace-citoyen', label: 'Espace citoyen', icon: Globe, check: { any: ['citizens.publish'] } },
     { to: '/identites-citoyens', label: 'Identités des citoyens', icon: IdCard, check: { any: ['citizens.identities'] } },
     { to: '/organigramme', label: 'Organigramme', icon: Network, approvedOnly: true, agentOnly: true },
