@@ -68,15 +68,21 @@ export function PayrollPage() {
           slip: slips.find((x) => x.agent_id === a.id && x.status !== 'remplace') }));
         const validatable = rows.filter((r) => r.p && !r.slip && r.p.calc.taux != null);
         const payable = rows.filter((r) => r.slip?.status === 'valide' && selected.has(r.slip.id));
+        // Cases cochables : bulletins à valider (agent) et bulletins validés à payer (bulletin).
+        const selectable = rows.flatMap(({ a, p, slip }) => (!slip && p && canValidate ? [a.id] : slip?.status === 'valide' && canPay ? [slip.id] : []));
+        const allSelected = selectable.length > 0 && selectable.every((k) => selected.has(k));
+        const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectable));
         return (
           <Card padded={false} title="Agents en poste" icon={<Banknote />} actions={<>
+            {selectable.length > 0 && <Button size="sm" variant="ghost" onClick={toggleAll}>{allSelected ? 'Tout désélectionner' : `Tout sélectionner (${selectable.length})`}</Button>}
             {canValidate && <Button size="sm" disabled={![...selected].some((id) => validatable.some((r) => r.a.id === id))} onClick={() => setConfirm('validate')}>Valider les bulletins sélectionnés</Button>}
             {canPay && <Button size="sm" variant="secondary" disabled={payable.length === 0} onClick={() => setConfirm('pay')}>Marquer comme payés</Button>}
           </>}>
             {agents.length === 0 ? <div className="p-5"><EmptyState title="Aucun agent en poste">Enregistrez le personnel dans Ressources humaines.</EmptyState></div> : (
               <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-sm">
                 <thead className="border-b border-border bg-surface-2 text-xs text-muted"><tr>
-                  <th className="w-10 px-4 py-2.5" />
+                  <th className="w-10 px-4 py-2.5">{selectable.length > 0 &&
+                    <input type="checkbox" aria-label="Tout sélectionner" checked={allSelected} onChange={toggleAll} />}</th>
                   <th className="px-2 py-2.5 text-left font-medium">Agent</th><th className="px-2 text-right font-medium">Heures</th>
                   <th className="px-2 text-right font-medium">Taux</th><th className="px-2 text-right font-medium">Salaire</th>
                   <th className="px-2 text-right font-medium">Prime / bonus</th><th className="px-2 text-right font-medium">Retenues</th>
