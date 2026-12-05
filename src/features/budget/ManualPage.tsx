@@ -174,7 +174,7 @@ export function ManualPage() {
             <p>La carte « Accès à l’espace du service » liste les personnes qui ont accès, avec leur rôle :</p>
             <ul>
               <li><strong>Responsable</strong> : peut ajouter et retirer des membres. Les responsables sont nommés par les finances.</li>
-              <li><strong>Membre</strong> : consulte le budget, fait et suit les demandes.</li>
+              <li><strong>Membre</strong> : consulte le budget, fait et suit les demandes, participe à la gestion de crise et peut modifier la fiche de préparation du service.</li>
             </ul>
             <p>Pour ajouter quelqu’un : « Ajouter », puis son nom et son identifiant Discord. Pensez à retirer l’accès des personnes qui quittent le service.</p>
           </Section>
@@ -196,7 +196,7 @@ export function ManualPage() {
                 moyens de communication, autres) avec les quantités.</li>
               <li><strong>Observations</strong> : contraintes, besoins particuliers, difficultés possibles, capacités spécifiques.</li>
             </ol>
-            <p>Seuls les <strong>responsables</strong> du service peuvent modifier la fiche ; tenez-la à jour (changement de représentant, matériel en panne…).
+            <p>Tous les <strong>membres</strong> du service peuvent modifier la fiche ; tenez-la à jour (changement de représentant, matériel en panne…).
               La Préfecture la consulte à tout moment.</p>
             <h3 className="pt-1 font-semibold">b) Quand un dispositif est activé</h3>
             <ul>
@@ -205,7 +205,7 @@ export function ManualPage() {
               <li><strong>Situation</strong> : type, niveau de mobilisation, zone, autorité responsable, et les <strong>consignes de la Préfecture</strong>
                 (générales et particulières à votre service). Elles ne sont pas modifiables. La <strong>fiche du dispositif</strong> précise le scénario,
                 la gravité, les lieux concernés, l’origine de l’alerte et les informations propres au risque (incendie, inondation, site industriel, menace…).</li>
-              <li><strong>Accuser réception</strong> : le représentant ou un responsable appuie sur « Accuser réception » dès qu’il a pris connaissance du dispositif.</li>
+              <li><strong>Accuser réception</strong> : un membre du service appuie sur « Accuser réception » dès qu’il a pris connaissance du dispositif.</li>
               <li><strong>Carte</strong> : carte opérationnelle tenue par la Préfecture (zones, périmètres, itinéraires, icônes et annotations). Zoomez et déplacez-vous
                 à la souris ou au doigt ; touchez un élément pour lire son titre, sa description et son image. Elle se met à jour en direct et n’est pas modifiable par les services.</li>
               <li><strong>Missions</strong> : chaque mission attribuée (priorité, objectif, responsable, échéance, consignes, documents). Mettez à jour son état avec
@@ -218,8 +218,8 @@ export function ManualPage() {
                 et le bouton <strong>« Transmettre une demande à la Préfecture »</strong> (manque de moyens, renfort, clarification, coordination…). La réponse arrive dans le même fil.</li>
               <li><strong>Documents</strong> : arrêtés, notes, cartographies… mis à disposition de votre service.</li>
             </ul>
-            <Alert tone="info">Les autres membres du service voient tout, mais seuls le <strong>représentant désigné</strong>, son <strong>suppléant</strong>
-              et les <strong>responsables</strong> peuvent accuser réception, déclarer la mobilisation, mettre à jour les missions et écrire à la Préfecture.</Alert>
+            <Alert tone="info">Tous les <strong>membres</strong> du service peuvent accuser réception, déclarer la mobilisation, mettre à jour les missions et écrire à la Préfecture.
+              Le <strong>représentant désigné</strong> reste l’interlocuteur principal de la Préfecture.</Alert>
             <h3 className="pt-1 font-semibold">c) À la clôture</h3>
             <p>Quand la Préfecture clôture le dispositif, l’onglet disparaît du menu et plus rien ne peut être envoyé. Tout reste consultable dans
               « ORSEC / NOVI » → <strong>Archives</strong> (consignes, missions, comptes rendus, échanges, historique).</p>
@@ -232,7 +232,7 @@ export function ManualPage() {
                 ['Puis-je modifier une demande envoyée ?', 'Non. Écrivez aux finances dans « Échanges » pour ajouter une précision, ou annulez la demande et refaites-la.'],
                 ['L’enveloppe est vide, que faire ?', 'Faites quand même la demande en expliquant le besoin : les finances peuvent allouer l’enveloppe, utiliser vos économies ou autoriser un dépassement.'],
                 ['Qui voit nos demandes ?', 'Les membres du service et les agents des finances de la Préfecture.'],
-                ['Pourquoi je ne peux pas accuser réception ou envoyer un compte rendu ?', 'Seuls le représentant, son suppléant (s’ils sont rattachés à leur compte dans la fiche de préparation) et les responsables du service peuvent le faire.'],
+                ['Pourquoi je ne peux pas accuser réception ou envoyer un compte rendu ?', 'Seuls les membres du service peuvent le faire : vérifiez que votre compte Discord est bien ajouté au service (demandez à un responsable).'],
                 ['Je ne vois pas l’onglet ORSEC / NOVI.', 'Il n’apparaît que lorsqu’un dispositif engageant votre service est actif. La fiche de préparation et les archives restent accessibles par le bouton « ORSEC / NOVI » de la page du service.'],
                 ['Je ne reçois pas les notifications Discord.', 'Le salon Discord du service est réglé par les finances : demandez-leur de vérifier le webhook et le rôle du service.'],
               ] as const).map(([q, a]) => (
