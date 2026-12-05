@@ -105,7 +105,7 @@ export function MySpacePage() {
           {profile && <span className="pb-2 sm:ml-auto"><Badge tone={STATUS_LABEL[profile.status].tone}>{STATUS_LABEL[profile.status].label}</Badge></span>}
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <PhotoCard />
         <Card title="Compte" description="Identité vérifiée par Discord." icon={<UserRound />}>
           <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6 [&>dd]:break-words">
@@ -141,7 +141,7 @@ export function MySpacePage() {
                 <div className="space-y-3">{groupPermissions(perms).map((g) => ({ ...g, perms: g.perms.filter((p) => permissions.has(p.code)) })).filter((g) => g.perms.length > 0).map((g) => (
                   <div key={g.name} className="rounded-lg border border-border px-3 py-2" style={{ borderLeft: `4px solid ${g.color}` }}>
                     <p className="mb-1.5 text-xs font-semibold" style={{ color: g.color }}>{g.name}</p>
-                    <ul className="flex flex-wrap gap-1.5">{g.perms.map((p) => <li key={p.code}><Badge tone={p.sensitive ? 'warning' : 'info'}>{p.label}</Badge></li>)}</ul>
+                    <ul className="flex flex-wrap gap-1.5">{g.perms.map((p) => <li key={p.code} className="max-w-full"><Badge wrap tone={p.sensitive ? 'warning' : 'info'}>{p.label}</Badge></li>)}</ul>
                   </div>))}</div>)}
             </Card>
           </>)}</AsyncView>
