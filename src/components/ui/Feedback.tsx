@@ -38,9 +38,10 @@ const badgeTones: Record<Tone | 'neutral', string> = {
   warning: 'bg-warning/10 text-warning ring-warning/25',
   danger: 'bg-danger/10 text-danger ring-danger/25',
 };
-export function Badge({ tone = 'neutral', children }: { tone?: Tone | 'neutral'; children: ReactNode }) {
+/** `wrap` : le texte long passe à la ligne au lieu d'élargir la page (intitulés de permissions…). */
+export function Badge({ tone = 'neutral', wrap = false, children }: { tone?: Tone | 'neutral'; wrap?: boolean; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${badgeTones[tone]}`}>
+    <span className={`inline-flex items-center gap-1 ${wrap ? 'max-w-full whitespace-normal break-words rounded-xl text-left' : 'whitespace-nowrap rounded-full'} px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${badgeTones[tone]}`}>
       {children}
     </span>
   );
