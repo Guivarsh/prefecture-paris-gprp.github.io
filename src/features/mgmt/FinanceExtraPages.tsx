@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
 import { periodOf } from '@/lib/period';
+import { sanctionLabel, type ControleSanction } from '@shared/controleDoc.ts';
 import { HBars, Pill, Tabs, useTab } from './ui';
 
 // -----------------------------------------------------------------------------
@@ -22,7 +23,7 @@ import { HBars, Pill, Tabs, useTab } from './ui';
 // -----------------------------------------------------------------------------
 type CStatus = 'ouvert' | 'convoque' | 'en_cours' | 'clos';
 interface Control { id: string; ref: string; company_id: string; origin: 'ciblage' | 'tirage'; reason: string | null; periods: string | null; status: CStatus; convocation_at: string | null;
-  convocation_place: string | null; findings: string | null; conclusion: 'conforme' | 'redressement' | 'sanction' | null; adjustment: number | null; controller_name: string | null; opened_at: string; closed_at: string | null }
+  convocation_place: string | null; findings: string | null; conclusion: 'conforme' | 'redressement' | 'sanction' | null; adjustment: number | null; controller_name: string | null; opened_at: string; closed_at: string | null; sanctions?: ControleSanction[] }
 export const CTRL_STATUS: Record<CStatus, { l: string; t: 'info' | 'warning' | 'neutral' | 'success' }> = {
   ouvert: { l: 'Ouvert', t: 'info' }, convoque: { l: 'Convoqué', t: 'warning' }, en_cours: { l: 'En cours', t: 'warning' }, clos: { l: 'Clos', t: 'neutral' },
 };
@@ -118,6 +119,7 @@ function NewControl({ companies, onClose, onDone }: { companies: { id: string; n
 function ControlModal({ c, company, onClose, onDone }: { c: Control; company: string; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
   const [v, setV] = useState({ date: '', time: '21:00', place: '', findings: c.findings ?? '', conclusion: 'conforme' as NonNullable<Control['conclusion']>, adjustment: '' });
+  const [sx, setSx] = useState<SanctionDraft>(EMPTY_SANCTIONS);
   const [step, setStep] = useState<'convoquer' | 'clore' | null>(null);
   const run = async (p: PromiseLike<{ error: unknown }>, msg: string) => { try { unwrap(await p as never); toast('success', msg); await onDone(); } catch (e) { toast('danger', errorMessage(e)); } };
   const closed = c.status === 'clos';
@@ -131,6 +133,7 @@ function ControlModal({ c, company, onClose, onDone }: { c: Control; company: st
         {c.convocation_at && <p><b>Convocation :</b> {formatDateTime(c.convocation_at)}{c.convocation_place ? ` — ${c.convocation_place}` : ''}</p>}
         {closed ? <>
           <p><b>Conclusion :</b> {c.conclusion && CONCLUSION[c.conclusion]}{c.adjustment ? ` — redressement de ${formatEuro(c.adjustment)}` : ''} (clos le {formatDate(c.closed_at)})</p>
+          <SanctionList list={c.sanctions} />
           <p className="whitespace-pre-wrap rounded-lg bg-surface-2 p-3">{c.findings}</p></> : <>
           <TextArea label="Constatations (notes de travail, puis rapport)" rows={4} value={v.findings} onChange={(e) => setV({ ...v, findings: e.target.value })} />
           <div className="flex flex-wrap gap-2">
@@ -147,14 +150,56 @@ function ControlModal({ c, company, onClose, onDone }: { c: Control; company: st
           </div>}
           {step === 'clore' && <div className="grid gap-2 rounded-lg bg-surface-2 p-3 sm:grid-cols-2">
             <SelectField label="Conclusion" value={v.conclusion} onChange={(e) => setV({ ...v, conclusion: e.target.value as typeof v.conclusion })}>{Object.entries(CONCLUSION).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</SelectField>
-            <TextField label="Montant du redressement (€)" type="number" min={0} value={v.adjustment} onChange={(e) => setV({ ...v, adjustment: e.target.value })} disabled={v.conclusion === 'conforme'} />
-            <p className="text-xs text-muted sm:col-span-2">Le rapport (constatations ci-dessus) devient visible par l’entreprise. Un redressement est ajouté à ses sanctions, à payer comme les autres.</p>
-            <Button className="sm:col-span-2" disabled={!v.findings.trim()} onClick={() => run(supabase.rpc('tax_control_close', { p_id: c.id, p_conclusion: v.conclusion, p_findings: v.findings,
-              p_adjustment: v.conclusion === 'conforme' ? null : v.adjustment ? Math.round(Number(v.adjustment)) : null }), 'Contrôle clos')}>Clore le contrôle</Button>
+            {v.conclusion !== 'conforme' && <TextField label={v.conclusion === 'sanction' ? 'Redressement en plus (€, facultatif)' : 'Montant du redressement (€)'} type="number" min={0}
+              value={v.adjustment} onChange={(e) => setV({ ...v, adjustment: e.target.value })} />}
+            {v.conclusion === 'sanction' && <SanctionPicker value={sx} onChange={setSx} />}
+            <p className="text-xs text-muted sm:col-span-2">{v.conclusion === 'conforme' ? 'Aucune somme n’est due. ' : 'Le redressement et les amendes sont ajoutés aux sanctions de l’entreprise, à payer comme les autres. '}
+              Le rapport (constatations ci-dessus) devient visible par l’entreprise.</p>
+            <Button className="sm:col-span-2" disabled={!v.findings.trim() || (v.conclusion === 'redressement' && !(Number(v.adjustment) > 0)) || (v.conclusion === 'sanction' && !sanctionsValid(sx))}
+              onClick={() => run(supabase.rpc('tax_control_close', { p_id: c.id, p_conclusion: v.conclusion, p_findings: v.findings,
+                p_adjustment: v.conclusion === 'conforme' || !v.adjustment ? null : Math.round(Number(v.adjustment)),
+                p_sanctions: v.conclusion === 'sanction' ? sanctionsPayload(sx) : [] }), 'Contrôle clos')}>Clore le contrôle</Button>
           </div>}</>}
       </div>
     </Modal>
   );
+}
+
+// Sanctions décidées à la clôture d'un contrôle (une ou plusieurs).
+type SanctionDraft = { amende: boolean; amount: string; avertissement: boolean; fermeture: boolean; until: string; autre: boolean; label: string };
+const EMPTY_SANCTIONS: SanctionDraft = { amende: false, amount: '', avertissement: false, fermeture: false, until: '', autre: false, label: '' };
+const sanctionsValid = (s: SanctionDraft) => (s.amende || s.avertissement || s.fermeture || s.autre)
+  && (!s.amende || Number(s.amount) > 0) && (!s.autre || s.label.trim() !== '');
+function sanctionsPayload(s: SanctionDraft): ControleSanction[] {
+  const out: ControleSanction[] = [];
+  if (s.amende) out.push({ kind: 'amende', amount: Math.round(Number(s.amount)) });
+  if (s.avertissement) out.push({ kind: 'avertissement' });
+  if (s.fermeture) out.push({ kind: 'fermeture', ends_at: s.until ? new Date(`${s.until}T23:59:00`).toISOString() : null });
+  if (s.autre) out.push({ kind: 'autre', label: s.label.trim() });
+  return out;
+}
+
+function SanctionPicker({ value: s, onChange }: { value: SanctionDraft; onChange: (s: SanctionDraft) => void }) {
+  const box = (k: 'amende' | 'avertissement' | 'fermeture' | 'autre', label: string) => (
+    <label className="flex items-center gap-2"><input type="checkbox" checked={s[k]} onChange={(e) => onChange({ ...s, [k]: e.target.checked })} /> {label}</label>);
+  return (
+    <fieldset className="space-y-2 rounded-lg border border-border p-3 sm:col-span-2">
+      <legend className="px-1 text-xs font-semibold text-muted">Sanctions (une ou plusieurs)</legend>
+      {box('amende', 'Amende')}
+      {s.amende && <div className="pl-6"><TextField label="Montant de l’amende (€)" type="number" min={1} value={s.amount} onChange={(e) => onChange({ ...s, amount: e.target.value })} /></div>}
+      {box('avertissement', 'Avertissement')}
+      {box('fermeture', 'Fermeture administrative')}
+      {s.fermeture && <div className="pl-6"><TextField label="Jusqu’au (facultatif)" type="date" value={s.until} onChange={(e) => onChange({ ...s, until: e.target.value })}
+        hint="Sans date, la fermeture reste active jusqu’à sa levée dans l’onglet Sanctions." /></div>}
+      {box('autre', 'Autre')}
+      {s.autre && <div className="pl-6"><TextField label="Laquelle ?" value={s.label} onChange={(e) => onChange({ ...s, label: e.target.value })} placeholder="Ex. retrait de licence" /></div>}
+    </fieldset>
+  );
+}
+
+function SanctionList({ list }: { list?: ControleSanction[] }) {
+  if (!list?.length) return null;
+  return <ul className="mt-1 list-disc pl-5">{list.map((x, i) => <li key={i}>{sanctionLabel(x)}</li>)}</ul>;
 }
 
 /** Onglet « Contrôles » de la fiche entreprise (dirigeants et agents). */
@@ -168,6 +213,7 @@ export function CompanyControlsTab({ companyId }: { companyId: string }) {
             <span className="text-muted">ouvert le {formatDate(c.opened_at)}</span></div>
           {c.convocation_at && c.status !== 'clos' && <Alert tone="warning">Convocation le <b>{formatDateTime(c.convocation_at)}</b>{c.convocation_place ? ` — ${c.convocation_place}` : ''}. Munissez-vous de vos justificatifs.</Alert>}
           {c.status === 'clos' && <><p className="mt-2"><b>Conclusion :</b> {c.conclusion && CONCLUSION[c.conclusion]}{c.adjustment ? ` — redressement de ${formatEuro(c.adjustment)} (voir Sanctions)` : ''}</p>
+            <SanctionList list={c.sanctions} />
             {c.findings && <p className="mt-1 whitespace-pre-wrap text-muted">{c.findings}</p>}</>}
         </li>))}</ul>)}</AsyncView>
   );
