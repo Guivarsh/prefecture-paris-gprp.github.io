@@ -38,6 +38,7 @@ export function ControlsPage() {
   const [draw, setDraw] = useState(false);
   const [n, setN] = useState('3');
   const [weeks, setWeeks] = useState('8');
+  const [drawNotify, setDrawNotify] = useState(true);
   const q = useQuery(async () => {
     const [c, co] = await Promise.all([supabase.from('tax_controls').select('*').order('opened_at', { ascending: false }), supabase.from('companies').select('id, name, code, active').order('name')]);
     return { list: unwrap(c) as Control[], companies: unwrap(co) as { id: string; name: string; code: string; active: boolean }[] };
@@ -66,12 +67,13 @@ export function ControlsPage() {
             {draw && <Modal open title="Tirage au sort" onClose={() => setDraw(false)} footer={<>
               <Button variant="secondary" onClick={() => setDraw(false)}>Annuler</Button>
               <Button onClick={async () => {
-                try { const k = unwrap(await supabase.rpc('tax_control_draw', { p_count: Number(n), p_weeks: Number(weeks) })) as number; toast('success', `${k} contrôle(s) ouvert(s)`); setDraw(false); await q.reload(); }
+                try { const k = unwrap(await supabase.rpc('tax_control_draw', { p_count: Number(n), p_weeks: Number(weeks), p_notify: drawNotify })) as number; toast('success', `${k} contrôle(s) ouvert(s)`); setDraw(false); await q.reload(); }
                 catch (e) { toast('danger', errorMessage(e)); }
               }}><Dices /> Tirer au sort</Button></>}>
               <div className="space-y-3">
                 <TextField label="Nombre d’entreprises" type="number" min={1} max={20} value={n} onChange={(e) => setN(e.target.value)} />
                 <TextField label="Exclure les entreprises contrôlées depuis (semaines)" type="number" min={0} max={104} value={weeks} onChange={(e) => setWeeks(e.target.value)} />
+                <NotifyBox checked={drawNotify} onChange={setDrawNotify} />
                 <p className="text-xs text-muted">Seules les entreprises actives sans contrôle en cours peuvent être tirées.</p>
               </div>
             </Modal>}
@@ -81,20 +83,33 @@ export function ControlsPage() {
   );
 }
 
+/** Choix d'avertir ou non l'entreprise à l'ouverture (avis de contrôle en image sur Discord et notification sur le site). */
+function NotifyBox({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" className="mt-1" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>Notifier l’entreprise<span className="block text-xs text-muted">{checked
+        ? 'Avis de contrôle envoyé sur Discord (en image) et sur le site.'
+        : 'Aucun message à l’ouverture (le contrôle reste visible dans l’onglet « Contrôles » de l’entreprise). Les messages reprennent à la convocation et à la clôture.'}</span></span>
+    </label>
+  );
+}
+
 function NewControl({ companies, onClose, onDone }: { companies: { id: string; name: string; code: string }[]; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const [v, setV] = useState({ company: '', reason: '', periods: '' });
+  const [v, setV] = useState({ company: '', reason: '', periods: '', notify: true });
   return (
     <Modal open title="Ouvrir un contrôle" onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       <Button disabled={!v.company} onClick={async () => {
-        try { unwrap(await supabase.rpc('tax_control_open', { p_company: v.company, p_origin: 'ciblage', p_reason: v.reason, p_periods: v.periods })); toast('success', 'Contrôle ouvert'); await onDone(); }
+        try { unwrap(await supabase.rpc('tax_control_open', { p_company: v.company, p_origin: 'ciblage', p_reason: v.reason, p_periods: v.periods, p_notify: v.notify })); toast('success', 'Contrôle ouvert'); await onDone(); }
         catch (e) { toast('danger', errorMessage(e)); }
       }}>Ouvrir</Button></>}>
       <div className="space-y-3">
         <SelectField label="Entreprise" value={v.company} onChange={(e) => setV({ ...v, company: e.target.value })}><option value="">—</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</SelectField>
         <TextArea label="Motif du ciblage" rows={2} value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
         <TextField label="Périodes contrôlées" value={v.periods} onChange={(e) => setV({ ...v, periods: e.target.value })} placeholder="Ex. semaines 40 à 46" />
+        <NotifyBox checked={v.notify} onChange={(notify) => setV({ ...v, notify })} />
       </div>
     </Modal>
   );

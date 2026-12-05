@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_RAPPEL, SAMPLE_RETARD } from '@shared/avisDoc.ts';
 import { docSvg, SAMPLE_DOCS } from '@shared/budgetDocs.ts';
+import { controleSvg, SAMPLE_CONTROLES } from '@shared/controleDoc.ts';
 
 /** Image jointe à chaque notification Discord (les autres partent en texte seul). */
 export interface NotificationImage { title: string; when: string; svg: () => string }
@@ -9,6 +10,9 @@ export const NOTIFICATION_IMAGES: Record<string, NotificationImage> = {
   bulletin_emis: { title: 'Avis d’imposition', when: 'Tampon « À PAYER », montants et détail par employé (hauteur selon le nombre d’employés). Dans l’espace entreprise, il passe à « PAYÉ » une fois réglé.', svg: () => avisSvg(SAMPLE_AVIS) },
   rappel_echeance: { title: 'Rappel de déclaration', when: 'Tampon « À DÉCLARER », envoyé 2 h avant l’échéance (réglable dans les règles fiscales).', svg: () => rappelSvg(SAMPLE_RAPPEL) },
   declaration_manquante: { title: 'Déclaration en retard', when: 'Tampon « MAJORATION » : déclaration non déposée à la date limite, la majoration automatique s’applique.', svg: () => rappelSvg(SAMPLE_RETARD) },
+  controle_ouvert: { title: 'Avis de contrôle fiscal', when: 'Tampon « CONTRÔLE », envoyé à l’ouverture si « Notifier l’entreprise » est coché.', svg: () => controleSvg(SAMPLE_CONTROLES.ouverture) },
+  controle_convocation: { title: 'Convocation', when: 'Tampon « CONVOCATION » avec la date, l’heure et le lieu du rendez-vous.', svg: () => controleSvg(SAMPLE_CONTROLES.convocation) },
+  controle_clos: { title: 'Conclusion du contrôle', when: 'Tampon « CONFORME », « REDRESSEMENT » (avec le montant) ou « SANCTION », et le rapport de contrôle.', svg: () => controleSvg(SAMPLE_CONTROLES.cloture) },
   budget_demande: { title: 'Demande de moyens', when: 'Bulletin de la demande budgétaire d’un service.', svg: () => docSvg('demande', SAMPLE_DOCS.demande) },
   budget_decision: { title: 'Décision budgétaire', when: 'Tampon accordé, accordé en partie ou refusé.', svg: () => docSvg('decision', SAMPLE_DOCS.decision) },
   budget_etat_paye: { title: 'État de paye', when: 'Récapitulatif des salaires versés.', svg: () => docSvg('etat_paye', SAMPLE_DOCS.etat_paye) },

@@ -11,6 +11,7 @@ import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import { safeEqual } from '../_shared/discord.ts';
 import { docPath, docSvg, FONT_FILES, type BudgetDocKind, type DocTemplate } from '../_shared/budgetDocs.ts';
 import { avisPath, avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_RAPPEL, SAMPLE_RETARD, type AvisDoc, type RappelDoc } from '../_shared/avisDoc.ts';
+import { controlePath, controleSvg, SAMPLE_CONTROLES, type ControleDoc, type ControleStage } from '../_shared/controleDoc.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
@@ -43,7 +44,9 @@ async function sendTest(db: ReturnType<typeof createClient>, token: string, code
   let path: string | null = null;
   if (kind.data) {
     const fonts = await prepare(siteOf((await db.rpc('discord_config')).data as { site_url?: string } | null));
-    const svg = kind.data === 'avis' ? avisSvg(SAMPLE_AVIS) : rappelSvg(kind.data === 'retard' ? SAMPLE_RETARD : SAMPLE_RAPPEL);
+    const k = String(kind.data);
+    const svg = k.startsWith('controle:') ? controleSvg(SAMPLE_CONTROLES[k.slice(9) as ControleStage] ?? SAMPLE_CONTROLES.ouverture)
+      : k === 'avis' ? avisSvg(SAMPLE_AVIS) : rappelSvg(k === 'retard' ? SAMPLE_RETARD : SAMPLE_RAPPEL);
     const png = new Resvg(svg, { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
     path = `tests/notifications/${code}-${Date.now()}.png`;
     const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
@@ -115,6 +118,28 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       for (const n of notices.data as { id: string }[]) await db.rpc('company_notice_result', { p_id: n.id, p_path: null, p_error: (e as Error).message });
+    }
+  }
+  // Contrôles fiscaux (avis de contrôle, convocation, conclusion), joints au message Discord.
+  const controls = await db.rpc('control_notices_pending', { p_limit: 10 });
+  if ((controls.data ?? []).length) {
+    try {
+      const fonts = await prepare(siteUrl);
+      for (const n of controls.data as { id: string; company_id: string; data: ControleDoc }[]) {
+        try {
+          const png = new Resvg(controleSvg(n.data), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
+          const path = controlePath(n.company_id, n.data, n.id);
+          const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
+          if (up.error) throw up.error;
+          await db.rpc('company_notice_result', { p_id: n.id, p_path: path, p_error: null });
+          generated++;
+        } catch (e) {
+          await db.rpc('company_notice_result', { p_id: n.id, p_path: null, p_error: String((e as Error).message ?? e) });
+          failed++;
+        }
+      }
+    } catch (e) {
+      for (const n of controls.data as { id: string }[]) await db.rpc('company_notice_result', { p_id: n.id, p_path: null, p_error: (e as Error).message });
     }
   }
   if ((docs ?? []).length) {
