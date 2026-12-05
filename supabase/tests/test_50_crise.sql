@@ -23,8 +23,12 @@ select public.budget_member_add((select dirif from k), '800000000000000401', 'Ch
 select tests.logout();
 
 -- Test 1 — Préparation
+select tests.login((select chefsamu from u));
+select tests.throws($$select public.crise_fiche_save((select pn from k), '{"rep_grade":"Commandant"}')$$, 'un autre service ne modifie pas la fiche', '42501');
+select tests.logout();
 select tests.login((select agentpn from u));
-select tests.throws($$select public.crise_fiche_save((select pn from k), '{"rep_grade":"Commandant"}')$$, 'un agent ne modifie pas la fiche', '42501');
+select tests.throws($$select public.crise_fiche_save((select pn from k), '{"rep_grade":"Commandant"}')$$, 'un simple membre peut modifier la fiche (contrôles de saisie appliqués)', '22023');
+select tests.ok((public.crise_fiche((select pn from k)) ->> 'canEdit')::boolean, 'fiche modifiable par un simple membre');
 select tests.logout();
 select tests.login((select chefpn from u));
 select tests.throws($$select public.crise_fiche_save((select pn from k), '{"rep_grade":"Commandant","rep_last_name":"Martin"}')$$, 'champs obligatoires du représentant', '22023');
@@ -84,10 +88,11 @@ select tests.login((select agentpn from u));
 select tests.ok((select count(*) from public.crise_my_dispositifs() where status = 'actif') = 1, 'onglet ORSEC / NOVI pour le service engagé');
 select tests.ok((select consignes from public.crise_dispositifs) like 'Point de regroupement%', 'consignes générales accessibles');
 select tests.ok(tests.count('select 1 from public.crise_missions') = 1, 'le service ne voit que ses missions');
-select tests.throws($$select public.crise_ack((select d from k), (select pn from k))$$, 'un agent ne peut pas accuser réception', '42501');
-select tests.throws($$select public.crise_mission_status((select m1 from k), 'en_cours')$$, 'un agent ne met pas à jour une mission', '42501');
+select tests.ok(private.crise_actor((select pn from k)), 'un simple membre peut agir pour son service');
 select tests.logout();
 select tests.login((select chefdirif from u));
+select tests.throws($$select public.crise_ack((select d from k), (select pn from k))$$, 'un autre service ne peut pas accuser réception', '42501');
+select tests.throws($$select public.crise_mission_status((select m1 from k), 'en_cours')$$, 'un autre service ne met pas à jour une mission', '42501');
 select tests.ok(tests.count('select 1 from public.crise_dispositifs') = 0 and tests.count('select 1 from public.crise_my_dispositifs()') = 0, 'service non concerné : aucun accès');
 select tests.ok(tests.count('select 1 from public.crise_messages') + tests.count('select 1 from public.crise_missions') + tests.count('select 1 from public.crise_journal where dispositif_id is not null') = 0,
   'service non concerné : ni missions, ni messages, ni journal');
@@ -154,7 +159,7 @@ select public.crise_fiche_save((select pn from k), '{"rep_grade":"Commandant","r
 select tests.logout();
 select tests.ok(exists (select 1 from public.crise_journal where dispositif_id = (select d from k) and action = 'representant'), 'changement de représentant tracé dans le dispositif');
 select tests.login((select reppn from u));
-select tests.throws($$select public.crise_ack((select d from k), (select pn from k))$$, 'ancien représentant (simple membre) : plus de droit d''action', '42501');
+select tests.ok(private.crise_actor((select pn from k)), 'ancien représentant, toujours membre : garde le droit d''agir');
 select tests.logout();
 
 -- Test 6 — Clôture

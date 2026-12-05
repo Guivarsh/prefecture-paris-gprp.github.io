@@ -39,7 +39,7 @@ export function FichePage() {
             ? <Link className="underline" to="/crise?onglet=fiches">← Gestion des crises</Link>
             : <Link className="underline" to={`/crise/service/${account}`}>← Dispositifs du service</Link>} />
         {d.canEdit ? <FicheForm d={d} reload={q.reload} /> : (
-          <Card title="Fiche du service" icon={<ClipboardList />} description="Seuls les responsables du service peuvent la modifier.">
+          <Card title="Fiche du service" icon={<ClipboardList />} description="Tous les membres du service peuvent la modifier.">
             <FicheSummary fiche={d.fiche} />
           </Card>)}
       </>

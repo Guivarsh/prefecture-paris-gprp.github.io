@@ -39,9 +39,9 @@ export function ServiceCrisisPage() {
       if (!d || !s) return <EmptyState title="Dispositif inaccessible">Votre service n’est pas engagé dans ce dispositif, ou il n’est pas encore activé.</EmptyState>;
       const f = data.fiche.fiche;
       const isRep = !!profile?.discord_id && !!f && (f.rep_discord === profile.discord_id || f.sup_discord === profile.discord_id);
-      const role = budgetAccounts.find((b) => b.account_id === account)?.role;
+      const member = budgetAccounts.some((b) => b.account_id === account);
       const live = d.status === 'actif';
-      const canAct = live && (role === 'responsable' || isRep || can({ all: ['crise.manage'] }));
+      const canAct = live && (member || isRep || can({ all: ['crise.manage'] }));
       const missions = data.missions.filter((m) => m.account_id === account);
       const mine = data.messages.filter((m) => m.account_id === null || m.account_id === account);
       const unanswered = mine.filter((m) => m.kind === 'message' && !data.messages.some((r) => r.parent_id === m.id)).length;
@@ -61,7 +61,7 @@ export function ServiceCrisisPage() {
           </ActiveBanner>
           {d.status === 'cloture' && <div className="mb-5"><Alert tone="info" title="Dispositif clôturé">
             Clôturé le {formatDateTime(d.closed_at)} : {d.close_reason}. Consultation seule.</Alert></div>}
-          {live && !canAct && <div className="mb-5"><Alert tone="info">Consultation : seuls le représentant désigné et les responsables du service peuvent répondre, déclarer la mobilisation ou transmettre des comptes rendus.</Alert></div>}
+          {live && !canAct && <div className="mb-5"><Alert tone="info">Consultation : seuls les membres du service peuvent répondre, déclarer la mobilisation ou transmettre des comptes rendus.</Alert></div>}
           <Tabs<Tab> tabs={tabs} value={tab} onChange={(t) => setParams({ onglet: t })} />
           {tab === 'situation' && (
             <div className="space-y-6">
@@ -213,7 +213,7 @@ export function ServiceCrisisList() {
           <PageHeader eyebrow={fiche.name} title="ORSEC / NOVI" subtitle="Dispositifs de gestion de crise dans lesquels votre service est engagé."
             actions={<Link to={`/crise/fiche/${account}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2"><ClipboardList className="h-4 w-4" /> Fiche de préparation</Link>} />
           {!fiche.fiche && <div className="mb-5"><Alert tone="warning" title="Fiche de préparation à compléter">
-            {fiche.canEdit ? <>Désignez votre représentant et déclarez vos moyens : <Link className="underline" to={`/crise/fiche/${account}`}>compléter la fiche</Link>.</> : 'Un responsable du service doit la compléter.'}</Alert></div>}
+            {fiche.canEdit ? <>Désignez votre représentant et déclarez vos moyens : <Link className="underline" to={`/crise/fiche/${account}`}>compléter la fiche</Link>.</> : 'Un membre du service doit la compléter.'}</Alert></div>}
           <div className="space-y-6">
             {active.length === 0 ? <EmptyState title="Aucun dispositif actif" icon={<Siren />}>Lorsqu’un dispositif concernant votre service sera activé par la Préfecture, il apparaîtra ici et dans le menu.</EmptyState>
               : active.map((x) => (
