@@ -10,6 +10,16 @@ export interface ControleDoc {
   origin: string; reason: string | null; periods: string | null; controller: string | null;
   convocationAt: string | null; convocationPlace: string | null;
   conclusion: 'conforme' | 'redressement' | 'sanction' | null; adjustment: number | null; findings: string | null;
+  sanctions?: ControleSanction[];
+}
+export interface ControleSanction { kind: 'amende' | 'avertissement' | 'fermeture' | 'autre'; amount?: number | null; ends_at?: string | null; label?: string | null }
+
+/** « Amende de 5 000 € », « Fermeture administrative jusqu’au 12/12/2026 »… */
+export function sanctionLabel(s: ControleSanction): string {
+  if (s.kind === 'amende') return `Amende de ${euro(s.amount ?? 0)}`;
+  if (s.kind === 'avertissement') return 'Avertissement';
+  if (s.kind === 'fermeture') return `Fermeture administrative${s.ends_at ? ` jusqu’au ${longDate(s.ends_at)}` : ''}`;
+  return s.label || 'Autre sanction';
 }
 
 const TITLES: Record<ControleStage, string> = { ouverture: 'AVIS DE CONTRÔLE FISCAL', convocation: 'CONVOCATION', cloture: 'CONCLUSION DU CONTRÔLE' };
@@ -46,6 +56,10 @@ export function controleSvg(d: ControleDoc): string {
   if (d.stage !== 'cloture' && d.reason) row('Motif', d.reason);
   if (d.stage === 'convocation' && d.convocationPlace) row('Lieu', d.convocationPlace, C.ink, true);
   if (d.stage === 'cloture' && d.conclusion) row('Conclusion', CONCLUSIONS[d.conclusion].label, CONCLUSIONS[d.conclusion].color, true);
+  if (d.stage === 'cloture' && d.conclusion === 'sanction') {
+    for (const s of d.sanctions ?? []) row('Sanction', sanctionLabel(s), C.red, true);
+    if ((d.adjustment ?? 0) > 0) row('Redressement', euro(d.adjustment!), C.red, true);
+  }
 
   y += 34;
   const boxH = 100;
@@ -71,8 +85,12 @@ export function controleSvg(d: ControleDoc): string {
   } else {
     const c = CONCLUSIONS[d.conclusion ?? 'conforme'];
     const red = (d.adjustment ?? 0) > 0;
-    box(red ? 'Redressement à régler' : 'Résultat du contrôle', red ? 'ajouté à vos sanctions' : 'contrôle clos', { label: c.stamp, color: c.color },
-      red ? euro(d.adjustment!) : c.label.toUpperCase(), red ? 34 : 22, red ? C.red : c.color);
+    const fines = d.conclusion === 'sanction' ? (d.sanctions ?? []).reduce((t, s) => t + (s.kind === 'amende' ? s.amount ?? 0 : 0), 0) : 0;
+    const due = (d.adjustment ?? 0) + fines;
+    const closing = (d.sanctions ?? []).find((s) => s.kind === 'fermeture');
+    if (due > 0) box('Montant à régler', [red && 'redressement', fines && 'amende'].filter(Boolean).join(' et ') || 'contrôle clos', { label: c.stamp, color: c.color }, euro(due), 34, C.red);
+    else box('Résultat du contrôle', 'contrôle clos', { label: c.stamp, color: c.color },
+      d.conclusion === 'sanction' ? (closing ? 'FERMETURE' : sanctionLabel((d.sanctions ?? [])[0] ?? { kind: 'autre' }).toUpperCase().slice(0, 22)) : c.label.toUpperCase(), 22, c.color);
     if (d.findings) {
       els.push(text(M, y, 'Rapport de contrôle', { size: 14.5, weight: 700 }));
       for (const l of wrapText(d.findings, 15.5, inner).slice(0, 18)) { y += 24; els.push(text(M, y, l, { size: 15.5 })); }
@@ -80,7 +98,8 @@ export function controleSvg(d: ControleDoc): string {
     }
     foot = d.conclusion === 'conforme'
       ? 'Le contrôle n’a relevé aucune anomalie : votre situation fiscale est conforme. Aucune somme n’est due au titre de ce contrôle.'
-      : `Le contrôle a relevé des anomalies.${red ? ` Le redressement de ${euro(d.adjustment!)} est enregistré dans votre espace entreprise, onglet « Sanctions », et doit être réglé auprès de la Préfecture de police, Direction des impôts et cotisations.` : ''} `
+      : `Le contrôle a relevé des anomalies.${due > 0 ? ` La somme de ${euro(due)} est enregistrée dans votre espace entreprise, onglet « Sanctions », et doit être réglée auprès de la Préfecture de police, Direction des impôts et cotisations.` : ''}`
+        + `${closing ? ` Votre établissement fait l’objet d’une fermeture administrative${closing.ends_at ? ` jusqu’au ${longDate(closing.ends_at)}` : ''}.` : ''} `
         + 'Vous pouvez contester cette décision auprès des Finances publiques.';
   }
   els.push(rule(M, y, W - M, 2));
@@ -99,9 +118,12 @@ const BASE: ControleDoc = {
   origin: 'ciblage', reason: 'Écart entre le chiffre d’affaires déclaré et l’activité constatée.', periods: '2026-S46 à 2026-S48', controller: 'Jean DUPONT',
   convocationAt: null, convocationPlace: null, conclusion: null, adjustment: null, findings: null,
 };
-export const SAMPLE_CONTROLES: Record<ControleStage, ControleDoc> = {
+export const SAMPLE_CONTROLES: Record<ControleStage | 'sanction', ControleDoc> = {
   ouverture: BASE,
   convocation: { ...BASE, stage: 'convocation', issuedAt: '2026-12-06T10:00:00Z', convocationAt: '2026-12-08T19:00:00Z', convocationPlace: 'Préfecture de police, bureau des Finances publiques' },
   cloture: { ...BASE, stage: 'cloture', issuedAt: '2026-12-09T20:00:00Z', convocationAt: '2026-12-08T19:00:00Z', conclusion: 'redressement', adjustment: 25000,
     findings: 'Chiffre d’affaires minoré de 120 000 € sur la semaine 47. Justificatifs de charges incomplets.' },
+  sanction: { ...BASE, stage: 'cloture', issuedAt: '2026-12-09T20:00:00Z', convocationAt: '2026-12-08T19:00:00Z', conclusion: 'sanction', adjustment: 10000,
+    sanctions: [{ kind: 'amende', amount: 15000 }, { kind: 'fermeture', ends_at: '2026-12-12T22:59:00Z' }],
+    findings: 'Absence de déclaration sur trois semaines et dissimulation de recettes.' },
 };
